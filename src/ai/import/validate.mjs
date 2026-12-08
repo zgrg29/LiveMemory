@@ -685,6 +685,10 @@ export function validateAnalysisImport({db, text, source = 'paste', now = Date.n
   const timeOptions = {windowStart, windowEnd, issues, warnings, batch: mode === 'batch' ? batch : null};
   const topics = payload.session_topics ?? {};
   const evidenceRows = [];
+  // Each occurrence still gets its own validation result and evidence row.
+  // Repeated references in the same synchronous validation share their lookups.
+  const eventIdsByBatch = new Map();
+  const eventsById = new Map();
   let evidenceCount = 0;
   const addRefs = (item, section, itemIndex) => {
     for (const entry of collectRefs(item, section, itemIndex)) {
@@ -737,7 +741,13 @@ export function validateAnalysisImport({db, text, source = 'paste', now = Date.n
       }
       let eventId;
       if (job) {
-        eventId = getJobMessageEventId(db, job.id, batchIndex, seq);
+        let eventIds = eventIdsByBatch.get(batchIndex);
+        if (!eventIds) {
+          eventIds = new Map();
+          eventIdsByBatch.set(batchIndex, eventIds);
+        }
+        if (!eventIds.has(seq)) eventIds.set(seq, getJobMessageEventId(db, job.id, batchIndex, seq));
+        eventId = eventIds.get(seq);
         if (eventId === null) {
           issues.push(issue('error', entry.path, 'MESSAGE_REF_UNKNOWN', {
             seq,
@@ -757,7 +767,8 @@ export function validateAnalysisImport({db, text, source = 'paste', now = Date.n
           continue;
         }
       }
-      const eventRow = getEventById(db, eventId);
+      if (!eventsById.has(eventId)) eventsById.set(eventId, getEventById(db, eventId));
+      const eventRow = eventsById.get(eventId);
       const available = Boolean(eventRow);
       if (!available) {
         warnings.push(issue('warning', entry.path, 'EVIDENCE_DELETED', {seq, batch: batchIndex}));

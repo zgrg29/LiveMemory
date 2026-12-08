@@ -330,7 +330,8 @@ test('the HTTP scope endpoints return the same separated numbers', async (t) => 
   mkdirSync(`${temp.dir}\\database`, {recursive: true});
   const seeded = seed({file: `${temp.dir}\\database\\livememory.db`});
   closeDatabase(seeded.db);
-  const server = await startServer({auth: false,dataDir: temp.dir, port: 0, systemLocale: 'en'});
+  // Keep the fixture within the YouTube retention window for this search test.
+  const server = await startServer({auth: false, dataDir: temp.dir, port: 0, systemLocale: 'en', now: () => T0 + 24 * HOUR});
   t.after(async () => {
     await server.close();
     temp.cleanup();
