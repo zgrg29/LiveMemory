@@ -202,8 +202,9 @@ export function createStreamAccumulator({protocol = 'openai'} = {}) {
     const choice = payload.choices?.[0];
     if (choice) {
       const delta = choice.delta ?? choice.message ?? {};
-      if (typeof delta.reasoning_content === 'string') {
-        state.reasoningChars += delta.reasoning_content.length;
+      const reasoning = delta.reasoning_content ?? delta.reasoning;
+      if (typeof reasoning === 'string') {
+        state.reasoningChars += reasoning.length;
       }
       const content = delta.content ?? choice.text;
       if (typeof content === 'string') appendText(content);

@@ -74,7 +74,8 @@ test('OpenCode is a first-class OpenAI-compatible provider with two billing endp
 
   // Every pre-existing provider is still registered in its original order.
   assert.deepEqual(
-    PROVIDER_CATALOG.map((entry) => entry.id),
+    PROVIDER_CATALOG.map((entry) => entry.id).filter((id) =>
+      !['gemini', 'plamo', 'sakana', 'xai', 'mistral'].includes(id)),
     ['openai', 'anthropic', 'deepseek', 'minimax', 'dashscope', 'openrouter', 'opencode', 'custom']
   );
 });

@@ -193,7 +193,7 @@ function translationFetch({state}) {
   };
 }
 
-async function setupServer(t, state) {
+async function setupServer(t, state, providerId = 'custom') {
   const temp = createTempDir();
   const server = await startServer({auth: false,
     dataDir: temp.dir,
@@ -228,12 +228,11 @@ async function setupServer(t, state) {
     broadcasterId: session.broadcaster_id
   });
   const config = server.providerConfigStore.create({
-    providerId: 'custom',
-    regionId: 'custom',
-    baseUrl: 'http://127.0.0.1:9/v1',
+    providerId,
+    regionId: providerId === 'custom' ? 'custom' : 'global',
+    ...(providerId === 'custom' ? {baseUrl: 'http://127.0.0.1:9/v1', allowLocalNetwork: true} : {}),
     modelId: 'mock-translator',
     apiKey: 'test-key',
-    allowLocalNetwork: true,
     pricingStatus: 'unknown'
   });
   return {server, session, config, memory, files};
@@ -749,8 +748,8 @@ test('shared profile cache resolves exact keys across sessions: twelve previousl
   assert.ok(saved.report.summary);assert.equal(saved.longTermProfiles,null);
 });
 
-test('many chunks, failed plus pending, restart and final tail converge with exact cache counters', async (t) => {
-  const state={calls:0,mode:'ok'};const {server,session,config}=await setupServer(t,state);
+test('PLaMo translation resumes failed and pending chunks with exact cache counters', async (t) => {
+  const state={calls:0,mode:'ok'};const {server,session,config}=await setupServer(t,state,'plamo');
   const {buildSessionAnalysisReport}=await import('../../src/analytics/ai/report.mjs');
   const {collectTranslatableItems}=await import('../../src/ai/translation/fields.mjs');
   const {upsertTranslationItem}=await import('../../src/storage/repositories/ai-translations.mjs');

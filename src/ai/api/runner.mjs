@@ -4354,8 +4354,9 @@ export class AnalysisRunner {
     // capability test verified it, but a provider route can still reject the
     // large LiveMemory schema. A bounded downgrade keeps the job alive: the
     // schema moves back into the prompt and the request is retried once.
+    const unstructuredFormat = provider.providerId === 'plamo' ? 'none' : 'json_object';
     let responseFormat = prompt.answerSchema
-      ? (provider.supportsStructuredOutputs ? 'json_schema' : 'json_object')
+      ? (provider.supportsStructuredOutputs ? 'json_schema' : unstructuredFormat)
       : 'none';
     let requestMessages = prompt.messages;
     while (attempt < maxAttempts) {
@@ -4545,7 +4546,7 @@ export class AnalysisRunner {
           && prompt.answerSchema
           && this.#isResponseFormatUnsupported(error)) {
           const previousFormat = responseFormat;
-          responseFormat = previousFormat === 'json_schema' ? 'json_object' : 'none';
+          responseFormat = previousFormat === 'json_schema' ? unstructuredFormat : 'none';
           if (previousFormat === 'json_schema') {
             provider.supportsStructuredOutputs = false;
             if (provider.configId) {

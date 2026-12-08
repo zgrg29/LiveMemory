@@ -1,12 +1,18 @@
 # 工程状态（STATUS）
 
-最后更新：2026-11-24（**v0.19.4 已正式发布**：Flexible Memory Updates & Report Translation Fixes；Release 456754532，见 §0.69。）
+最后更新：2026-12-08。商业 Provider 扩展处于本地开发状态。最新正式发布为 **v0.19.4**，见 §0.69。
 
 > 本文件是唯一进度来源。只要代码与本文不一致，以代码与实测为准，并立即修正本文。
 > **先读 §0 当前状态快照**；§0.69 是最新正式发布记录；§0.68 为本轮本地修复验收，§0.65 为历史 v0.19.1 发布记录；更早是历史记录，
 > 只用于追溯，不代表当前状态。发布证据另见 `docs/RELEASE_HISTORY.md`。
 
 ## 0. 当前状态快照（2026-11-24）
+
+**2026-12-08 本地开发**：增加 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI 的独立配置与参考模型。PLaMo 以 JPY 估算，支持缓存输入价格。沿用本机凭据与原有任务链。语音采集、语音识别与直播字幕暂停。当前发布记录仍以 §0.69 为准。参见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
+
+本轮完整回归 1,358 通过、4 失败、2 跳过。YouTube 观众读取和两项 Bilibili 凭据测试在未修改的 HEAD 隔离副本中同样失败。Windows SEA 解压的重命名 EPERM 单独重测 8/8 通过。五家模拟能力检测、PLaMo 翻译恢复、十语 EXE 配置界面、24 项 Provider 配置与凭据 EXE 检查及 11 项记忆/翻译 EXE 检查通过。构建验证发布版 Manifest 为 `requireAdministrator`。真实商业 API、人工 UAC 和干净 Windows 验收待完成。
+
+
 
 **2026-12-08 语音专题状态**：用户已认可 S1 Windows CPU 验证。新增 S1.1，在本机 Chrome 正式发行版验证 Web Speech 云端能从文件音轨返回文本，即使站点麦克风已拒绝。现阶段保留 Whisper 作为可运行基线，Chrome 云端保留候选，Live Caption 缺公开结果接口。五站实际音频仍待后续试验，S2 暂停并等待用户确认。详见 [S1 与 S1.1](LIVE_AUDIO_S1.md)、[S0 调研](LIVE_AUDIO_RESEARCH.md) 与 [测试记录](TEST_PLAN.md)。
 

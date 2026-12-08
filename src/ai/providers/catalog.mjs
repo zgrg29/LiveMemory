@@ -1,11 +1,9 @@
 /**
  * Provider catalogue for user-supplied AI APIs.
  *
- * Only transport facts are hard-coded here: protocol family, official base
- * URLs per region and the documentation used to verify them. Model IDs and
- * prices are NOT invented. OpenRouter supplies a live model catalogue; the
- * other providers expose a `/models` endpoint where the vendor supports one,
- * and otherwise the user enters the model ID manually.
+ * The catalogue records protocol families, official endpoints and documented
+ * model presets. Preset prices are editable reference rates. Model lists are
+ * loaded where supported, and every provider accepts a manually entered ID.
  *
  * Region separation is deliberate. MiniMax and Alibaba Cloud Model Studio run
  * separate platforms with separate keys, quotas and occasionally separate
@@ -25,6 +23,28 @@ export const PRICING_STATUS = Object.freeze({
 });
 
 export const PRICING_STATUSES = Object.freeze(Object.values(PRICING_STATUS));
+
+function commercialProvider({id, label, docsUrl, baseUrl, currency = 'USD',
+  priceUrl, models}) {
+  return Object.freeze({
+    id, label, docsUrl, keyHint: 'API key',
+    protocol: PROVIDER_PROTOCOL.OPENAI,
+    supportsModelList: true,
+    supportsStructuredOutputs: true,
+    regions: Object.freeze([Object.freeze({id: 'global', label: 'Global', baseUrl, currency})]),
+    presets: Object.freeze(models.map(([id, inputPerMillion, outputPerMillion, cachedInputPerMillion]) =>
+      Object.freeze({
+        id,
+        label: id,
+        pricingStatus: inputPerMillion === undefined ? PRICING_STATUS.UNKNOWN : PRICING_STATUS.PAID,
+        pricing: inputPerMillion === undefined ? null : Object.freeze({
+          currency, inputPerMillion, outputPerMillion, cachedInputPerMillion,
+          sourceUrl: priceUrl,
+          confirmedAt: '2026-12-08'
+        })
+      })))
+  });
+}
 
 /** Provider definitions. `regions[0]` is the default region. */
 export const PROVIDER_CATALOG = Object.freeze([
@@ -226,6 +246,42 @@ export const PROVIDER_CATALOG = Object.freeze([
         docsUrl: 'https://opencode.ai/docs/console/go'
       })
     ])
+  }),
+  commercialProvider({
+    id: 'gemini', label: 'Google Gemini',
+    docsUrl: 'https://ai.google.dev/gemini-api/docs/openai',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    priceUrl: 'https://ai.google.dev/gemini-api/docs/pricing',
+    models: [['gemini-3.1-flash-lite', 0.25, 1.5, 0.025],
+      ['gemini-3.6-flash'], ['gemini-3.1-pro-preview']]
+  }),
+  commercialProvider({
+    id: 'plamo', label: 'Preferred Networks / PLaMo',
+    docsUrl: 'https://docs.dev.plamo.preferredai.jp/en/api',
+    baseUrl: 'https://api.platform.preferredai.jp/v1',
+    currency: 'JPY',
+    priceUrl: 'https://plamo.preferredai.jp/api',
+    models: [['plamo-3.1-prime', 60, 250]]
+  }),
+  commercialProvider({
+    id: 'sakana', label: 'Sakana AI',
+    docsUrl: 'https://console.sakana.ai/models?model=sakana-namazu',
+    baseUrl: 'https://api.sakana.ai/v1',
+    priceUrl: 'https://console.sakana.ai/pricing',
+    models: [['sakana-namazu-v1.0', 0.95, 4, 0.15]]
+  }),
+  commercialProvider({
+    id: 'xai', label: 'xAI Grok',
+    docsUrl: 'https://docs.x.ai/',
+    baseUrl: 'https://api.x.ai/v1',
+    models: [['grok-4.20-0309-non-reasoning'], ['grok-4.20-0309-reasoning']]
+  }),
+  commercialProvider({
+    id: 'mistral', label: 'Mistral AI',
+    docsUrl: 'https://docs.mistral.ai/api/endpoint/chat',
+    baseUrl: 'https://api.mistral.ai/v1',
+    priceUrl: 'https://docs.mistral.ai/inference/pricing',
+    models: [['mistral-small-2603', 0.15, 0.6, 0.015], ['mistral-large-4-0', 0.7, 2.1, 0.07]]
   }),
   Object.freeze({
     id: 'custom',

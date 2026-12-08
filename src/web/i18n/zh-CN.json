@@ -1604,6 +1604,7 @@
         "pricingStatus": "费用状态",
         "currency": "币种",
         "inputPrice": "输入价格 / 百万 token",
+        "cachedInputPrice": "缓存命中输入价格（每百万 Token）",
         "outputPrice": "输出价格 / 百万 token",
         "priceOptional": "价格字段全部可选。填写完整时按实际 Token 显示费用；留空或只填一项时正常分析，但不计算总费用。",
         "localTitle": "允许访问本机/局域网模型服务",

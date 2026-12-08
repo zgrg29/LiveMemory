@@ -1,5 +1,9 @@
 # AI 分析协议（AI_CONTRACT）
 
+## 2026-12-08：新增商业 Provider
+
+五家使用现有 Chat Completions 适配器与同一分析、记忆及翻译协议。Provider 输出适配局限于鉴权、生成参数、结构化输出、结束原因与用量。如遇输出截断，沿用现有任务恢复策略。见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
+
 语音 S0 的输入模式、统一时间窗、引用、预算及记忆边界见 [候选设计](LIVE_AUDIO_RESEARCH.md#5-ai-输入缓存和证据)。既有分析与翻译协议按下文执行。
 
 ## 2026-11-24：v0.19.4 报告翻译完整生命周期

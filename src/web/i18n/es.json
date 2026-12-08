@@ -1604,6 +1604,7 @@
         "pricingStatus": "Estado del precio",
         "currency": "Moneda",
         "inputPrice": "Precio de entrada / millón de tokens",
+        "cachedInputPrice": "Precio por millón de tokens de entrada en caché",
         "outputPrice": "Precio de salida / millón de tokens",
         "priceOptional": "Todos los campos de precio son opcionales. Rellena ambos para mostrar un coste a partir del uso real de tokens; déjalos vacíos o incompletos para analizar con normalidad sin calcular el coste total.",
         "localTitle": "Permitir un servicio de modelo local o de la LAN",

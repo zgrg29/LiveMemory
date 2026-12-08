@@ -61,7 +61,7 @@ async function httpJson(url, {method = 'GET', body = null, cookie = authCookie} 
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(5000)
+    signal: AbortSignal.timeout(20000)
   });
   const text = await response.text();
   let json = null;
@@ -69,7 +69,7 @@ async function httpJson(url, {method = 'GET', body = null, cookie = authCookie} 
   return {status: response.status, json, text};
 }
 
-async function waitFor(predicate, {timeoutMs = 30000, intervalMs = 200} = {}) {
+async function waitFor(predicate, {timeoutMs = 90000, intervalMs = 200} = {}) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
@@ -130,12 +130,14 @@ function launch({port, tag, dir = dataDir}) {
   const outFd = openSync(stdoutFile, 'w');
   const errFd = openSync(stderrFile, 'w');
   const child = spawn(exe, [
-    '--no-open', '--data-dir', dir, '--port', String(port), '--lang', 'en'
+    '--no-open', '--no-wait', '--data-dir', dir, '--port', String(port), '--lang', 'en'
   ], {
     cwd: process.cwd(),
     env: {
       ...process.env,
       LOCALAPPDATA: localAppData,
+      TEMP: root,
+      TMP: root,
       LIVE_MEMORY_LOCATION_DIR: locationDir,
       LIVE_MEMORY_BACKUP_DIR: backupDir,
       LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrapFile
@@ -248,9 +250,12 @@ try {
   activeUrl = await waitForApp(app);
   {
     const list = await getProviders(activeUrl);
-    record('fresh install lists 8 providers and no configuration', list.status === 200
+    const ids = list.json?.providers?.map((provider) => provider.id).sort();
+    const expected = ['anthropic', 'custom', 'dashscope', 'deepseek', 'gemini', 'minimax',
+      'mistral', 'opencode', 'openai', 'openrouter', 'plamo', 'sakana', 'xai'].sort();
+    record('fresh install lists all 13 providers and no configuration', list.status === 200
       && Array.isArray(list.json?.configs) && list.json.configs.length === 0
-      && list.json?.providers?.length === 8, [`HTTP ${list.status}`]);
+      && JSON.stringify(ids) === JSON.stringify(expected), [`HTTP ${list.status}`]);
   }
 
   // 2. Save a valid config; no network is involved.

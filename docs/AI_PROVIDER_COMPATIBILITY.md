@@ -1,5 +1,19 @@
 # AI Provider 兼容性、真实用量与付费验收计划（P0-3）
 
+## 2026-12-08：日本市场与商业 API 扩展（本地开发）
+
+| Provider | 官方接口 | 默认模型及候选 | 参考价格，每百万 Token |
+| --- | --- | --- | --- |
+| Google Gemini | [OpenAI 兼容 Chat Completions](https://ai.google.dev/gemini-api/docs/openai) | `gemini-3.1-flash-lite`、`gemini-3.6-flash`、`gemini-3.1-pro-preview` | Flash-Lite USD 0.25 / 1.50 / 缓存输入 0.025；其他候选价格由用户按适用档填写。[定价](https://ai.google.dev/gemini-api/docs/pricing) |
+| Preferred Networks / PLaMo | [Chat Completions](https://docs.dev.plamo.preferredai.jp/en/api) | `plamo-3.1-prime` | JPY 60 / 250。[定价](https://plamo.preferredai.jp/api) |
+| Sakana AI | [Chat Completions](https://console.sakana.ai/models?model=sakana-namazu) | `sakana-namazu-v1.0`；Fugu 可手填 | USD 0.95 / 4.00 / 缓存输入 0.15。[定价](https://console.sakana.ai/pricing) |
+| xAI Grok | [xAI API](https://docs.x.ai/) | `grok-4.20-0309-non-reasoning`、`grok-4.20-0309-reasoning` | 价格有上下文阶梯，按适用档手填。[定价](https://docs.x.ai/developers/pricing) |
+| Mistral AI | [原生 Chat Completions](https://docs.mistral.ai/api/endpoint/chat) | `mistral-small-2603`、`mistral-large-4-0` | Small USD 0.15 / 0.60 / 缓存输入 0.015；Large USD 0.70 / 2.10 / 缓存输入 0.07。[定价](https://docs.mistral.ai/inference/pricing) |
+
+所有模型可手填。分析和长期画像使用已有 JSON Schema 探测与校验，独立翻译沿用轻量 JSON 对象协议，PLaMo 用轻量 Schema 声明翻译字段。PLaMo Prime 上下文为 262,144 Token，输出上限为 20,480；其专用翻译接口参数不同。Namazu 预设显式关闭扩展推理，Gemini 3 低推理并预留有界输出预算，报告和翻译仍检测截断。Gemini 与 Grok 在响应总量证实推理量单列时合并到计费输出，避免重复计费。请求不配置工具、联网搜索或代码执行。
+
+费用沿用币种字段、缓存输入折扣和每任务价格快照。换汇、跨阶梯费用和缓存存储费不在本地估算范围内。价格是可编辑参考值，账单以服务商为准。五家真实付费接口验收待授权与凭据。
+
 ## 2026-11-24：v0.19.4 真实翻译服务生命周期
 
 独立合成数据库调用 ReportTranslationService，经真实 deepseek-flash：空缓存报告 2/2 批完成；关闭重开库后仅补缺失末项 1 次，全部完成；再次重开/启动读取缓存，额外请求 0。新授权最多 3 次已用完；仅 15 字合成输入，usage 552 input / 50 output、无 reasoning，估算 USD 0.0002256，非官方账单。原报告/事件/任务/画像 hash 不变，未发送用户数据或写生产库。实际目标报告只读验收全数命中有效缓存，因此不再次付费。

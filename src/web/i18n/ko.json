@@ -1604,6 +1604,7 @@
         "pricingStatus": "가격 상태",
         "currency": "통화",
         "inputPrice": "입력 가격 / 백만 토큰",
+        "cachedInputPrice": "캐시된 입력 토큰 100만 개당 가격",
         "outputPrice": "출력 가격 / 백만 토큰",
         "priceOptional": "모든 가격 필드는 선택 사항입니다. 둘 다 입력하면 실제 토큰 사용량으로 비용을 표시하고, 비워 두거나 일부만 입력하면 총 비용 없이 정상적으로 분석합니다.",
         "localTitle": "로컬/LAN 모델 서비스 허용",

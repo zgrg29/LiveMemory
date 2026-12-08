@@ -1604,6 +1604,7 @@
         "pricingStatus": "État de la tarification",
         "currency": "Devise",
         "inputPrice": "Prix d'entrée / million de tokens",
+        "cachedInputPrice": "Prix par million de jetons d’entrée en cache",
         "outputPrice": "Prix de sortie / million de tokens",
         "priceOptional": "Tous les champs de prix sont facultatifs. Renseignez les deux pour afficher un coût calculé sur l'usage réel des tokens ; laissez-les vides ou partiels pour analyser normalement sans coût total.",
         "localTitle": "Autoriser un service de modèle local ou sur le réseau local",

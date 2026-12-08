@@ -1604,6 +1604,7 @@
         "pricingStatus": "價格狀態",
         "currency": "幣別",
         "inputPrice": "輸入價格 / 百萬 tokens",
+        "cachedInputPrice": "快取命中輸入價格（每百萬 Token）",
         "outputPrice": "輸出價格 / 百萬 tokens",
         "priceOptional": "價格欄位全部為選填。兩者都填寫時，會依實際 Token 用量顯示費用；留空或只填一項時仍可正常分析，但不計算總費用。",
         "localTitle": "允許本機／區域網路模型服務",

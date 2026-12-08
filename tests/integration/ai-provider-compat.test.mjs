@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTempDir} from '../helpers/temp-dir.mjs';
+import {getProvider} from '../../src/ai/providers/catalog.mjs';
 import {startServer} from '../../src/server/index.mjs';
 import {addBroadcaster, seedSession, parsePromptMemoryRefs, T0} from '../helpers/ai-fixtures.mjs';
 
@@ -81,62 +82,69 @@ function waitFor(runner, sessionId, statuses, {attempts = 2000} = {}) {
   })();
 }
 
-test('the capability test route probes json_schema and persists verified support', async (t) => {
-  const temp = createTempDir();
-  const formats = [];
-  const server = await startServer({
-    auth: false,
-    dataDir: temp.dir,
-    port: 0,
-    systemLocale: 'en',
-    auto: {
-      fetchImpl: async (url, options) => {
-        if (String(url).endsWith('/models')) return Response.json({data: [{id: 'mock-model'}]});
-        const body = JSON.parse(options.body);
-        formats.push(body.response_format?.type ?? 'none');
-        return Response.json({
-          model: body.model,
-          choices: [{
-            message: {content: probeAnswer(body.messages.map((message) => message.content).join('\n'))},
-            finish_reason: 'stop'
-          }],
-          usage: {prompt_tokens: 10, completion_tokens: 5}
-        });
+for (const providerId of ['openai', 'gemini', 'plamo', 'sakana', 'xai', 'mistral']) {
+  test(`the capability test route verifies and saves ${providerId} JSON Schema, session and memory capabilities`, async (t) => {
+    const provider = getProvider(providerId);
+    const modelId = provider.presets?.[0]?.id ?? 'mock-model';
+    const temp = createTempDir();
+    const formats = [];
+    const server = await startServer({
+      auth: false,
+      dataDir: temp.dir,
+      port: 0,
+      systemLocale: 'en',
+      auto: {
+        fetchImpl: async (url, options) => {
+          assert.equal(options.headers.authorization, 'Bearer test-key');
+          if (String(url).endsWith('/models')) return Response.json({data: [{id: modelId}]});
+          assert.equal(String(url), provider.regions[0].baseUrl + '/chat/completions');
+          const body = JSON.parse(options.body);
+          formats.push(body.response_format?.type ?? 'none');
+          return Response.json({
+            model: body.model,
+            choices: [{
+              message: {content: probeAnswer(body.messages.map((message) => message.content).join('\n'))},
+              finish_reason: 'stop'
+            }],
+            usage: {prompt_tokens: 10, completion_tokens: 5}
+          });
+        }
       }
-    }
-  });
-  t.after(async () => {
-    await server.close();
-    temp.cleanup();
-  });
-  const created = await jsonRequest(`${server.url}api/ai/providers/configs`, {
-    method: 'POST',
-    body: {
-      providerId: 'openai',
-      regionId: 'global',
-      modelId: 'mock-model',
-      apiKey: 'test-key',
-      pricingStatus: 'paid',
-      pricing: {inputPerMillion: 1, outputPerMillion: 2, currency: 'USD'}
-    }
-  });
-  assert.equal(created.status, 201, JSON.stringify(created.payload));
-  const configId = created.payload.config.id;
-  assert.equal(created.payload.config.capabilities.structuredOutputs, false);
+    });
+    t.after(async () => {
+      await server.close();
+      temp.cleanup();
+    });
+    const created = await jsonRequest(`${server.url}api/ai/providers/configs`, {
+      method: 'POST',
+      body: {
+        providerId,
+        regionId: 'global',
+        modelId,
+        apiKey: 'test-key',
+        pricingStatus: 'paid',
+        pricing: {inputPerMillion: 1, outputPerMillion: 2, currency: provider.regions[0].currency}
+      }
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.payload));
+    const configId = created.payload.config.id;
+    assert.equal(created.payload.config.capabilities.structuredOutputs, false);
+    assert.equal(created.payload.config.pricing.currency, provider.regions[0].currency);
 
-  const tested = await jsonRequest(`${server.url}api/ai/providers/configs/${encodeURIComponent(configId)}/test`, {
-    method: 'POST',
-    body: {confirmBilling: true}
+    const tested = await jsonRequest(`${server.url}api/ai/providers/configs/${encodeURIComponent(configId)}/test`, {
+      method: 'POST',
+      body: {confirmBilling: true}
+    });
+    assert.equal(tested.status, 200, JSON.stringify(tested.payload));
+    assert.equal(tested.payload.result.status, 'passed', JSON.stringify(tested.payload.result.stages));
+    assert.equal(tested.payload.result.capabilities.structuredOutputs, true);
+    assert.equal(tested.payload.result.capabilities.memory, true);
+    assert.equal(tested.payload.config.capabilities.structuredOutputs, true);
+    // text -> json -> session -> memory; the three schema stages all use the real
+    // structured-output parameter, and the session/memory schemas are non-trivial.
+    assert.deepEqual(formats, ['none', 'json_schema', 'json_schema', 'json_schema']);
   });
-  assert.equal(tested.status, 200, JSON.stringify(tested.payload));
-  assert.equal(tested.payload.result.status, 'passed', JSON.stringify(tested.payload.result.stages));
-  assert.equal(tested.payload.result.capabilities.structuredOutputs, true);
-  assert.equal(tested.payload.result.capabilities.memory, true);
-  assert.equal(tested.payload.config.capabilities.structuredOutputs, true);
-  // text -> json -> session -> memory; the three schema stages all use the real
-  // structured-output parameter, and the session/memory schemas are non-trivial.
-  assert.deepEqual(formats, ['none', 'json_schema', 'json_schema', 'json_schema']);
-});
+}
 
 test('a rejected schema during a real job downgrades once, keeps the contract and completes', async (t) => {  const temp = createTempDir();
   const requests = [];

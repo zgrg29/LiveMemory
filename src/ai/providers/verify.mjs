@@ -298,6 +298,7 @@ export async function verifyProviderConfig({
   // `json_object` keeps the prompt-side schema contract and still proves the
   // model can answer JSON. `capabilities.structuredOutputs` is only reported
   // true after a non-trivial schema (the session shape) was accepted.
+  const unstructuredFormat = config.providerId === 'plamo' ? 'none' : 'json_object';
   let structuredAllowed = config.supportsStructuredOutputs === true;
   let formatFallbacks = 0;
 
@@ -305,7 +306,7 @@ export async function verifyProviderConfig({
     if (fatal) return null;
     const started = now();
     const format = schema
-      ? (options.format ?? (structuredAllowed ? 'json_schema' : 'json_object'))
+      ? (options.format ?? (structuredAllowed ? 'json_schema' : unstructuredFormat))
       : 'none';
     // Reasoning models need headroom for hidden reasoning inside the total
     // output cap; without it the 64-token JSON probe can be consumed by thinking
@@ -368,7 +369,7 @@ export async function verifyProviderConfig({
     formatFallbacks += 1;
     structuredAllowed = false;
     fatal = null;
-    const result = await call(stage, messages, maxTokens, schema, {format: 'json_object'});
+    const result = await call(stage, messages, maxTokens, schema, {format: unstructuredFormat});
     if (result && stages[stage]?.status === 'passed') {
       stages[stage] = {
         ...stages[stage],

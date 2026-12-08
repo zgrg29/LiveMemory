@@ -1604,6 +1604,7 @@
         "pricingStatus": "Pricing status",
         "currency": "Currency",
         "inputPrice": "Input price / million tokens",
+        "cachedInputPrice": "Cached input price per million tokens",
         "outputPrice": "Output price / million tokens",
         "priceOptional": "All price fields are optional. Fill both to show a cost from real token usage; leave them empty or partial to analyze normally without a total cost.",
         "localTitle": "Allow a local/LAN model service",

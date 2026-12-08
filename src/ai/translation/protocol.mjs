@@ -37,7 +37,13 @@ export function translationResponseOptions(config) {
   const json = config.protocol !== 'anthropic' && config.providerId !== 'anthropic'
     && config.capabilities?.json !== false
     && ((provider && config.providerId !== 'custom') || config.capabilities?.json === true);
-  return {responseSchema: json ? TRANSLATION_RESPONSE_SCHEMA : null, responseFormat: json ? 'json_object' : 'none'};
+  if (!json) return {responseSchema: null, responseFormat: 'none'};
+  // PLaMo's Chat Completions endpoint only accepts json_schema. The
+  // translation schema describes transport fields, not the report itself.
+  return {
+    responseSchema: TRANSLATION_RESPONSE_SCHEMA,
+    responseFormat: config.providerId === 'plamo' ? 'json_schema' : 'json_object'
+  };
 }
 
 export function isTranslationFormatRejection(error) {

@@ -241,6 +241,7 @@ export async function renderProviderSettingsCard(ctx) {
   const presetNote = el('div', {className: 'small tertiary'});
   const inputPrice = el('input', {className: 'input input--compact', type: 'number', attrs: {min: '0', step: '0.0001'}});
   const outputPrice = el('input', {className: 'input input--compact', type: 'number', attrs: {min: '0', step: '0.0001'}});
+  const cachedPrice = el('input', {className: 'input input--compact', type: 'number', attrs: {min: '0', step: '0.0001'}});
   const currencyInput = el('input', {className: 'input input--compact', type: 'text', value: 'USD', attrs: {maxlength: '8'}});
   const concurrencyInput = el('input', {
     className: 'input input--compact',
@@ -306,11 +307,12 @@ export async function renderProviderSettingsCard(ctx) {
   function applyPreset(preset) {
     if (!preset) return;
     modelInput.value = preset.id;
-    if (preset.pricing) {
-      inputPrice.value = String(preset.pricing.inputPerMillion ?? '');
-      outputPrice.value = String(preset.pricing.outputPerMillion ?? '');
-      currencyInput.value = preset.pricing.currency ?? 'USD';
-    }
+    inputPrice.value = String(preset.pricing?.inputPerMillion ?? '');
+    outputPrice.value = String(preset.pricing?.outputPerMillion ?? '');
+    cachedPrice.value = String(preset.pricing?.cachedInputPerMillion ?? '');
+    currencyInput.value = preset.pricing?.currency
+      ?? selectedProvider()?.regions.find((region) => region.id === regionSelect.value)?.currency
+      ?? 'USD';
     presetNote.textContent = preset.note ?? '';
   }
   function syncPresets({apply = true} = {}) {
@@ -325,12 +327,9 @@ export async function renderProviderSettingsCard(ctx) {
     );
     presetSelect.hidden = presets.length === 0;
     presetNote.textContent = '';
-    if (apply && presets.length > 0) {
-      presetSelect.value = presets[0].id;
-      applyPreset(presets[0]);
-    } else {
-      presetSelect.value = '';
-    }
+    const preset = apply ? presets[0] : null;
+    presetSelect.value = preset?.id ?? '';
+    if (apply) applyPreset(preset ?? {id: ''});
   }
   function syncRegions() {
     const provider = selectedProvider();
@@ -372,7 +371,7 @@ export async function renderProviderSettingsCard(ctx) {
   });
   regionSelect.addEventListener('change', () => {
     clearSaveError();
-    syncPresets({apply: !editingConfig});
+    syncPresets();
     syncKeyState();
   });
   baseUrlInput.addEventListener('input', syncKeyState);
@@ -389,12 +388,13 @@ export async function renderProviderSettingsCard(ctx) {
       presetSelect.value = '';
       presetNote.textContent = '';
     }
-    if (editingConfig && modelInput.value.trim() !== editingConfig.modelId) {
+    if (modelInput.value.trim() !== presetSelect.value && modelInput.value.trim() !== editingConfig?.modelId) {
       // A new model must not inherit the previous model's capability test or
       // display price. The server also enforces this; the form makes it visible.
-      presetNote.textContent = t('ai.v13.providers.modelChangedReverify');
+      if (editingConfig) presetNote.textContent = t('ai.v13.providers.modelChangedReverify');
       inputPrice.value = '';
       outputPrice.value = '';
+      cachedPrice.value = '';
     }
   });
 
@@ -419,17 +419,15 @@ export async function renderProviderSettingsCard(ctx) {
             text: `${model.name} · ${model.id}${model.contextLength ? ` · ${model.contextLength}` : ''} · ${price}`
           }));
         }
-        select.addEventListener('change', () => {
-          modelInput.value = select.value;
-          const selected = models.find((model) => model.id === select.value);
-          if (selected?.pricing) {
-            inputPrice.value = String(selected.pricing.inputPerMillion ?? '');
-            outputPrice.value = String(selected.pricing.outputPerMillion ?? '');
-            currencyInput.value = selected.pricing.currency ?? 'USD';
-          }
-        });
+        const applyListedModel = () => {
+          const model = models.find((entry) => entry.id === select.value);
+          if (!model) return;
+          presetSelect.value = '';
+          applyPreset(model);
+        };
+        select.addEventListener('change', applyListedModel);
         modelListBox.replaceChildren(select);
-        modelInput.value = select.value;
+        applyListedModel();
       } catch (error) {
         modelListBox.textContent = ctx.describeError(error);
       }
@@ -469,6 +467,7 @@ export async function renderProviderSettingsCard(ctx) {
     modelInput.value = config.modelId ?? '';
     inputPrice.value = config.pricing ? String(config.pricing.inputPerMillion ?? '') : '';
     outputPrice.value = config.pricing ? String(config.pricing.outputPerMillion ?? '') : '';
+    cachedPrice.value = String(config.pricing?.cachedInputPerMillion ?? '');
     currencyInput.value = config.pricing?.currency ?? 'USD';
     concurrencyInput.value = String(config.concurrency ?? 3);
     timeoutInput.value = String(Math.round(Number(config.timeoutMs ?? 180000) / 1000));
@@ -504,6 +503,7 @@ export async function renderProviderSettingsCard(ctx) {
     modelInput.value = '';
     inputPrice.value = '';
     outputPrice.value = '';
+    cachedPrice.value = '';
     currencyInput.value = 'USD';
     concurrencyInput.value = '3';
     timeoutInput.value = '180';
@@ -563,6 +563,7 @@ export async function renderProviderSettingsCard(ctx) {
           ? {
             inputPerMillion: input,
             outputPerMillion: output,
+            cachedInputPerMillion: cachedPrice.value.trim() || null,
             currency: currencyInput.value.trim() || 'USD',
             confirmedAt: new Date().toISOString()
           }
@@ -623,6 +624,7 @@ export async function renderProviderSettingsCard(ctx) {
     el('div', {className: 'grid-2-equal'},
       field(t('ai.v13.providers.inputPrice'), inputPrice),
       field(t('ai.v13.providers.outputPrice'), outputPrice)),
+    field(t('ai.v13.providers.cachedInputPrice'), cachedPrice),
     field(t('ai.v13.providers.currency'), currencyInput),
     el('div', {className: 'grid-2-equal'},
       field(t('ai.v13.providers.concurrency'), concurrencyInput, t('ai.v13.providers.concurrencyHint')),

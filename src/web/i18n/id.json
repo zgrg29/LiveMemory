@@ -1604,6 +1604,7 @@
         "pricingStatus": "Status harga",
         "currency": "Mata uang",
         "inputPrice": "Harga masukan / juta token",
+        "cachedInputPrice": "Harga per juta token input dari cache",
         "outputPrice": "Harga keluaran / juta token",
         "priceOptional": "Semua kolom harga bersifat opsional. Isi keduanya untuk menampilkan biaya dari penggunaan token nyata; biarkan kosong atau terisi sebagian untuk menganalisis seperti biasa tanpa total biaya.",
         "localTitle": "Izinkan layanan model lokal/LAN",

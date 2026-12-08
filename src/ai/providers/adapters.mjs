@@ -108,7 +108,8 @@ function finishFromOpenAI(payload) {
  * observable in the attempt log without ever persisting model reasoning.
  */
 export function reasoningCharsFromPayload(payload) {
-  const reasoning = payload?.choices?.[0]?.message?.reasoning_content;
+  const message = payload?.choices?.[0]?.message;
+  const reasoning = message?.reasoning_content ?? message?.reasoning;
   return typeof reasoning === 'string' ? reasoning.length : 0;
 }
 
@@ -130,7 +131,7 @@ export function reasoningCharsFromPayload(payload) {
  * at all. Cache counts are recorded, but they never replace the provider's own
  * numbers: a missing field stays 0 with `cacheReported: false`.
  */
-export function normalizeUsage(payload) {
+export function normalizeUsage(payload, providerId = null) {
   const usage = payload?.usage ?? {};
   const promptDetails = usage.prompt_tokens_details ?? usage.input_tokens_details ?? {};
   const outputDetails = usage.completion_tokens_details ?? usage.output_tokens_details ?? {};
@@ -179,6 +180,12 @@ export function normalizeUsage(payload) {
     ?? 0
   );
   const reasoningTokens = Number.isFinite(reasoning) ? Math.max(0, reasoning) : 0;
+  // Some compatible responses report visible completion tokens separately.
+  // Only add the reasoning subset when the vendor total confirms that shape.
+  const total = Number(usage.total_tokens);
+  const reasoningIsSeparate = (providerId === 'xai' || providerId === 'gemini')
+    && total === inputTokens + baseOutput + reasoningTokens;
+  const outputTokens = baseOutput + (reasoningIsSeparate ? reasoningTokens : 0);
   const cacheReported = anthropicCache
     || usage.prompt_cache_hit_tokens !== undefined
     || promptDetails.cached_tokens !== undefined
@@ -190,16 +197,16 @@ export function normalizeUsage(payload) {
   const providerReportedCost = Number.isFinite(rawCost) && rawCost >= 0 ? rawCost : null;
   return {
     inputTokens,
-    outputTokens: baseOutput,
+    outputTokens,
     reasoningTokens,
     cachedInputTokens: cachedClamped,
     cacheWriteInputTokens: cacheWriteInput === 0 ? 0 : Math.min(cacheWriteInput, inputTokens),
     cacheReported,
     providerReportedCost,
-    totalTokens: Number(usage.total_tokens ?? (inputTokens + baseOutput)) || 0,
+    totalTokens: Number(usage.total_tokens ?? (inputTokens + outputTokens)) || 0,
     raw: {
       input_tokens: inputTokens,
-      output_tokens: baseOutput,
+      output_tokens: outputTokens,
       reasoning_tokens: reasoningTokens,
       cached_input_tokens: cachedClamped,
       cache_write_input_tokens: cacheWriteInput === 0 ? 0 : cacheWriteInput,
@@ -523,7 +530,7 @@ function emptyContentError({
 
 /* -------------------------------------------------------------- OpenAI family */
 
-const STREAM_USAGE_PROVIDERS = new Set(['openai', 'deepseek', 'openrouter', 'dashscope', 'opencode']);
+const STREAM_USAGE_PROVIDERS = new Set(['openai', 'deepseek', 'openrouter', 'dashscope', 'opencode', 'plamo', 'sakana']);
 
 function openAiStreamOptions(config) {
   // `stream_options` is an OpenAI extension. Sending it to an unknown
@@ -619,6 +626,22 @@ export async function callOpenAICompatible({
       Math.min(Math.floor(completionLimit), 96000)
     );
   }
+  if (config.providerId === 'gemini' && /^gemini-[34]\./.test(config.modelId)) {
+    body.reasoning_effort = 'low';
+    // Gemini 3+ still thinks at low effort. Keep small capability probes
+    // from exhausting the entire generation limit before producing JSON.
+    body.max_tokens = Math.min(answerTokens + 4096, 32000);
+    delete body.temperature;
+  } else if (config.providerId === 'gemini' && /^gemini-2\.5-flash/.test(config.modelId)) {
+    body.reasoning_effort = 'none';
+  }
+  if (config.providerId === 'plamo' && /^plamo-3\.[01]-prime$/.test(config.modelId)) {
+    body.max_tokens = Math.min(answerTokens, 20480);
+  }
+  if (config.providerId === 'sakana' && /^sakana-namazu(?:$|-)/.test(config.modelId)) {
+    body.chat_template_kwargs = {thinking: false};
+  }
+
   const structured = responseSchema && responseFormat !== 'none';
   if (structured && responseFormat === 'json_schema') {
     body.response_format = {
@@ -773,7 +796,7 @@ export async function callOpenAICompatible({
         response,
         finishReason: result.finishReason,
         reasoningChars: result.reasoningChars,
-        usage: normalizeUsage({usage: result.usage}),
+        usage: normalizeUsage({usage: result.usage}, config.providerId),
         metrics,
         elapsedMs: finishedAt - startedAt,
         streaming: true
@@ -783,7 +806,7 @@ export async function callOpenAICompatible({
       text,
       providerId: config.providerId,
       model: result.model ?? config.modelId,
-      usage: normalizeUsage({usage: result.usage}),
+      usage: normalizeUsage({usage: result.usage}, config.providerId),
       finishReason: result.finishReason,
       responseFormat,
       responseMode: 'streaming',
@@ -834,7 +857,7 @@ export async function callOpenAICompatible({
       response,
       finishReason: finishFromOpenAI(payload),
       reasoningChars: reasoningCharsFromPayload(payload),
-      usage: normalizeUsage(payload),
+      usage: normalizeUsage(payload, config.providerId),
       metrics,
       elapsedMs: finishedAt - startedAt,
       streaming: false
@@ -845,7 +868,7 @@ export async function callOpenAICompatible({
     text,
     providerId: config.providerId,
     model: payload?.model ?? config.modelId,
-    usage: normalizeUsage(payload),
+    usage: normalizeUsage(payload, config.providerId),
     finishReason: finishFromOpenAI(payload),
     responseFormat,
     responseMode: 'non_streaming',
@@ -1189,6 +1212,7 @@ function normalizeModelEntry(entry, config) {
   const name = String(entry?.name ?? entry?.display_name ?? id).trim();
   const contextLength = Number(
     entry?.context_length
+    ?? entry?.max_model_len
     ?? entry?.context_window
     ?? entry?.limit?.context
     ?? entry?.top_provider?.context_length
@@ -1213,6 +1237,14 @@ function normalizeModelEntry(entry, config) {
       pricing = perMillionFromTokenPrice(prompt);
       if (pricing) pricing.outputPerMillion = completion * 1_000_000;
       pricingStatus = prompt === 0 && completion === 0 ? 'api_free' : 'paid';
+    }
+  }
+  if (pricingStatus === null) {
+    const preset = getProvider(config.providerId)?.presets?.find((item) =>
+      item.id === id && (!item.regionIds?.length || item.regionIds.includes(config.regionId)));
+    if (preset?.pricing) {
+      pricing = preset.pricing;
+      pricingStatus = preset.pricingStatus;
     }
   }
   const supported = Array.isArray(entry?.supported_parameters) ? entry.supported_parameters : [];
