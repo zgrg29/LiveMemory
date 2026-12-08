@@ -333,7 +333,7 @@ browser
             └─ Set-Cookie: lm_session=...（浏览器会话）和 lm_remember=...（最多 400 天）
                  └─ history.replaceState 移除 fragment
 所有 /api/*（除 health/auth）要求该 Cookie；SSE 同样要求。
-server restart → 两个 token 全部作废；旧 Cookie/旧 URL 均 401。
+server restart → 实例内所有会话和启动凭证作废；旧 Cookie/旧 URL 均 401。
 ```
 
 - bootstrap token 一次性、5 分钟过期；不存在返回 token 的端点。
