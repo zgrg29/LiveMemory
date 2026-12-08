@@ -1,5 +1,12 @@
 # 测试计划与结果（TEST_PLAN）
 
+## 2026-12-08：直播音频 S0
+
+- Node v24.22.3，build-info、Manifest、i18n、AI/报告翻译迁移、平台历史状态迁移与恢复专项 29/29。内存 SQLite Schema 16 迁移和分段 PTS 重置时间锚断言通过。
+- 全量单进程基线在受限环境出现失败，停在用例输出，未得到完整汇总。以 `--test-force-exit` 独立重跑 Bilibili Cookie 与 YouTube 匿名采集测试，4 pass / 10 fail。复测明确出现 loopback `connect EACCES` 和测试临时目录清理 `EPERM`，另有 Cookie 状态断言失败；全量基线未通过验收。
+- 本轮没有可用的媒体/ASR 二进制与授权直播样本。未进行实际音频采集、ASR、付费 Provider 请求或新 EXE 测试。性能和分站门禁见 [语音专题](LIVE_AUDIO_RESEARCH.md)。
+
+
 ## 2026-11-24：v0.19.4 发布门禁与资产复核
 
 发布前 build-info / pe-manifest / i18n **19/19**；运行时源码未变，复用全量 1,348 pass / 0 fail / 2 skip 与 EXE 89/89。正式 Release 456754532 两资产上传 digest、重新公开下载的大小/哈希、正文与 Tag 文件一致、latest 以及旧版本保留均通过。未重新调用付费 AI；人工项边界见发布说明及 STATUS §0.69。

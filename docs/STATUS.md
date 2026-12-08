@@ -8,6 +8,8 @@
 
 ## 0. 当前状态快照（2026-11-24）
 
+**2026-12-08 语音专题状态**：S0 已完成架构与上游调研、内存 SQLite 时间轴验证。五站实际音频及 ASR 性能均待实测。发布版本和采集能力以本节原有发布记录为准，S1 有待用户确认。详见 [语音技术调研](LIVE_AUDIO_RESEARCH.md) 与 [本轮测试](TEST_PLAN.md)。
+
 > 本节只做摘要；详细证据在 §0.61 与 `docs/RELEASE_HISTORY.md`。若本节与后文冲突，
 > 以代码、Git/Release 事实与 `docs/RELEASE_HISTORY.md` 为准，并立即修正本节。
 

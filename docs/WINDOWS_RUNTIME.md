@@ -1,5 +1,7 @@
 # Windows 运行与打包（WINDOWS_RUNTIME）
 
+直播语音 S0 提议按需安装 FFmpeg 与本地识别引擎。Windows 原生组件安全执行及打包待 [S1 和 S10 门禁](LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁) 验证。
+
 ## 1. 交付形态
 
 - 单一可执行文件 `LiveMemory.exe`（当前构建约 92.3 MB）。

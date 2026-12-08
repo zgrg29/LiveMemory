@@ -1,5 +1,7 @@
 # 数据模型（DATA_MODEL）
 
+语音 S0 的候选表、文件生命周期、时间锚和备份方案见 [专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。当前 Schema 仍为 16。
+
 ## 2026-11-24：v0.19.4 缓存身份一致性
 
 Schema 16，不迁移。ai_translations 的 UNIQUE 为 target_kind/target_id/item_path/target_locale/source_hash/translator_version，不含 session_id；后者是首次写入来源，不能作为共享对象缓存存在性的唯一查询条件。新增按指定 items 完整键逐项读取，范围限定当前展示对象，旧 session 查询签名仍兼容。不转移/复制/清理有效行。旧画像缓存只读应用，报告队列仅含 session_result。运行进度从有效缓存重算，中断保留 total−translated−failed；原有 run 作为尝试历史保留 usage/error，不伪造历史成功。契约见 AI_CONTRACT，实测见 STATUS §0.68。

@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-08：直播音频与离线识别 S0
+
+调研、方案、证据边界及阶段门禁见 [LIVE_AUDIO_RESEARCH.md](LIVE_AUDIO_RESEARCH.md)。下一步待用户确认 S1，然后用受控本地三语素材验证 whisper.cpp CPU 与 faster-whisper 对照，并检查可选 Windows 组件和权重许可。Windows 执行环境缺少媒体/ASR 工具且 GitHub API DNS 失败，五站未录音，未进行识别或 EXE 验收。语音功能尚未进入实现。
+
 ## 2026-11-24：v0.19.4 已正式发布（最新交接）
 
 用户明确授权 release。Release 456754532，v0.19.4，Latest，发布时间 2026-11-24T12:48:10Z；Tag 03f3f947 → 90fe50e。标准资产 LiveMemory.exe / SHA256SUMS.txt 已上传且重新下载比对 SHA-256 通过。Build 3ada1d72c57a，构建源码 818662d，与 Tag 运行时相同。发布说明为英/中/日，包含本地 v0.19.2–v0.19.4 变更、真实/模拟边界、Windows/Provider 未验证项。
