@@ -41,7 +41,7 @@ async function request(path, {method = 'GET', body = undefined, signal = undefin
     }
   }
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && payload?.error?.code === 'AUTH_REQUIRED') {
       // Let the shell replace the page with the localized "open from
       // LiveMemory" message instead of leaving every page showing a generic
       // error. The event carries no credential.

@@ -5,10 +5,13 @@
     "privacyNote": "Alles bleibt auf diesem Computer"
   },
   "auth": {
-    "title": "LiveMemory ist gesperrt",
-    "body": "Diese Seite ist nicht autorisiert. Zu Ihrer Sicherheit öffnen Sie die Konsole über LiveMemory.exe.",
-    "invalid": "Dieser Anmeldelink ist ungültig oder abgelaufen. Starten Sie LiveMemory erneut, um eine neue Konsolensitzung zu öffnen.",
-    "reload": "Neu laden"
+    "title": "Autorisierung der Konsole erforderlich",
+    "body": "Starten Sie LiveMemory.exe erneut mit demselben Windows-Konto, um eine autorisierte Konsole zu öffnen. Der Dienst und die Aufzeichnungen laufen weiter.",
+    "invalid": "Diese Konsolenautorisierung ist ungültig oder abgelaufen. Starten Sie LiveMemory.exe erneut mit demselben Windows-Konto.",
+    "reload": "Erneut versuchen",
+    "connectionTitle": "Keine Verbindung zur Konsole",
+    "unavailable": "LiveMemory ist vorübergehend nicht verfügbar. Diese Seite versucht automatisch, die Verbindung wiederherzustellen.",
+    "security": "Die lokale Sicherheitsprüfung hat den Zugriff verweigert. Öffnen Sie die Konsole über LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Zum Inhalt springen",
@@ -2666,7 +2669,7 @@
         "title": "Häufig gestellte Fragen",
         "lead": "Dies sind die Fragen, die am häufigsten aufkommen. Für tiefere technische Details lesen Sie die Dokumentation, oder prüfen Sie die Version unter Einstellungen → Über.",
         "q1": "Die automatisch geöffnete Seite lädt nicht, oder es steht dort, Sie sollen sie aus LiveMemory erneut öffnen. Was nun?",
-        "a1": "Die lokale Konsolensitzung gilt nur für diesen Lauf. Ein Neustart des Dienstes, das Schließen des Konsolenfensters oder das Öffnen einer einfachen Adresse macht sie ungültig. Starten Sie LiveMemory erneut und lassen Sie es den Browser öffnen.",
+        "a1": "Die Konsole bleibt autorisiert, solange der Dienst läuft und der Browser die Anmeldedaten behält. Starten Sie LiveMemory.exe erneut mit demselben Windows-Konto, um eine autorisierte Konsole zu öffnen. Der Dienst und die Aufzeichnungen laufen weiter.",
         "q2": "Warum erscheinen bei Bilibili nur wenige Zuschauer?",
         "a2": "Ohne Anmeldung kann Bilibili Anzeigenamen maskieren und die UID auf 0 setzen; solche Nachrichten lassen sich keiner stabilen Identität zuordnen. Die Anmeldung per QR-Code verbessert die Erkennung; bereits maskierte Nachrichten werden nie durch Raten nachträglich zugeordnet.",
         "q3": "YouTube zeigt Neuverbindung. Ist der Livestream vorbei?",

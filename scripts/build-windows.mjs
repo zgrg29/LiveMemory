@@ -79,6 +79,7 @@ const REQUIRED_MODULES = [
   'src/ai/translation/protocol.mjs',
   'src/ai/translation/fields.mjs',
   'src/server/auth.mjs',
+  'src/launcher/console-broker.mjs',
   'src/server/backup/archive.mjs',
   'src/server/backup/create.mjs',
   'src/server/backup/inspect.mjs',

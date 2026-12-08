@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#download-and-install)
 [![UI languages](https://img.shields.io/badge/UI%20languages-10-6f42c1)](#faq)
 
-> **Current release: v0.19.4.** Six live platforms are released and usable. **Kuaishou is a preview only**: link parsing and the local UI are present, but live capture is disabled in public builds and Kuaishou is **not** a supported capture platform. This release supports out-of-order memory updates and fixes report translation completion, cache reuse and recovery. See [Platform support](#platform-support) and [AI analysis](#ai-analysis).
+> **LiveMemory v0.20.0** adds five AI providers and searchable model discovery. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
 
 ---
 
@@ -102,7 +102,7 @@ Direct links for the latest release:
 
 ### AI analysis
 
-**Unreleased development preview.** Settings can retrieve a searchable model catalog from supported providers, suggest compatible models and fill documented limits and reference rates. Manual IDs remain available. Alibaba Cloud discovery requires a regional workspace ID.
+**Model discovery.** Settings can retrieve a searchable model catalog from supported providers, suggest compatible models and fill documented limits and reference rates. You can enter any model ID and edit its settings. Catalog capabilities and prices can be incomplete. Recommendations consider suitability rather than release date or price alone. Provider integration was tested with simulated responses, and live commercial API checks are pending. Alibaba Cloud discovery requires a regional workspace ID.
 
 - **You bring the provider and the key.** LiveMemory does not include a shared AI service and does not provide an anonymous free AI. Supported providers: OpenAI, Anthropic Claude, DeepSeek, MiniMax (China mainland / international), Alibaba Cloud Model Studio (Beijing / Singapore / US / Hong Kong), OpenRouter, OpenCode (pay-as-you-go or Go) and custom OpenAI-compatible endpoints.
 - **In the local development build**, Google Gemini, Preferred Networks / PLaMo, Sakana AI, xAI Grok, and Mistral AI are available as separate provider configurations with editable model IDs. PLaMo estimates are in JPY.
@@ -123,6 +123,9 @@ Direct links for the latest release:
 - **Unofficial connections.** YouTube, Twitch, Douyin, TikTok, Kick and Kuaishou are reached through public or non-public web interfaces, not official partner APIs. They can change or stop working. LiveMemory reports failures instead of pretending a connection succeeded.
 
 ### FAQ
+
+**How do I reopen the console after leaving LiveMemory running?** An authorized console keeps working while the same service runs and the browser retains its credentials. If you cleared the browser data or the console asks for authorization, run the same LiveMemory.exe again under the same Windows account. The running service opens a newly authorized console and continues recording.
+
 
 **Do I need administrator rights?**
 The published EXE requests administrator rights through the standard Windows UAC prompt. Accept it to launch. The app does not require you to disable UAC or run it with a special shortcut.
@@ -301,10 +304,10 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 ### AI 分析说明
 
-**本地开发预览，尚未发布。** 设置页可从支持的服务获取可搜索模型目录、推荐模型并填入有据可查的长度和参考价格。仍可手填 ID。百炼模型发现需要相应地区的 Workspace ID。
+**模型发现。** 设置页可从支持的服务获取可搜索模型目录、推荐模型并填入有据可查的长度和参考价格。仍可手填 ID 和修改参数。目录的能力与价格可能不完整，推荐依据是任务适用性。模拟测试已完成，真实商业 API 仍待验收。百炼模型发现需要相应地区的 Workspace ID。
 
 - **Provider 与 API Key 由你自行配置。** LiveMemory 不提供共享 AI 服务，也不提供匿名免费 AI。支持的 Provider：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆版 / 国际版）、阿里云百炼（北京 / 新加坡 / 美国 / 中国香港）、OpenRouter、OpenCode（按量付费或 Go 订阅），以及自定义 OpenAI 兼容端点。
-- **本地开发版**新增 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok 和 Mistral AI 五个独立配置，可自行填写模型 ID。PLaMo 费用以日元估算。
+- 新增 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok 和 Mistral AI 五个独立配置，可自行填写模型 ID。PLaMo 费用以日元估算。
 - **请求直接发往你配置的 Provider。** 本地程序从你的电脑直接请求你填写的 Base URL，不经过 LiveMemory 开发者维护的服务器或中转。
 - **AI 服务可能产生第三方费用。** 费用由你直接向 Provider 支付；应用内显示的价格只是根据你填写的价格估算，不是账单。
 - **AI 结果可能不准确。** 摘要、推断的兴趣与画像事实可能错误或不完整，应作为参考而不是事实。界面会显示证据与可信度，便于核对。
@@ -500,7 +503,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 
 ### AI 分析について
 
-**開発中の機能です。** 設定画面で対応するサービスのモデル一覧を検索し、候補と確認済みの上限・参考料金を入力できます。ID の手入力も可能です。Alibaba Cloud の一覧取得には対象リージョンのワークスペース ID が必要です。
+**モデル検索。** 設定画面で対応するサービスのモデル一覧を検索し、候補と確認済みの上限・参考料金を入力できます。ID と設定値は手入力できます。カタログの機能・料金情報には欠落がある場合があります。用途に応じてモデルを提案します。商用 API の検証には模擬応答を使用しており、実環境の確認は今後の予定です。Alibaba Cloud の一覧取得には対象リージョンのワークスペース ID が必要です。
 
 - **プロバイダーと API キーは自分で用意します。** LiveMemory は共有の AI サービスや匿名の無料 AI を提供しません。対応プロバイダーは OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国本土版 / 国際版）、Alibaba Cloud Model Studio（北京 / シンガポール / 米国 / 香港）、OpenRouter、OpenCode（従量課金または Go サブスクリプション）、および OpenAI 互換のカスタムエンドポイントです。
 - **ローカル開発版**では、Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI を個別に設定できます。モデル ID は任意に指定でき、PLaMo の概算料金は日本円で表示されます。

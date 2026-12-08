@@ -5,10 +5,13 @@
     "privacyNote": "Everything stays on this computer"
   },
   "auth": {
-    "title": "LiveMemory is locked",
-    "body": "This page is not authorized. For your security, open the console from LiveMemory.exe.",
-    "invalid": "This sign-in link is invalid or has expired. Run LiveMemory again to open a new console session.",
-    "reload": "Reload"
+    "title": "Console authorization required",
+    "body": "Run LiveMemory.exe again with the same Windows account to open an authorized console. The running service and recordings will continue.",
+    "invalid": "This console authorization is invalid or has expired. Run LiveMemory.exe again with the same Windows account.",
+    "reload": "Try again",
+    "connectionTitle": "Console connection unavailable",
+    "unavailable": "LiveMemory is temporarily unavailable. This page will try to reconnect.",
+    "security": "Access was refused by the local security checks. Open the console from LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Skip to content",
@@ -2666,7 +2669,7 @@
         "title": "Frequently asked questions",
         "lead": "These are the questions that come up most often. For deeper technical detail see the documentation, or check the version under Settings, then About.",
         "q1": "The page that opened automatically fails to load, or says to reopen it from LiveMemory. What now?",
-        "a1": "The local console session is valid only for this run. Restarting the service, closing the console window or opening a plain address invalidates it. Run LiveMemory again and let it open the browser.",
+        "a1": "An authorized console stays signed in while the service runs and the browser retains its credentials. Run LiveMemory.exe again with the same Windows account to open an authorized console. The running service and recordings will continue.",
         "q2": "Why do only a few Bilibili viewers show up?",
         "a2": "Without sign-in, Bilibili may mask nicknames and set UID to 0, so those messages cannot be attached to a stable identity. QR sign-in improves identification; past masked messages are never back-filled by guessing.",
         "q3": "YouTube shows reconnecting. Is the stream over?",

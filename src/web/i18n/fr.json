@@ -5,10 +5,13 @@
     "privacyNote": "Tout reste sur cet ordinateur"
   },
   "auth": {
-    "title": "LiveMemory est verrouillé",
-    "body": "Cette page n'est pas autorisée. Pour votre sécurité, ouvrez la console depuis LiveMemory.exe.",
-    "invalid": "Ce lien de connexion n'est pas valide ou a expiré. Relancez LiveMemory pour ouvrir une nouvelle session de console.",
-    "reload": "Recharger"
+    "title": "Autorisation de la console requise",
+    "body": "Relancez LiveMemory.exe avec le même compte Windows pour ouvrir une console autorisée. Le service et les enregistrements continuent.",
+    "invalid": "L’autorisation de la console est invalide ou a expiré. Relancez LiveMemory.exe avec le même compte Windows.",
+    "reload": "Réessayer",
+    "connectionTitle": "Connexion à la console indisponible",
+    "unavailable": "LiveMemory est temporairement indisponible. Cette page tentera de se reconnecter automatiquement.",
+    "security": "Le contrôle de sécurité local a refusé l’accès. Ouvrez la console depuis LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Aller au contenu",
@@ -2666,7 +2669,7 @@
         "title": "Questions fréquentes",
         "lead": "Voici les questions qui reviennent le plus souvent. Pour plus de détails techniques, consultez la documentation, ou vérifiez la version dans Paramètres, puis À propos.",
         "q1": "La page ouverte automatiquement ne se charge pas, ou demande de la rouvrir depuis LiveMemory. Que faire ?",
-        "a1": "La session locale de la console n'est valable que pour cette exécution. Redémarrer le service, fermer la fenêtre de console ou ouvrir une adresse simple l'invalide. Relancez LiveMemory et laissez-le ouvrir le navigateur.",
+        "a1": "La console reste autorisée tant que le service fonctionne et que le navigateur conserve ses identifiants. Relancez LiveMemory.exe avec le même compte Windows pour ouvrir une console autorisée. Le service et les enregistrements continuent.",
         "q2": "Pourquoi seuls quelques spectateurs Bilibili apparaissent-ils ?",
         "a2": "Sans connexion, Bilibili peut masquer les pseudonymes et fixer l'UID à 0 ; ces messages ne peuvent donc pas être rattachés à une identité stable. La connexion par QR code améliore l'identification ; les anciens messages masqués ne sont jamais complétés par déduction.",
         "q3": "YouTube affiche une reconnexion. Le direct est-il terminé ?",

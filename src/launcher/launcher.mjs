@@ -11,8 +11,9 @@ import {createLogger} from '../server/logger.mjs';
 import {resolveDataDir, probeWritable} from './data-dir.mjs';
 import {findExistingUserDataDirs} from './profile-scan.mjs';
 import {readDataLocation, clearDataLocation} from '../shared/data-location.mjs';
-import {acquireInstanceLock, readRuntimeInfo} from './lock.mjs';
+import {acquireInstanceLock, isProcessAlive} from './lock.mjs';
 import {probeInstance} from './instance.mjs';
+import {requestConsoleLink, startConsoleBroker} from './console-broker.mjs';
 import {createStartupLog} from './startup-log.mjs';
 import {enableUtf8Console, createConsole, openDefaultBrowser} from './console.mjs';
 import {isInteractive, pauseForUser, showErrorDialog} from './diagnostics.mjs';
@@ -236,6 +237,7 @@ export async function runLauncher({
   let paths = null;
   let logger = NOOP_LOGGER;
   let lock = null;
+  let consoleBroker = null;
   let server = null;
   let shuttingDown = false;
   let resolveDone = () => {};
@@ -564,20 +566,29 @@ export async function runLauncher({
       const probe = await probeInstance({
         runtimeFile: paths.runtimeFile,
         lockPid: lock.existing?.pid ?? null,
-        fetchImpl
+        fetchImpl,
+        timeoutMs: 8000
       });
       startupLog.record('instance-probe', {running: probe.running, reason: probe.reason});
-      if (probe.running) {
-        const url = probe.url ?? readRuntimeInfo(paths.runtimeFile)?.url ?? `http://127.0.0.1:${lock.existing?.port ?? 47800}/`;
+      if (probe.running || isProcessAlive(lock.existing?.pid)) {
+        const url = probe.url;
         ui.blank();
         ui.info(t(locale, 'alreadyRunning'));
-        ui.field(t(locale, 'consoleUrl'), url);
-        if (options.open) {
-          const opened = openBrowser(url);
-          ui.info(opened.opened ? t(locale, 'alreadyRunningUrl') : t(locale, 'browserFailed'));
+        if (probe.running && options.open) {
+          try {
+            const link = await requestConsoleLink({env, tempDir: paths.cache, pid: Number(lock.existing.pid),
+              id: lock.existing.consoleBrokerId, url});
+            const opened = link && openBrowser(link);
+            ui.info(opened?.opened ? t(locale, 'alreadyRunningUrl') : t(locale, 'browserFailed'));
+            logger.info({event: 'auth.console.reopen', opened: Boolean(opened?.opened)});
+          } catch (error) {
+            ui.warn(t(locale, 'consoleReopenFailed'));
+            const code = error?.code ?? (/^CONSOLE_BROKER_[A-Z_]+$/.test(error?.message ?? '') ? error.message : 'BROKER_REQUEST_FAILED');
+            logger.warn({event: 'auth.console.reopen_unavailable', code});
+          }
+        } else if (options.open) {
+          ui.warn(t(locale, 'consoleReopenFailed'));
         }
-        ui.blank();
-        logger.info({event: 'launcher.already_running', pid: lock.existing?.pid ?? null, url});
         lock = null;
         return 0;
       }
@@ -620,12 +631,16 @@ export async function runLauncher({
       ui.blank();
       ui.info(t(locale, 'shuttingDown'));
       logger.info({event: 'launcher.shutdown', reason});
+      consoleBroker?.close();
+      consoleBroker = null;
       try {
         if (server) await server.close();
       } catch (error) {
         logger.error({event: 'launcher.shutdown.failed', code: error?.code ?? 'unknown'});
       }
-      lock?.release();
+      const ownLock = lock;
+      lock = null;
+      ownLock?.release();
       startupLog.record('shutdown', {ok: true, reason});
       logger.info({event: 'launcher.exit'});
       ui.info(t(locale, 'stoppedRecording'));
@@ -660,6 +675,24 @@ export async function runLauncher({
       lastStatusKey = key;
       ui.field(t(locale, 'recording'), statusLineText(status, locale));
     };
+
+    // Prepare the protected reopen path before the health endpoint advertises
+    // this instance. A second launch must not race the first DPAPI operation.
+    try {
+      consoleBroker = await startConsoleBroker({
+        env, tempDir: paths.cache, issueLink: () => server.auth.browserUrl(server.url)
+      });
+      if (shuttingDown) return 0;
+      if (consoleBroker) {
+        lock.update({consoleBrokerId: consoleBroker.id});
+        startupLog.record('console-broker', {ok: true});
+      }
+    } catch (error) {
+      const code = error?.code ?? (/^CONSOLE_BROKER_[A-Z_]+$/.test(error?.message ?? '') ? error.message : 'BROKER_INIT_FAILED');
+      logger.warn({event: 'auth.console.broker_unavailable', code});
+      startupLog.record('console-broker', {ok: false, code});
+    }
+    if (shuttingDown) return 0;
 
     silenceSqliteExperimentalWarning();
     const {startServer} = await import('../server/index.mjs');
@@ -697,6 +730,7 @@ export async function runLauncher({
             commit: () => {
               previousLock?.release?.();
               lock = nextLock;
+              if (consoleBroker) lock.update({consoleBrokerId: consoleBroker.id});
               try {
                 writeFileSync(targetPaths.runtimeFile, `${JSON.stringify({
                   pid: process.pid,
@@ -734,6 +768,7 @@ export async function runLauncher({
     }
     startupLog.record('server-start', {ok: true, port: server.port, url: server.url});
     lock.update({url: server.url, port: server.port});
+
 
     ui.blank();
     ui.field(t(locale, 'dataDir'), server.paths.root);
@@ -777,6 +812,7 @@ export async function runLauncher({
   } catch (error) {
     return reportFatal(error);
   } finally {
+    consoleBroker?.close();
     for (const [signal, handler] of Object.entries(signalHandlers)) {
       try {
         process.removeListener(signal, handler);

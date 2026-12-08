@@ -1,198 +1,125 @@
 import {randomBytes, timingSafeEqual} from 'node:crypto';
 
-/**
- * Local console session authentication.
- *
- * Threat model
- * ------------
- * The HTTP server only listens on 127.0.0.1, but loopback is not an
- * authorization boundary: any process running as the same Windows user (and,
- * because the EXE requests administrator rights, any process that can reach the
- * elevated listener) could call `/api/*`. A browser on a malicious page is a
- * second, different threat: it has no access to the console's cookie because
- * the cookie is HttpOnly and SameSite=Strict, and the Host/Origin checks in
- * `app.mjs` reject cross-site requests.
- *
- * Design
- * ------
- * - Each server start creates a random, process-local **bootstrap token** and a
- *   random **session token**. Nothing is persisted, so restarting LiveMemory
- *   invalidates every old credential.
- * - The launcher opens the console with the bootstrap token in the URL
- *   **fragment** (`#lm_bootstrap=...`). Fragments are never sent to the server,
- *   never appear in Referer headers and are not stored in the HTTP access path.
- * - The page exchanges the one-time bootstrap token for an HttpOnly,
- *   SameSite=Strict session cookie. The token is consumed immediately; a replay
- *   returns 401.
- * - There is deliberately no endpoint that returns a token. `/api/auth/session`
- *   only accepts a token the caller already possesses, and `/api/auth/status`
- *   only reports whether the caller's cookie is valid.
- *
- * Limits
- * ------
- * This cannot defend against malware running as the same Windows user: such a
- * process can read browser profile data, inject into the browser, or scrape the
- * one-time URL while the browser is being launched. It does raise the bar from
- * "any local process can call every API" to "the process must obtain the
- * short-lived, one-time browser credential". See docs/PRIVACY_SECURITY.md.
- */
-
+/** Bootstrap links expire. Browser sessions are scoped to the running instance. */
 export const AUTH_COOKIE = 'lm_session';
+export const PERSISTENT_AUTH_COOKIE = 'lm_remember';
 export const DEFAULT_BOOTSTRAP_TTL_MS = 5 * 60 * 1000;
-export const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
+const MAX_PENDING_LINKS = 64;
 
-/** API endpoints that must remain reachable without a session. */
-export const PUBLIC_API_PATHS = Object.freeze(new Set([
-  // Liveness probe used by the single-instance launcher. Contains no user data.
-  '/api/health',
-  // Exchange of the launcher-provided one-time token.
-  '/api/auth/session',
-  // Boolean-only session probe; never returns a token or personal data.
-  '/api/auth/status'
-]));
+const PUBLIC_API_PATHS = new Set(['/api/health', '/api/auth/session', '/api/auth/status']);
 
 export function isPublicApiPath(pathname) {
   return PUBLIC_API_PATHS.has(String(pathname ?? ''));
 }
 
-/** Parse a Cookie header without throwing on malformed input. */
 export function parseCookies(header) {
   const cookies = Object.create(null);
-  if (!header) return cookies;
-  for (const part of String(header).split(';')) {
+  for (const part of String(header ?? '').split(';')) {
     const separator = part.indexOf('=');
     if (separator <= 0) continue;
     const name = part.slice(0, separator).trim();
-    if (!name) continue;
-    cookies[name] = part.slice(separator + 1).trim();
+    if (name) cookies[name] = part.slice(separator + 1).trim();
   }
   return cookies;
 }
 
 function tokenEquals(left, right) {
-  if (typeof left !== 'string' || typeof right !== 'string') return false;
-  if (left.length === 0 || right.length === 0) return false;
-  const a = Buffer.from(left, 'utf8');
-  const b = Buffer.from(right, 'utf8');
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  if (typeof left !== 'string' || !right) return false;
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function newToken(randomBytesImpl) {
-  return randomBytesImpl(32).toString('base64url');
-}
-
-function cookieHeader(token, maxAgeSeconds) {
-  return `${AUTH_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}`;
-}
-
-/**
- * @param {{
- *   enabled?: boolean,
- *   now?: () => number,
- *   bootstrapTtlMs?: number,
- *   sessionTtlMs?: number,
- *   randomBytesImpl?: (size: number) => Buffer
- * }} options
- */
 export function createAuthService({
   enabled = true,
-  now = () => Date.now(),
+  now = Date.now,
   bootstrapTtlMs = DEFAULT_BOOTSTRAP_TTL_MS,
-  sessionTtlMs = DEFAULT_SESSION_TTL_MS,
-  randomBytesImpl = randomBytes
+  randomBytesImpl = randomBytes,
+  logger
 } = {}) {
-  const sessionMaxAgeSeconds = Math.max(60, Math.floor(sessionTtlMs / 1000));
-  const state = {
-    enabled: Boolean(enabled),
-    bootstrapToken: null,
-    bootstrapExpiresAt: 0,
-    bootstrapConsumed: false,
-    sessionToken: null,
-    sessionExpiresAt: 0
-  };
+  const newToken = () => randomBytesImpl(32).toString('base64url');
+  const bootstrapLinks = new Map();
+  const newSession = () => ({active: newToken(), persistent: newToken()});
+  let session = enabled ? newSession() : null;
+  let exchanged = false;
+  const lastRejection = new Map();
 
-  function resetBootstrap() {
-    state.bootstrapToken = state.enabled ? newToken(randomBytesImpl) : null;
-    state.bootstrapExpiresAt = state.enabled ? now() + Math.max(1000, bootstrapTtlMs) : 0;
-    state.bootstrapConsumed = false;
-  }
-
-  function resetSession() {
-    state.sessionToken = state.enabled ? newToken(randomBytesImpl) : null;
-    state.sessionExpiresAt = state.enabled ? now() + Math.max(1000, sessionTtlMs) : 0;
-  }
-
-  if (state.enabled) {
-    resetBootstrap();
-    resetSession();
+  function cookies() {
+    const attributes = 'Path=/; HttpOnly; SameSite=Strict';
+    return [
+      `${AUTH_COOKIE}=${session.active}; ${attributes}`,
+      `${PERSISTENT_AUTH_COOKIE}=${session.persistent}; ${attributes}; Max-Age=${COOKIE_MAX_AGE_SECONDS}`
+    ];
   }
 
   return {
-    enabled: state.enabled,
+    enabled: Boolean(enabled),
     cookieName: AUTH_COOKIE,
-    sessionMaxAgeSeconds,
 
-    /**
-     * URL to hand to the default browser. The token lives in the fragment so it
-     * is never part of the HTTP request path, logs, or Referer headers.
-     */
+    recordRejection(reason) {
+      const time = now();
+      if (time - (lastRejection.get(reason) ?? -Infinity) < 60_000) return;
+      lastRejection.set(reason, time);
+      logger?.info({event: 'auth.rejected', reason});
+    },
+
     browserUrl(baseUrl) {
-      const base = String(baseUrl ?? '');
-      if (!state.enabled || !state.bootstrapToken) return base;
-      return `${base}#lm_bootstrap=${encodeURIComponent(state.bootstrapToken)}`;
+      if (!enabled) return baseUrl;
+      const time = now();
+      for (const [token, expires] of bootstrapLinks) {
+        if (time > expires) bootstrapLinks.delete(token);
+      }
+      if (bootstrapLinks.size >= MAX_PENDING_LINKS) {
+        bootstrapLinks.delete(bootstrapLinks.keys().next().value);
+      }
+      const token = newToken();
+      bootstrapLinks.set(token, time + bootstrapTtlMs);
+      return `${baseUrl}#lm_bootstrap=${token}`;
     },
 
-    /** Validate the session cookie. Never returns the token itself. */
     authenticate(req) {
-      if (!state.enabled) return {ok: true, enabled: false};
-      const token = parseCookies(req?.headers?.cookie)[AUTH_COOKIE];
-      if (!token) return {ok: false, enabled: true, reason: 'missing'};
-      if (!state.sessionToken) return {ok: false, enabled: true, reason: 'invalid'};
-      if (now() > state.sessionExpiresAt) return {ok: false, enabled: true, reason: 'expired'};
-      if (!tokenEquals(token, state.sessionToken)) return {ok: false, enabled: true, reason: 'invalid'};
-      return {ok: true, enabled: true};
+      if (!enabled) return {ok: true, enabled: false};
+      const supplied = parseCookies(req?.headers?.cookie);
+      const active = tokenEquals(supplied[AUTH_COOKIE], session?.active);
+      const persistent = tokenEquals(supplied[PERSISTENT_AUTH_COOKIE], session?.persistent);
+      if (exchanged && (active || persistent)) return {ok: true, enabled: true};
+      const reason = supplied[AUTH_COOKIE] || supplied[PERSISTENT_AUTH_COOKIE] ? 'invalid' : 'missing';
+      return {ok: false, enabled: true, reason};
     },
 
-    /**
-     * Consume the one-time bootstrap token and return a Set-Cookie value.
-     * A missing, expired, already consumed or wrong token never creates a
-     * session.
-     */
+    // The browser can repopulate the session cookie after a normal browser restart.
+    // Only an existing valid credential can trigger this.
+    browserCookies(req) {
+      return enabled && this.authenticate(req).ok ? cookies() : null;
+    },
+
     exchange(token) {
-      if (!state.enabled) return {ok: false, reason: 'disabled'};
-      if (!state.bootstrapToken || state.bootstrapConsumed) return {ok: false, reason: 'used'};
-      if (now() > state.bootstrapExpiresAt) return {ok: false, reason: 'expired'};
-      if (!tokenEquals(token, state.bootstrapToken)) return {ok: false, reason: 'invalid'};
-      // Consume before issuing the session: a replayed URL must not work.
-      state.bootstrapConsumed = true;
-      state.bootstrapToken = null;
-      resetSession();
-      return {
-        ok: true,
-        cookie: cookieHeader(state.sessionToken, sessionMaxAgeSeconds)
-      };
+      if (!enabled) return {ok: false, reason: 'disabled'};
+      const expires = bootstrapLinks.get(token);
+      if (expires === undefined) return {ok: false, reason: 'used'};
+      bootstrapLinks.delete(token);
+      if (now() > expires) return {ok: false, reason: 'expired'};
+      session ??= newSession();
+      exchanged = true;
+      const issued = cookies();
+      return {ok: true, cookie: issued[0], cookies: issued};
     },
 
-    /** Test/diagnostic hook: invalidate all browser sessions immediately. */
     invalidateSessions() {
-      state.sessionToken = null;
-      state.sessionExpiresAt = 0;
+      session = null;
+      exchanged = false;
     },
 
-    /** Test/diagnostic hook: expire the bootstrap link immediately. */
     invalidateBootstrap() {
-      state.bootstrapToken = null;
-      state.bootstrapExpiresAt = 0;
-      state.bootstrapConsumed = true;
+      bootstrapLinks.clear();
     },
 
-    /** Introspection without secrets, used by /api/auth/status and diagnostics. */
     status() {
       return {
-        enabled: state.enabled,
-        bootstrapAvailable: Boolean(state.enabled && !state.bootstrapConsumed && state.bootstrapToken),
-        sessionActive: Boolean(state.enabled && state.sessionToken && now() <= state.sessionExpiresAt)
+        enabled: Boolean(enabled),
+        bootstrapAvailable: [...bootstrapLinks.values()].some(expires => now() <= expires),
+        sessionActive: exchanged
       };
     }
   };

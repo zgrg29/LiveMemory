@@ -50,33 +50,42 @@ test('a bootstrap token is one-time and yields an HttpOnly SameSite=Strict cooki
   assert.deepEqual(auth.authenticate(requestWithCookie(cookie)), {ok: true, enabled: true});
 });
 
-test('an expired bootstrap link and an expired session are rejected', () => {
+test('bootstrap links expire but an idle instance session survives across years', () => {
   let clock = 10_000;
   const auth = createAuthService({
-    now: () => clock,
-    randomBytesImpl: deterministicBytes(),
-    bootstrapTtlMs: 1000,
-    sessionTtlMs: 2000
+    now: () => clock, randomBytesImpl: deterministicBytes(), bootstrapTtlMs: 1000
   });
-  const token = new URL(auth.browserUrl('http://127.0.0.1:48000/')).hash.replace(/^#lm_bootstrap=/, '');
+  const issue = () => new URL(auth.browserUrl('http://127.0.0.1:48000/')).hash.slice('#lm_bootstrap='.length);
+  const expired = issue();
   clock += 1500;
-  const expiredBootstrap = auth.exchange(token);
-  assert.equal(expiredBootstrap.ok, false);
-  assert.equal(expiredBootstrap.reason, 'expired');
+  assert.deepEqual(auth.exchange(expired), {ok: false, reason: 'expired'});
+  const exchanged = auth.exchange(issue());
+  const request = requestWithCookie(cookieValue(exchanged.cookie));
+  const persistent = {headers: {cookie: exchanged.cookies[1].split(';')[0]}};
+  assert.doesNotMatch(exchanged.cookies[0], /Max-Age|Expires/);
+  assert.match(exchanged.cookies[1], /HttpOnly; SameSite=Strict; Max-Age=34560000/);
+  const signedInAt = clock;
+  for (const days of [8, 31, 91, 366, 401, 3650]) {
+    clock = signedInAt + days * 24 * 60 * 60 * 1000;
+    assert.equal(auth.authenticate(request).ok, true, `day ${days}`);
+  }
+  assert.equal(auth.authenticate(persistent).ok, true);
+  assert.deepEqual(auth.browserCookies(persistent), exchanged.cookies);
+  assert.equal(auth.browserCookies({headers: {}}), null);
+});
 
-  const fresh = createAuthService({
-    now: () => clock,
-    randomBytesImpl: deterministicBytes(),
-    bootstrapTtlMs: 1000,
-    sessionTtlMs: 2000
-  });
-  const freshToken = new URL(fresh.browserUrl('http://127.0.0.1:48000/')).hash.replace(/^#lm_bootstrap=/, '');
-  const exchanged = fresh.exchange(freshToken);
-  const cookie = cookieValue(exchanged.cookie);
-  clock += 2500;
-  const expiredSession = fresh.authenticate(requestWithCookie(cookie));
-  assert.equal(expiredSession.ok, false);
-  assert.equal(expiredSession.reason, 'expired');
+test('separate one-time links work concurrently without invalidating active tabs', () => {
+  const auth = createAuthService({randomBytesImpl: deterministicBytes()});
+  const issue = () => new URL(auth.browserUrl('http://127.0.0.1:48000/')).hash.slice('#lm_bootstrap='.length);
+  const initial = auth.exchange(issue());
+  const first = issue();
+  const second = issue();
+  assert.notEqual(first, second);
+  assert.deepEqual(auth.exchange(second), initial);
+  assert.deepEqual(auth.exchange(first), initial);
+  assert.equal(auth.exchange(first).ok, false);
+  assert.equal(auth.exchange(second).ok, false);
+  assert.equal(auth.authenticate(requestWithCookie(cookieValue(initial.cookie))).ok, true);
 });
 
 test('wrong cookies, missing cookies and invalidated sessions disclose nothing', () => {

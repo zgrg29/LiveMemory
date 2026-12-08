@@ -6,6 +6,8 @@ import {request as httpRequest} from 'node:http';
 import {createTempDir} from '../helpers/temp-dir.mjs';
 import {startServer} from '../../src/server/index.mjs';
 import {createLogger} from '../../src/server/logger.mjs';
+import {PlatformAdapter} from '../../src/platforms/shared/adapter.mjs';
+import {requestConsoleLink, startConsoleBroker} from '../../src/launcher/console-broker.mjs';
 
 /**
  * RC0 P0-5 security regression.
@@ -381,4 +383,63 @@ test('provider keys and auth credentials are not written to logs or unrelated re
   assert.doesNotMatch(allLogs, /wrong-token-value/);
   assert.doesNotMatch(allLogs, /lm_session=/);
   assert.doesNotMatch(allLogs, /Set-Cookie/i);
+});
+
+test('reauthorizing a browser leaves active tabs and numbered recording events intact', {
+  skip: process.platform !== 'win32'
+}, async () => {
+  const temp = createTempDir();
+  const env = {...process.env, LOCALAPPDATA: temp.dir};
+  let server;
+  let broker;
+  try {
+    server = await startServer({dataDir: temp.dir, port: 0, env});
+    broker = await startConsoleBroker({
+      env, tempDir: temp.dir, issueLink: () => server.auth.browserUrl(server.url)
+    });
+    const initial = await exchange(server);
+    let publish;
+    class NumberedAdapter extends PlatformAdapter {
+      async start({onEvent}) { publish = onEvent; }
+    }
+    const recording = await server.sessionManager.startPlatform({
+      platform: 'mock', platformRoomId: 'numbered', roomTitle: 'Numbered fixture',
+      simulated: true, createAdapter: () => new NumberedAdapter({id: 'mock', platform: 'mock'})
+    });
+    assert.equal(recording.started, true);
+    const send = n => publish({
+      platform: 'mock', event_type: 'chat', external_id: String(n), stable_uid: 'fixture',
+      viewer_uid: 'fixture', display_name: 'Fixture', content: String(n), occurred_at: Date.now()
+    });
+    for (let n = 1; n <= 5; n++) send(n);
+    assert.equal((await jsonRequest(server.url, 'api/auth/status')).payload.authenticated, false);
+    assert.equal((await openSse(server.port)).status, 401);
+    await assert.rejects(requestConsoleLink({
+      env: {...env, LOCALAPPDATA: join(temp.dir, 'different-profile')},
+      tempDir: temp.dir, id: broker.id, pid: process.pid, url: server.url
+    }));
+    for (let n = 5; n <= 10; n++) send(n);
+    const link = await requestConsoleLink({
+      env, tempDir: temp.dir, id: broker.id, pid: process.pid, url: server.url
+    });
+    const token = new URLSearchParams(new URL(link).hash.slice(1)).get('lm_bootstrap');
+    const response = await jsonRequest(server.url, 'api/auth/session', {method: 'POST', body: {token}});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.getSetCookie().length, 2);
+    const oldTab = await openSse(server.port, initial.cookie);
+    assert.equal(oldTab.status, 200);
+    const persistent = response.headers.getSetCookie()[1].split(';')[0];
+    const reopened = await jsonRequest(server.url, 'api/bootstrap', {cookie: persistent});
+    assert.equal(reopened.status, 200);
+    assert.equal(reopened.headers.getSetCookie().length, 2);
+    assert.equal((await jsonRequest(server.url, 'api/auth/session', {method: 'POST', body: {token}})).status, 401);
+    for (let n = 10; n <= 15; n++) send(n);
+    const actual = server.db.prepare('SELECT external_id FROM events WHERE session_id = ? ORDER BY id')
+      .all(recording.session.id).map(row => Number(row.external_id));
+    assert.deepEqual(actual, Array.from({length: 15}, (_, i) => i + 1));
+  } finally {
+    broker?.close();
+    await server?.close();
+    temp.cleanup();
+  }
 });

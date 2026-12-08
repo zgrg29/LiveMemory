@@ -14,6 +14,7 @@ import {join, resolve} from 'node:path';
 import {request as httpRequest} from 'node:http';
 import {manifestLevel} from './pe-manifest.mjs';
 import {prepareTestExe} from './test-exe-copy.mjs';
+import {runLauncher} from '../src/launcher/launcher.mjs';
 
 /**
  * RC0 P0-5 formal EXE verification.
@@ -44,6 +45,8 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const root = resolve('tests', '.tmp', `p05-exe-${stamp}`);
 const dataDir = join(root, 'data');
 const bootstrapFile = join(root, 'bootstrap.url');
+const appData = join(root, 'profile');
+const launcherEnv = {...process.env, LOCALAPPDATA: appData};
 mkdirSync(dataDir, {recursive: true});
 const exe = prepareTestExe({source: distExe, target: join(root, 'LiveMemory-asInvoker.exe')});
 
@@ -175,7 +178,7 @@ function launch() {
   child = spawn(exe, ['--no-open', '--port', String(port), '--data-dir', dataDir, '--lang', 'en'], {
     cwd: root,
     env: {
-      ...process.env,
+      ...launcherEnv,
       LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrapFile
     },
     stdio: ['ignore', openSync(stdoutFile, 'w'), openSync(stderrFile, 'w')],
@@ -286,6 +289,27 @@ try {
   const started = await json('/api/simulate/start', {method: 'POST', body: {title: 'P0-5 EXE auth'}});
   const sessionId = started.payload?.session?.id ?? null;
   const sse = await openSse();
+  const initialPid = child.pid;
+  const sink = {write() {}};
+  let reauthUrl;
+  const secondExit = await runLauncher({
+    argv: ['--data-dir', dataDir, '--no-wait'], env: launcherEnv, stdout: sink, stderr: sink,
+    openBrowser: (url) => { reauthUrl = url; return {opened: true}; }
+  });
+  let reopenedStatus = null;
+  let cookies = [];
+  if (reauthUrl) {
+    const token = new URLSearchParams(new URL(reauthUrl).hash.slice(1)).get('lm_bootstrap');
+    const reopened = await json('/api/auth/session', {method: 'POST', body: {token}, headers: {cookie: ''}});
+    reopenedStatus = reopened.status;
+    cookies = reopened.headers.getSetCookie();
+  }
+  const reauthorized = await json('/api/status');
+  const currentLock = JSON.parse(readFileSync(join(dataDir, 'runtime', 'instance.lock'), 'utf8'));
+  record('reopening a running EXE issues fresh authorization without restarting the writer', (
+    secondExit === 0 && reopenedStatus === 200 && reauthorized.status === 200 && initialPid === currentLock.pid
+    && cookies.length === 2 && !/Max-Age|Expires/i.test(cookies[0]) && /Max-Age=34560000/.test(cookies[1])
+  ), [`reauthorization HTTP ${reopenedStatus}, old tab ${reauthorized.status}, writer PID unchanged ${initialPid === currentLock.pid}`]);
   const stopped = sessionId
     ? await json(`/api/sessions/${encodeURIComponent(sessionId)}/stop`, {method: 'POST', body: {}})
     : {status: 0};

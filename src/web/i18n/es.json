@@ -5,10 +5,13 @@
     "privacyNote": "Todo permanece en este PC"
   },
   "auth": {
-    "title": "LiveMemory está bloqueado",
-    "body": "Esta página no está autorizada. Por seguridad, abre la consola desde LiveMemory.exe.",
-    "invalid": "Este enlace de inicio de sesión no es válido o ha caducado. Vuelve a ejecutar LiveMemory para abrir una nueva sesión de consola.",
-    "reload": "Recargar"
+    "title": "La consola requiere autorización",
+    "body": "Vuelve a ejecutar LiveMemory.exe con la misma cuenta de Windows para abrir una consola autorizada. El servicio y las grabaciones seguirán activos.",
+    "invalid": "La autorización de la consola no es válida o ha caducado. Vuelve a ejecutar LiveMemory.exe con la misma cuenta de Windows.",
+    "reload": "Reintentar",
+    "connectionTitle": "Sin conexión con la consola",
+    "unavailable": "LiveMemory no está disponible temporalmente. Esta página intentará reconectarse automáticamente.",
+    "security": "La comprobación de seguridad local rechazó el acceso. Abre la consola desde LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Saltar al contenido",
@@ -2666,7 +2669,7 @@
         "title": "Preguntas frecuentes",
         "lead": "Estas son las preguntas más habituales. Para más detalle técnico, consulta la documentación o revisa la versión en Ajustes, en Acerca de.",
         "q1": "La página que se abrió automáticamente no carga, o dice que se vuelva a abrir desde LiveMemory. ¿Qué hago ahora?",
-        "a1": "La sesión local de la consola solo es válida para esta ejecución. Reiniciar el servicio, cerrar la ventana de la consola o abrir una dirección normal la invalida. Vuelve a ejecutar LiveMemory y deja que abra el navegador.",
+        "a1": "La consola sigue autorizada mientras el servicio esté activo y el navegador conserve las credenciales. Vuelve a ejecutar LiveMemory.exe con la misma cuenta de Windows para abrir una consola autorizada. El servicio y las grabaciones seguirán activos.",
         "q2": "¿Por qué solo aparecen unos pocos espectadores de Bilibili?",
         "a2": "Sin iniciar sesión, Bilibili puede enmascarar los apodos y poner el UID en 0, así que esos mensajes no se pueden asociar a una identidad estable. El inicio de sesión por QR mejora la identificación; los mensajes enmascarados del pasado nunca se rellenan a base de suposiciones.",
         "q3": "YouTube muestra que se está reconectando. ¿Ha terminado el directo?",

@@ -63,29 +63,44 @@ async function exchange(token) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({token}),
       credentials: 'same-origin',
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000)
     });
   } catch {
     // Do not clear the fragment: no request reached the server, so a reload may
     // still be able to complete the one-time exchange.
     return {ok: false, code: 'NETWORK'};
   }
-  clearBootstrapToken();
-  if (!response.ok) return {ok: false, code: 'AUTH_INVALID'};
-  return {ok: true};
+  if (response.ok) {
+    clearBootstrapToken();
+    return {ok: true};
+  }
+  if (response.status === 401) {
+    clearBootstrapToken();
+    const status = await sessionStatus();
+    return status.code === 'AUTH_REQUIRED' ? {ok: false, code: 'AUTH_INVALID'} : status;
+  }
+  return {ok: false, code: failureCode(response)};
+}
+
+function failureCode(response) {
+  if (response.status === 403) return 'SECURITY_REJECTED';
+  if (response.status >= 500) return 'UNAVAILABLE';
+  return 'NETWORK';
 }
 
 async function sessionStatus() {
   try {
     const response = await fetch('/api/auth/status', {
       credentials: 'same-origin',
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000)
     });
-    if (!response.ok) return {ok: false, code: 'NETWORK'};
+    if (!response.ok) return {ok: false, code: failureCode(response)};
     const payload = await response.json();
     return payload?.authenticated === true
       ? {ok: true}
-      : {ok: false, code: 'AUTH_REQUIRED'};
+      : {ok: false, code: payload?.invalid === true ? 'AUTH_INVALID' : 'AUTH_REQUIRED'};
   } catch {
     return {ok: false, code: 'NETWORK'};
   }
