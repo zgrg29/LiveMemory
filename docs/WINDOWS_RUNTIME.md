@@ -1,6 +1,6 @@
 # Windows 运行与打包（WINDOWS_RUNTIME）
 
-直播语音 S0 提议按需安装 FFmpeg 与本地识别引擎。Windows 原生组件安全执行及打包待 [S1 和 S10 门禁](LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁) 验证。
+直播语音 S1 已验证本机 Windows CPU 独立原型。可选引擎与权重的来源、实际测试构建和生产安全启动待办见 [S1 结果](LIVE_AUDIO_S1.md)。产品打包验收依 [S10 门禁](LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁)。
 
 ## 1. 交付形态
 

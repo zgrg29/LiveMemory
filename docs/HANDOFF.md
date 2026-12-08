@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-08：Windows 离线语音识别 S1
+
+已交付独立原型、两引擎各 base/tiny 的 Windows CPU 对照、模型验证和分段夹具。建议以 whisper.cpp base Q5_1 作为下一阶段集成基线，最终默认模型待扩充授权直播语料后确定。原始结果保留在忽略的测试目录。正式 LiveMemory 无语音依赖或迁移。待用户确认后进入 S2 受控 HLS、时间轴、混流与重连试验。详见 [S1 复现与结果](LIVE_AUDIO_S1.md)。
+
 ## 2026-12-08：直播音频与离线识别 S0
 
 调研、方案、证据边界及阶段门禁见 [LIVE_AUDIO_RESEARCH.md](LIVE_AUDIO_RESEARCH.md)。下一步待用户确认 S1，然后用受控本地三语素材验证 whisper.cpp CPU 与 faster-whisper 对照，并检查可选 Windows 组件和权重许可。Windows 执行环境缺少媒体/ASR 工具且 GitHub API DNS 失败，五站未录音，未进行识别或 EXE 验收。语音功能尚未进入实现。

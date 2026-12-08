@@ -1,6 +1,6 @@
 # 数据模型（DATA_MODEL）
 
-语音 S0 的候选表、文件生命周期、时间锚和备份方案见 [专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。当前 Schema 仍为 16。
+语音候选表、文件生命周期、时间锚和备份方案见 [S0 专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。独立 [S1 JSON 原型](LIVE_AUDIO_S1.md#结果接口与后续整合) 用 source offset 毫秒保留媒体时间及原始引擎输出。数据库 Schema 仍为 16。
 
 ## 2026-11-24：v0.19.4 缓存身份一致性
 
