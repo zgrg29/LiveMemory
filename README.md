@@ -105,7 +105,7 @@ Direct links for the latest release:
 **Model discovery.** Settings can retrieve a searchable model catalog from supported providers, suggest compatible models and fill documented limits and reference rates. You can enter any model ID and edit its settings. Catalog capabilities and prices can be incomplete. Recommendations consider suitability rather than release date or price alone. Provider integration was tested with simulated responses, and live commercial API checks are pending. Alibaba Cloud discovery requires a regional workspace ID.
 
 - **You bring the provider and the key.** LiveMemory does not include a shared AI service and does not provide an anonymous free AI. Supported providers: OpenAI, Anthropic Claude, DeepSeek, MiniMax (China mainland / international), Alibaba Cloud Model Studio (Beijing / Singapore / US / Hong Kong), OpenRouter, OpenCode (pay-as-you-go or Go) and custom OpenAI-compatible endpoints.
-- **In the local development build**, Google Gemini, Preferred Networks / PLaMo, Sakana AI, xAI Grok, and Mistral AI are available as separate provider configurations with editable model IDs. PLaMo estimates are in JPY.
+- Google Gemini, Preferred Networks / PLaMo, Sakana AI, xAI Grok, and Mistral AI are available as separate provider configurations with editable model IDs. PLaMo estimates are in JPY.
 - **Requests go directly to your provider.** The local program sends the request from your computer to the base URL you configured. LiveMemory's developers do not operate a proxy or relay for AI traffic.
 - **AI usage may cost money.** You pay your provider directly. Prices shown in the app are estimates based on the values you enter; they are not a bill.
 - **AI output can be wrong.** Summaries, inferred interests and profile facts may be inaccurate or incomplete. Treat them as suggestions, not facts. Evidence and certainty labels are shown so you can check them.
@@ -506,7 +506,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 **モデル検索。** 設定画面で対応するサービスのモデル一覧を検索し、候補と確認済みの上限・参考料金を入力できます。ID と設定値は手入力できます。カタログの機能・料金情報には欠落がある場合があります。用途に応じてモデルを提案します。商用 API の検証には模擬応答を使用しており、実環境の確認は今後の予定です。Alibaba Cloud の一覧取得には対象リージョンのワークスペース ID が必要です。
 
 - **プロバイダーと API キーは自分で用意します。** LiveMemory は共有の AI サービスや匿名の無料 AI を提供しません。対応プロバイダーは OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国本土版 / 国際版）、Alibaba Cloud Model Studio（北京 / シンガポール / 米国 / 香港）、OpenRouter、OpenCode（従量課金または Go サブスクリプション）、および OpenAI 互換のカスタムエンドポイントです。
-- **ローカル開発版**では、Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI を個別に設定できます。モデル ID は任意に指定でき、PLaMo の概算料金は日本円で表示されます。
+- Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI を個別に設定できます。モデル ID は任意に指定でき、PLaMo の概算料金は日本円で表示されます。
 - **リクエストは設定したプロバイダーへ直接送信されます。** ローカルプログラムが、入力した Base URL へ PC から直接リクエストします。LiveMemory の開発者が運用する中継サーバーはありません。
 - **AI の利用には料金がかかる場合があります。** 料金はプロバイダーへ直接支払います。アプリ内の表示は入力した価格に基づく概算であり、請求額ではありません。
 - **AI の出力は正確とは限りません。** 要約、推測された興味、プロフィールの事実は誤っていたり不完全だったりします。根拠と確度を確認し、参考情報として扱ってください。

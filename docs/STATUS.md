@@ -1,27 +1,17 @@
 # 工程状态（STATUS）
 
-v0.20.0 正在验收，最新正式 Release 为 v0.19.5。
-
-最后更新：2026-12-08，**v0.19.5 已正式发布并设为 Latest**。Release 473410186，详情见 RELEASE_HISTORY。
+最后更新：2026-12-08，**v0.20.0 已正式发布并设为 Latest**。Release 473871490，见 [发布历史](RELEASE_HISTORY.md)。
 
 > 本文件是唯一进度来源。只要代码与本文不一致，以代码与实测为准，并立即修正本文。
-> **先读 §0 当前状态快照**。v0.19.5 的正式发布依据见 RELEASE_HISTORY。§0.69 及更早是历史记录。
+> **先读 §0 当前状态快照**。v0.20.0 的正式发布依据见 RELEASE_HISTORY。§0.69 及更早是历史记录。
 
 ## 0. 当前状态快照（2026-12-08）
 
-**v0.19.5 控制台授权补丁已正式发布。** 全量 1351 通过、0 失败、2 跳过。 Windows EXE 授权 13/13，旧版凭据的真实 Windows 隔离升级通过。运行时修复不包含音频研究。旧生产实例于 2026-12-08 13:41:30（北京时间）收到 SIGHUP 后关闭，生产尚未切换。
+**v0.20.0 已发布。** 新增 Google Gemini、PLaMo、Sakana AI、xAI Grok 和 Mistral AI。设置页支持模型搜索、目录缓存与推荐。MiniMax 两区手填，百炼使用地区 Workspace ID，自定义目录可选。目录可见性与价格来源见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
 
-**2026-12-08 v0.20.0 模型目录**：设置页支持动态目录、可搜索的完整模型列表、模型建议和有来源的参数填充。MiniMax 两区保留手填，百炼四区通过对应 Workspace 目录接入，自定义目录可选。切换现有模型或更新长度与价格时另存独立配置。服务商真实目录与费用仍待验收。见 [矩阵](AI_PROVIDER_COMPATIBILITY.md#2026-12-08动态模型发现本地开发)。
+全量 1,396 通过、0 失败、2 跳过（共 1,398，516.39 秒）。单元 951/951（36.94 秒），集成 445 通过、2 跳过。另行启用的真实 Credential Manager 2/2。 正式 EXE 验收：Provider 29/29、记忆与翻译 11/11、帮助 14/14、控制台认证 13/13、备份恢复 13/13、CLI 十语 10/10。 浏览器正式 EXE 矩阵首轮 439/440，单次简中 820px 帮助页仍在初始化，目标帮助页按原断言等待页面就绪后复测 3/3；设置页十语三宽度明暗专项 80/80。
 
-模型发现专项 78/78（其中目录专项 31/31）。Chrome 实测十语 × 明暗主题 20/20，另验证设置页自动刷新、旧模型与手填价格保留、高级检索，以及调整模型参数后另存配置。完整回归 1,392 通过、1 失败、2 跳过（需单独启用的 Credential Manager 测试）。唯一失败是 YouTube 观众范围断言，已在未修改的基线隔离副本复现。模型输出上限是目录参考配置，任务输出预算仍按分析和翻译协议规划。官方列表可见性和价格来源详见兼容性矩阵。
-
-开发包 `dist/LiveMemory-model-discovery.exe` 的 Build ID 为 `fea68bb8d009`。SHA-256 为 `0da32bf7b9ecf495c336b498c543c0d70cdb8dfed2e347e80e8ad2e0c2a66867`，Manifest 为 `requireAdministrator`。同一 Build 的 Provider EXE 隔离复测 29/29，记忆与翻译 EXE 检查 11/11。并行 Provider 验收曾在环回请求发生一次连接中断，隔离复测通过。人工 UAC 和干净 Windows 验收待办。
-
-**2026-12-08 本地开发**：增加 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI 的独立配置与参考模型。PLaMo 以 JPY 估算，支持缓存输入价格。沿用本机凭据与原有任务链。语音采集、语音识别与直播字幕暂停。当前发布记录仍以 §0.69 为准。参见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
-
-本轮完整回归 1,358 通过、4 失败、2 跳过。YouTube 观众读取和两项 Bilibili 凭据测试在未修改的 HEAD 隔离副本中同样失败。Windows SEA 解压的重命名 EPERM 单独重测 8/8 通过。五家模拟能力检测、PLaMo 翻译恢复、十语 EXE 配置界面、24 项 Provider 配置与凭据 EXE 检查及 11 项记忆/翻译 EXE 检查通过。构建验证发布版 Manifest 为 `requireAdministrator`。真实商业 API、人工 UAC 和干净 Windows 验收待完成。
-
-
+Build `da6631fbf3dd` 已核实来自 Tag 对应源码。公开下载与本地 `dist/LiveMemory.exe` 一致。真实商业 API、人工 UAC、干净 Windows 和 SmartScreen 验收待完成。
 
 **2026-12-08 语音专题状态**：用户已认可 S1 Windows CPU 验证。新增 S1.1，在本机 Chrome 正式发行版验证 Web Speech 云端能从文件音轨返回文本，即使站点麦克风已拒绝。现阶段保留 Whisper 作为可运行基线，Chrome 云端保留候选，Live Caption 缺公开结果接口。五站实际音频仍待后续试验，S2 暂停并等待用户确认。详见 [S1 与 S1.1](LIVE_AUDIO_S1.md)、[S0 调研](LIVE_AUDIO_RESEARCH.md) 与 [测试记录](TEST_PLAN.md)。
 
@@ -32,17 +22,17 @@ v0.20.0 正在验收，最新正式 Release 为 v0.19.5。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 产品版本 / 当前开发版本 | **`0.20.0` 发布候选** |
+| 产品版本 / 当前开发版本 | **`0.20.0` 已正式发布** |
 | 下一版本 | 待规划（本轮正式发布已完成） |
-| 最新正式发布 | **`v0.19.5`** · Release ID `473410186` · Published `2026-12-08T08:10:05Z` |
-| 发布性质 | 授权寿命与恢复可靠性正式补丁，平台状态不变 |
-| 最新 Release 资产 | `LiveMemory.exe` 99,858,944 B · SHA-256 `607620a1…e5c83e`；`SHA256SUMS.txt` 82 B |
-| 当前分支 | `main`（构建与 Tag 源码 `c765b67` 已 Push） |
-| 当前 Tag | `v0.19.5`（annotated，object `2d14bf5` → commit `c765b67`） |
-| 数据库 Schema | **16**（v0.19.5 无迁移） |
-| 当前开发里程碑 | 长期运行授权补丁正式发布 |
-| 最近开发 | 2026-12-08：实例授权、控制台恢复与重复证据查询优化 |
-| 最近文档整理 | 2026-12-08：发布记录、运行与用户指南 |
+| 最新正式发布 | **`v0.20.0`** · Release ID `473871490` · Published `2026-12-08T14:39:42Z` |
+| 发布性质 | AI Provider 扩展与动态模型目录功能版 |
+| 最新 Release 资产 | `LiveMemory.exe` 99,897,344 B · SHA-256 `43b16d6462aa3d1fe703d343aa27a17074c08c0bae603cc1c38e382907784b77`；`SHA256SUMS.txt` 81 B |
+| 当前分支 | `main`（构建与 Tag 源码 `bb32cd9` 已 Push） |
+| 当前 Tag | `v0.20.0`（annotated，object `b58ece7` → commit `bb32cd9`） |
+| 数据库 Schema | **16**（v0.20.0 无迁移） |
+| 当前开发里程碑 | Provider 扩展与模型目录已正式发布 |
+| 最近开发 | 2026-12-08：五家 Provider、目录发现、推荐与参数填充 |
+| 最近文档整理 | 2026-12-08：正式发布记录、三语说明与验收 |
 
 ### 0.2 平台状态
 
@@ -60,13 +50,13 @@ v0.20.0 正在验收，最新正式 Release 为 v0.19.5。
 ### 0.3 语言与 AI
 
 - **十种界面语言**：`zh-CN` / `ja` / `en` / `ko` / `es` / `pt-BR` / `zh-TW` / `fr` / `de` / `id`；
-  十份字典各 **2,390** 个叶子键（本轮新增 8 个翻译诊断键），键集与占位符一致。
+  十份字典各 **2,421** 个叶子键，键集与占位符一致。
 - **十种 AI 输出语言**：同一注册表 `aiOutput: true`；与界面语言是两个独立持久设置
   （`locale` / `aiOutputLocale`，后者默认 `follow-ui`）。任务创建时写语言快照，之后不可变。
 - **报告阅读翻译**：只读取/生成展示层译文，不重跑分析；原文、`viewer_id`、证据与事实状态不变。
-- **v0.19.4 发布版 AI Provider**：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆/国际）、
+- **AI Provider**：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆/国际）、
   阿里云百炼（北京/新加坡/美国/中国香港）、OpenRouter、OpenCode（pay-as-you-go / Go）、
-  自定义 OpenAI-compatible。
+  Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI 及自定义 OpenAI-compatible。
 - **真实 Provider 证据**：DeepSeek `deepseek-flash` 已完成单场、画像、跨语言与翻译验收；
   OpenCode 有实现与本地/Mock 测试，但**无真实 Key、未做真实付费验收**；
   其他 Provider 有实现与本地/Mock 测试，但**未逐一做真实付费验收**。
