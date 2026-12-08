@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>LiveMemory S1.1 音轨验证</title>
+<h1>LiveMemory S1.1 音轨验证</h1>
+<p>云端模式可能向浏览器供应商发送所选音频。只选择获准发送的公开测试语料。</p>
+<label>文件 <input id="file" type="file" accept="audio/*"></label>
+<label>语言 <select id="language"><option>en-US</option><option>ja-JP</option><option>zh-CN</option></select></label>
+<label>模式 <select id="mode"><option value="local">本地</option><option value="cloud">云端</option></select></label>
+<label>播放速率 <input id="rate" type="number" min="1" max="2" step="0.25" value="1"></label>
+<button id="check">查询本地包</button>
+<button id="install">安装所选本地包</button>
+<button id="run">识别文件</button>
+<button id="cancel">取消</button>
+<button id="save">保存 JSON</button>
+<pre id="output"></pre>
+<script type="module">
+const element = id => document.getElementById(id);
+const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+// Older implementations can ignore the optional track and open a microphone.
+const desktopChromium = /(?:Chrome|HeadlessChrome)\/(\d+)/.exec(navigator.userAgent);
+const canStartTrack = /Windows NT/.test(navigator.userAgent) && Number(desktopChromium?.[1]) >= 135;
+const report = {
+  userAgent: navigator.userAgent, secureContext: isSecureContext,
+  standard: typeof window.SpeechRecognition, prefixed: typeof window.webkitSpeechRecognition,
+  processLocally: Boolean(Recognition && 'processLocally' in Recognition.prototype),
+  canStartTrack, available: typeof Recognition?.available, install: typeof Recognition?.install, records: [],
+};
+let active;
+function record(type, data = {}) {
+  report.records.push({ type, atMs: Math.round(performance.now()), ...data });
+  element('output').textContent = JSON.stringify(report, null, 2);
+}
+async function action(operation, work) {
+  try { await work(); }
+  catch (error) { record('exception', { operation, name: error.name, message: error.message }); }
+}
+async function permission() {
+  try { return (await navigator.permissions.query({ name: 'microphone' })).state; }
+  catch { return 'unknown'; }
+}
+function localOptions() {
+  return { langs: [element('language').value], processLocally: true };
+}
+element('check').onclick = () => action('available', async () => {
+  for (const option of element('language').options) {
+    const status = await Recognition.available({ langs: [option.value], processLocally: true });
+    record('availability', { language: option.value, status });
+  }
+});
+element('install').onclick = () => action('install', async () => {
+  const options = localOptions();
+  record('installed', { language: options.langs[0], success: await Recognition.install(options) });
+});
+element('run').onclick = () => action('recognize', async () => {
+  if (active) throw new Error('已有验证正在运行');
+  const file = element('file').files[0];
+  if (!file || file.size > 32 * 1024 * 1024) throw new Error('请选择不超过 32 MiB 的测试音频');
+  const language = element('language').value;
+  const local = element('mode').value === 'local';
+  const rate = element('rate').valueAsNumber;
+  if (!(rate >= 1 && rate <= 2)) throw new Error('速率必须介于 1 和 2');
+  if (!Recognition || !canStartTrack || (local && !report.processLocally)) throw new Error('所选识别 API 不可用');
+  const context = new AudioContext();
+  const recognition = new Recognition();
+  let source, track, timeout, flush, playing = false, closed = false;
+  async function finish(reason) {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timeout);
+    clearTimeout(flush);
+    if (playing) { source.onended = null; source.stop(); }
+    track?.stop();
+    try { await context.close(); }
+    finally { active = null; record('finished', { reason, permission: await permission() }); }
+  }
+  active = () => { recognition.abort(); void finish('cancel'); };
+  try {
+    await context.resume();
+    const bytes = await file.arrayBuffer();
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    const sha256 = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+    const decoded = await context.decodeAudioData(bytes);
+    if (closed) return;
+    const destination = context.createMediaStreamDestination();
+    track = destination.stream.getAudioTracks()[0];
+    source = context.createBufferSource();
+    source.buffer = decoded;
+    source.playbackRate.value = rate;
+    source.connect(destination);
+    recognition.lang = language;
+    recognition.continuous = true;
+    if (report.processLocally) recognition.processLocally = local;
+    record('input', { sha256, duration: decoded.duration, rate, language, local,
+      track: { kind: track.kind, label: track.label, state: track.readyState },
+      visibility: document.visibilityState, permission: await permission(), online: navigator.onLine });
+    if (closed) return;
+    recognition.onaudiostart = () => {
+      if (closed || playing) return;
+      source.start();
+      playing = true;
+      record('audio-start');
+    };
+    source.onended = () => {
+      playing = false;
+      if (closed) return;
+      record('input-ended');
+      // Keep the live destination feeding silence briefly so the backend can flush.
+      flush = setTimeout(() => recognition.stop(), 1250);
+    };
+    recognition.onresult = event => {
+      if (closed) return;
+      for (let index = event.resultIndex; index < event.results.length; index++) {
+        const result = event.results[index];
+        if (result.isFinal) record('result', {
+          index, text: result[0].transcript, confidence: result[0].confidence,
+          nativeProperties: Object.getOwnPropertyNames(Object.getPrototypeOf(result)),
+        });
+      }
+    };
+    recognition.onerror = event => {
+      if (closed) return;
+      record('error', { code: event.error, message: event.message });
+      void finish('error');
+    };
+    recognition.onend = () => void finish('end');
+    timeout = setTimeout(() => { recognition.abort(); void finish('timeout'); }, 20000 + decoded.duration * 1000 / rate);
+    recognition.start(track);
+  } catch (error) {
+    await finish('exception');
+    throw error;
+  }
+});
+element('cancel').onclick = () => active?.();
+element('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+  link.download = 'speech-s11.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+record('ready');
+</script>
+</html>

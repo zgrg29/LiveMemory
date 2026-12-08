@@ -8,7 +8,7 @@
 
 ## 0. 当前状态快照（2026-11-24）
 
-**2026-12-08 语音专题状态**：S1 已在 Windows N97 CPU 验证两款离线引擎和两档多语模型。原型独立于已发布程序，五站实际音频仍待后续试验，S2 待用户确认。详见 [S1 结果](LIVE_AUDIO_S1.md)、[S0 调研](LIVE_AUDIO_RESEARCH.md) 与 [测试记录](TEST_PLAN.md)。
+**2026-12-08 语音专题状态**：用户已认可 S1 Windows CPU 验证。新增 S1.1，在本机 Chrome 正式发行版验证 Web Speech 云端能从文件音轨返回文本，即使站点麦克风已拒绝。现阶段保留 Whisper 作为可运行基线，Chrome 云端保留候选，Live Caption 缺公开结果接口。五站实际音频仍待后续试验，S2 暂停并等待用户确认。详见 [S1 与 S1.1](LIVE_AUDIO_S1.md)、[S0 调研](LIVE_AUDIO_RESEARCH.md) 与 [测试记录](TEST_PLAN.md)。
 
 > 本节只做摘要；详细证据在 §0.61 与 `docs/RELEASE_HISTORY.md`。若本节与后文冲突，
 > 以代码、Git/Release 事实与 `docs/RELEASE_HISTORY.md` 为准，并立即修正本节。
