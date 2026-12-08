@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-08：v0.19.5 已正式发布
+
+Tag 对应构建源码 `c765b67`，Build `a0b6ec79c6a3`，两件资产下载后验证一致。全量 1351 通过、0 失败、2 跳过。 真实 Windows 隔离凭据升级和 Chrome 进程重启通过。音频研究仍保留在本地独立历史，生产尚未切换。见 [Release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.19.5) 和 RELEASE_HISTORY。
+
 ## 2026-12-08：v0.19.5 长期运行授权补丁
 
 以 v0.19.4 的发布记录提交为基线，在独立 worktree 开发。七天会话上限已移除，Windows 再开控制台使用当前账户 DPAPI 与进程内本地通道。生产 v0.19.4 于 13:41:30 收到 SIGHUP 后关闭，信号来源未确认。生产数据与 EXE 未用于测试，切换由用户另行安排。全量门禁仍有两项旧基线失败，本轮停在发布候选。验收见 STATUS 与 TEST_PLAN。

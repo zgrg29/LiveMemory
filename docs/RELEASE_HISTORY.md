@@ -15,7 +15,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `v0.19.4` | 正式补丁（Flexible Memory Updates & Report Translation Fixes） | `v0.19.4` → `90fe50e` | `456754532` · 2026-11-24T12:48:10Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
+| `v0.19.5` | 正式补丁（长期运行与控制台授权） | `v0.19.5` → `c765b67` | `473410186` · 2026-12-08T08:10:05Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
+| `v0.19.4` | 正式补丁（Flexible Memory Updates & Report Translation Fixes） | `v0.19.4` → `90fe50e` | `456754532` · 2026-11-24T12:48:10Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.1` | 正式补丁（Windows Credential Storage Fix） | `v0.19.1` → `04b30b7` | `450272261` · 2026-11-18T16:43:01Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.0` | 正式发布（AI Provider Reliability Update） | `v0.19.0` → `50920d1` | `450031601` · 2026-11-18T13:32:13Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.18.0` | 正式发布（OpenCode AI Provider） | `v0.18.0` → `3149ffc` | `449956670` · 2026-11-18T12:30:18Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
@@ -26,6 +27,18 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.19.5 · 长期运行控制台授权（2026-12-08）
+
+- 全量默认跳过的两个 Windows Credential Manager 实机用例另外显式启用，2/2 通过。
+- [GitHub Release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.19.5)，ID `473410186`，`2026-12-08T08:10:05Z`。Published，Latest。
+- `v0.19.5` annotated Tag 对象 `2d14bf54bc0b13178f8cf8dfedf86d475de6b257`，目标和构建源均为 `c765b677653fd0be43dddc1d4198d2c86c0e7ded`，Build `a0b6ec79c6a3`，Manifest `requireAdministrator`。
+- `LiveMemory.exe`（asset 849443009），99,858,944 B，SHA-256 `607620a1467c2ccd8ae161994e01d35e848e445c745acf23e3eebb4695e5c83e`。
+- `SHA256SUMS.txt`（asset 849445705），82 B，SHA-256 `5c786a3d13ad3efa708a992f96b54a884b24a325719b278ff1def9eeeb84d1ba`。
+- 实际访问公开发布页面并重新下载两件资产，字节数和 SHA-256 均与本地文件一致。Release Notes 与仓库正文一致（LF SHA-256 `3ae2706e5add111956d39916e089a4ca942e8f448bae6228bdb9bd8ab86fe2d3`）。
+- 全量 1351 通过、0 失败、2 跳过。 最终 Windows EXE 授权 13/13。v0.19.4 写入的独立 Windows Credential Manager 测试凭据在 v0.19.5 读取并用于经认证的环回模拟 Provider 请求，已清理测试条目。旧数据库、历史与设置通过隔离升级。真实 Chrome 的独立浏览器进程退出并重开后恢复授权。
+- 首轮并行套件出现过一例 YouTube 模拟生命周期计时失败。相关产品代码和断言未变，旧基线和发布版各三次隔离重跑通过，正式单进程全量通过。
+- 交互 UAC、物理 Windows 休眠唤醒、干净 Windows、自然标签页丢弃和完整十语视觉矩阵仍待人工/独立环境验收。
 
 ## v0.19.4 — Flexible Memory Updates & Report Translation Fixes（2026-11-24）
 
