@@ -5,10 +5,13 @@
     "privacyNote": "Tudo fica neste computador"
   },
   "auth": {
-    "title": "LiveMemory está bloqueado",
-    "body": "Esta página não está autorizada. Por segurança, abra o console pelo LiveMemory.exe.",
-    "invalid": "Este link de acesso é inválido ou expirou. Execute o LiveMemory novamente para abrir uma nova sessão do console.",
-    "reload": "Recarregar"
+    "title": "O console precisa de autorização",
+    "body": "Execute o LiveMemory.exe novamente com a mesma conta do Windows para abrir um console autorizado. O serviço e as gravações continuarão ativos.",
+    "invalid": "A autorização do console é inválida ou expirou. Execute o LiveMemory.exe novamente com a mesma conta do Windows.",
+    "reload": "Tentar novamente",
+    "connectionTitle": "Conexão com o console indisponível",
+    "unavailable": "O LiveMemory está temporariamente indisponível. Esta página tentará se reconectar automaticamente.",
+    "security": "A verificação de segurança local negou o acesso. Abra o console pelo LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Ir para o conteúdo",
@@ -2636,7 +2639,7 @@
         "title": "Perguntas frequentes",
         "lead": "Estas são as perguntas mais frequentes. Para detalhes técnicos mais aprofundados, consulte a documentação ou verifique a versão em Configurações, depois Sobre.",
         "q1": "A página que abriu automaticamente não carrega ou pede para ser reaberta a partir do LiveMemory. E agora?",
-        "a1": "A sessão local do console é válida apenas para esta execução. Reiniciar o serviço, fechar a janela do console ou abrir um endereço simples a invalida. Execute o LiveMemory novamente e deixe que ele abra o navegador.",
+        "a1": "O console permanece autorizado enquanto o serviço estiver em execução e o navegador guardar as credenciais. Execute o LiveMemory.exe novamente com a mesma conta do Windows para abrir um console autorizado. O serviço e as gravações continuarão ativos.",
         "q2": "Por que aparecem tão poucos espectadores do Bilibili?",
         "a2": "Sem login, o Bilibili pode mascarar apelidos e definir o UID como 0, e essas mensagens não podem ser vinculadas a uma identidade estável. O login por QR code melhora a identificação; mensagens mascaradas do passado nunca são preenchidas por suposição.",
         "q3": "O YouTube mostra reconectando. A transmissão terminou?",

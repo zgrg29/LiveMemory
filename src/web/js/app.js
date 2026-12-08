@@ -44,14 +44,18 @@ const state = {
   aiOutputPreference: 'follow-ui',
   aiOutputLocale: DEFAULT_LOCALE,
   status: null,
-  version: '0.1.0',
+  version: null,
   locales: [],
   pageCleanup: null,
   localePending: false
 };
 
 let t = createTranslator({});
-let authErrorShown = false;
+let eventStream = null;
+let shellReady = false;
+let recoveryTimer = null;
+let recoveryRunning = false;
+let recoveryCode = null;
 
 const bus = new EventTarget();
 function emit(name, detail) {
@@ -217,7 +221,7 @@ function updateConnectionPill() {
 }
 
 async function refreshStatus() {
-  const status = await api.get('/api/status');
+  const status = await api.get('/api/status', {signal: AbortSignal.timeout(8000)});
   state.status = status;
   updateConnectionPill();
   emit('status', status);
@@ -225,12 +229,15 @@ async function refreshStatus() {
 }
 
 function connectEvents() {
+  if (eventStream || recoveryCode) return;
   let source;
   try {
     source = new EventSource('/api/events/stream');
   } catch {
     return;
   }
+  eventStream = source;
+  source.addEventListener('open', () => refreshStatus().catch(() => scheduleRecovery(1000)));
   source.addEventListener('event', (event) => {
     try {
       const payload = JSON.parse(event.data);
@@ -252,8 +259,11 @@ function connectEvents() {
   source.addEventListener('error', () => {
     connectionPill.dataset.state = 'idle';
     connectionText.textContent = t('status.connecting');
+    if (source.readyState === EventSource.CLOSED) {
+      eventStream = null;
+      scheduleRecovery(1000);
+    }
   });
-  window.addEventListener('beforeunload', () => source.close());
 }
 
 function applyStaticTranslations() {
@@ -270,7 +280,12 @@ function applyStaticTranslations() {
 
 function renderShellMeta() {
   const versionEl = document.getElementById('app-version');
-  if (versionEl) versionEl.textContent = `v${state.version}`;
+  if (versionEl && state.version) {
+    versionEl.textContent = `v${state.version}`;
+    versionEl.hidden = false;
+    const separator = document.getElementById('app-version-separator');
+    if (separator) separator.hidden = false;
+  }
   const navLinks = document.querySelectorAll('[data-nav]');
   for (const link of navLinks) {
     const key = `nav.${link.dataset.nav}`;
@@ -414,7 +429,7 @@ function wireShell() {
     setTheme(resolved === 'dark' ? 'light' : 'dark').catch((error) => toaster(describeError(error, t), {tone: 'error'}));
   });
   window.addEventListener('hashchange', () => {
-    renderRoute();
+    if (!recoveryCode) renderRoute();
   });
 }
 
@@ -428,44 +443,84 @@ function initialLocale() {
  * Render a localized "open from LiveMemory" page. This runs before any API
  * data is available, so it uses the browser language and only static strings.
  */
-async function renderAuthError(auth) {
-  if (authErrorShown) return;
-  authErrorShown = true;
-  const locale = initialLocale();
-  state.locale = locale;
-  state.dict = await loadDictionary(locale).catch(() => ({}));
-  t = createTranslator(state.dict);
-  document.documentElement.lang = locale;
-  const message = auth?.code === 'NETWORK'
-    ? t('errors.network')
-    : (auth?.code === 'AUTH_INVALID' ? t('auth.invalid') : t('auth.body'));
-  setPageTitle(t('auth.title'));
+async function renderRecovery(code) {
+  const wasRecovering = recoveryCode === code;
+  recoveryCode = code;
+  if (wasRecovering && state.dict) return;
+  state.pageCleanup?.();
+  state.pageCleanup = null;
+  eventStream?.close();
+  eventStream = null;
+  if (!state.dict) {
+    const locale = initialLocale();
+    state.locale = locale;
+    state.dict = await loadDictionary(locale).catch(() => null)
+      ?? await loadDictionary('en').catch(() => null);
+    if (!state.dict) return;
+    t = createTranslator(state.dict);
+    document.documentElement.lang = locale;
+  }
+  const authRequired = code === 'AUTH_REQUIRED' || code === 'AUTH_INVALID';
+  const title = t(authRequired ? 'auth.title' : 'auth.connectionTitle');
+  const messageKey = {
+    AUTH_INVALID: 'auth.invalid',
+    AUTH_REQUIRED: 'auth.body',
+    SECURITY_REJECTED: 'auth.security',
+    UNAVAILABLE: 'auth.unavailable',
+    NETWORK: 'errors.network'
+  }[code] ?? 'errors.generic';
+  setPageTitle(title);
   connectionPill.dataset.state = 'idle';
-  connectionText.textContent = t('status.idle');
+  connectionText.textContent = t(authRequired ? 'status.idle' : 'status.connecting');
   clear(view);
   view.append(el('div', {className: 'card card--padded'},
-    el('h1', {className: 'page-title', text: t('auth.title')}),
-    el('p', {className: 'page-subtitle', text: message}),
-    el('div', {className: 'inline', style: {marginTop: '16px'}},
-      el('button', {
-        className: 'button button--primary',
-        type: 'button',
-        text: t('auth.reload'),
-        onClick: () => window.location.reload()
-      }))));
+    el('h1', {className: 'page-title', text: title}),
+    el('p', {className: 'page-subtitle', text: t(messageKey)}),
+    authRequired ? null : el('button', {
+      className: 'button button--primary', type: 'button',
+      text: t('auth.reload'), onClick: () => resumeConsole()
+    })));
+}
+
+function scheduleRecovery(delay = 5000) {
+  if (recoveryTimer !== null) return;
+  recoveryTimer = window.setTimeout(() => {
+    recoveryTimer = null;
+    resumeConsole();
+  }, delay);
+}
+
+async function resumeConsole() {
+  if (recoveryRunning) return;
+  recoveryRunning = true;
+  window.clearTimeout(recoveryTimer);
+  recoveryTimer = null;
+  try {
+    await boot();
+  } finally {
+    recoveryRunning = false;
+  }
 }
 
 async function boot() {
-  window.addEventListener('lm:auth-required', () => {
-    renderAuthError({code: 'AUTH_REQUIRED'});
-  });
   const auth = await establishSession();
   if (!auth.ok) {
-    await renderAuthError(auth);
+    const code = recoveryCode === 'AUTH_INVALID' && auth.code === 'AUTH_REQUIRED'
+      ? 'AUTH_INVALID' : auth.code;
+    await renderRecovery(code);
+    if (code !== 'SECURITY_REJECTED') scheduleRecovery();
     return;
   }
   try {
-    const bootstrap = await api.get('/api/bootstrap');
+    if (shellReady) {
+      await refreshStatus();
+      const needsRender = recoveryCode !== null;
+      recoveryCode = null;
+      connectEvents();
+      if (needsRender) await renderRoute();
+      return;
+    }
+    const bootstrap = await api.get('/api/bootstrap', {signal: AbortSignal.timeout(8000)});
     state.bootstrap = bootstrap;
     state.settings = bootstrap.settings;
     state.status = bootstrap.status;
@@ -488,28 +543,30 @@ async function boot() {
       : DEFAULT_LOCALE;
     applyTheme(bootstrap.settings.theme);
     await applyLocale(bootstrap.effective.locale);
+    recoveryCode = null;
     wireShell();
+    shellReady = true;
     connectEvents();
     await renderRoute();
     window.setInterval(() => {
-      refreshStatus().catch(() => {});
+      if (recoveryCode) return;
+      refreshStatus().catch(() => scheduleRecovery(1000));
     }, 15000);
   } catch (error) {
-    state.dict = await loadDictionary('en').catch(() => ({}));
-    t = createTranslator(state.dict);
-    document.documentElement.lang = 'en';
-    clear(view);
-    view.append(el('div', {className: 'card card--padded'},
-      el('h1', {className: 'page-title', text: 'LiveMemory', style: {fontSize: '26px'}}),
-      el('p', {className: 'page-subtitle', text: describeError(error, t)}),
-      el('div', {className: 'inline', style: {marginTop: '16px'}},
-        el('button', {
-          className: 'button button--primary',
-          type: 'button',
-          text: 'Retry',
-          onClick: () => window.location.reload()
-        }))));
+    const code = error.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED'
+      : error.status === 403 ? 'SECURITY_REJECTED'
+        : error.code === 'NETWORK' ? 'NETWORK' : 'UNAVAILABLE';
+    await renderRecovery(code);
+    if (code !== 'SECURITY_REJECTED') scheduleRecovery();
   }
 }
 
-boot();
+window.addEventListener('lm:auth-required', () => scheduleRecovery(0));
+window.addEventListener('online', resumeConsole);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) resumeConsole();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) resumeConsole();
+});
+resumeConsole();

@@ -20,6 +20,7 @@ export function createApp(deps) {
   return async function handle(req, res) {
     const port = deps.getPort();
     if (!isAllowedHost(req.headers.host, port)) {
+      deps.auth?.recordRejection('host');
       sendText(res, 403, 'Forbidden: unexpected Host header');
       return;
     }
@@ -34,6 +35,7 @@ export function createApp(deps) {
     // still leak data if a browser is tricked into sending it, and EventSource
     // is a GET. `Origin: null` is always rejected by isAllowedOrigin().
     if (!isAllowedOrigin(req.headers.origin, port)) {
+      deps.auth?.recordRejection('origin');
       sendText(res, 403, 'Forbidden: cross-origin request');
       return;
     }
@@ -42,6 +44,7 @@ export function createApp(deps) {
       // The browser's own cross-site marker is an additional, independent veto.
       // Direct local clients do not send Sec-Fetch-Site and still need a cookie.
       if (!isAllowedFetchSite(req.headers['sec-fetch-site'])) {
+        deps.auth?.recordRejection('fetch-site');
         sendText(res, 403, 'Forbidden: cross-site request');
         return;
       }
@@ -52,7 +55,7 @@ export function createApp(deps) {
         const auth = deps.auth?.authenticate(req) ?? {ok: false, reason: 'no-auth-service'};
         if (!auth.ok) {
           // Deliberately identical for missing, expired and wrong credentials.
-          deps.logger?.debug({event: 'auth.rejected', reason: auth.reason ?? 'unauthorized', path: url.pathname});
+          deps.auth?.recordRejection(auth.reason ?? 'unauthorized');
           sendJson(res, 401, {error: {code: 'AUTH_REQUIRED', messageKey: 'errors.authRequired'}});
           return;
         }

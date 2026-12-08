@@ -17,7 +17,7 @@
 5. 解析可写数据目录（真实写探测，见 §5）：显式 `--data-dir` / `LIVE_MEMORY_DATA_DIR` → 位置记录 → 默认目录。位置记录目标必须已存在且含 `database/livememory.db`；否则报错，不创建空库。打包启动且当前默认目录无数据库时，扫描本地用户配置；恰好一个现有 LiveMemory 数据库则使用，多个则报 `DATA_DIR_AMBIGUOUS`，不猜测。创建 `config/ database/ logs/ cache/ exports/ backups/ runtime/ secrets/`。
 6. 控制台语言：默认 **English**；只有 `--lang zh-CN|ja|en` 覆盖。`config/settings.json` 的网页语言偏好不再影响控制台；配置损坏或不可读不阻塞启动。
 7. 获取单实例锁：`runtime/instance.lock`（PID + `runtime.json` + `/api/health` 校验；陈旧锁自动接管）。不存在管理员检查步骤。
-8. 启动服务：绑定 `127.0.0.1`，端口 47800 → +1…+9 → 系统分配。`startServer` 为本进程生成随机的 bootstrap token 与 session token（只在内存中）。
+8. 启动服务：绑定 `127.0.0.1`，端口 47800 → +1…+9 → 系统分配。`startServer` 为本进程生成随机的会话凭证，打开控制台时签发短效启动凭证（只在内存中）。
 9. 服务就绪后写 `runtime/runtime.json`（pid/port/url/version，**不含 token**），打印状态，打开 `服务 URL + #lm_bootstrap=<一次性 token>`。浏览器用该 fragment 换取 `HttpOnly; SameSite=Strict` 会话 Cookie；普通 URL 本身不带凭据。
 10. 等待信号；收到 SIGINT/SIGTERM 后：停止适配器 → 关闭 SSE → 关闭 HTTP → WAL checkpoint → 关闭数据库 → 删除 runtime 文件。Windows 关闭命令行窗口会直接终止进程，下次启动按崩溃恢复处理。
 
@@ -330,15 +330,15 @@ launcher start
 browser
   └─ js/auth.js 读取 fragment
        └─ POST /api/auth/session {token}
-            └─ Set-Cookie: lm_session=...; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800
+            └─ Set-Cookie: lm_session=...（浏览器会话）和 lm_remember=...（最多 400 天）
                  └─ history.replaceState 移除 fragment
 所有 /api/*（除 health/auth）要求该 Cookie；SSE 同样要求。
 server restart → 两个 token 全部作废；旧 Cookie/旧 URL 均 401。
 ```
 
 - bootstrap token 一次性、5 分钟过期；不存在返回 token 的端点。
-- 会话 token 随进程生成，最多 7 天；服务重启立即失效。浏览器恢复依赖启动器重新打开新 fragment URL。
-- 认证失败统一 `401 AUTH_REQUIRED`，不区分缺失、过期、错误或已使用。
+- 服务端会话随进程存活，无固定或空闲到期。服务重启立即失效。Cookie 被浏览器清理后，用同一 Windows 账户再次运行同版本 EXE，可打开新的授权链接，现有实例和记录继续运行。
+- 保护接口认证失败使用 `401 AUTH_REQUIRED`。Host/Origin 拒绝使用 403。日志只记录分类，并按原因限频。
 - 详细威胁模型、防御边界与残余风险见 `docs/PRIVACY_SECURITY.md` §31 和 `docs/ARCHITECTURE.md` §1.9。
 
 ### 12.3 本轮 EXE 证据

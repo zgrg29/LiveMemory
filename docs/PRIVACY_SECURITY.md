@@ -427,7 +427,7 @@ AI 结果是**外部输入**，按不可信数据处理：
 | 恶意网页跨站读取 | 本机 API 无认证；CORS 只阻止读取响应，不阻止请求副作用 | `SameSite=Strict` Cookie + 全方法 Origin + `Sec-Fetch-Site` + 无 CORS 放行 | 浏览器/插件漏洞；用户主动把一次性 URL 复制给他人 |
 | DNS rebinding | Host 已校验 | 保持严格 Host 校验；API 仍需 Cookie | 本机 hosts/DNS 被篡改且 Host 仍伪装成允许值（端口/路径仍受限） |
 | 管理员权限放大 | EXE 曾以 `requireAdministrator` 运行且 API 无认证，API 调用继承管理员令牌 | 认证先于权限决定；RC0-ADMIN-MANIFEST 恢复提权后仍要求会话 Cookie，提权不再作为 API 授权边界 | 同一 Windows 用户下能读取浏览器 Cookie 库或注入浏览器的恶意软件 |
-| 重启后旧凭据长期有效 | 不适用（无凭据） | token 只在进程内存；重启后旧 Cookie/旧 URL 都 401 | 进程运行期间的 7 天 Cookie（服务重启即失效） |
+| 重启后旧凭据长期有效 | 不适用（无凭据） | token 只在进程内存；重启后旧 Cookie/旧 URL 都 401 | 实例运行期间的 Cookie（服务重启即失效） |
 | SSE 绕过认证 | `/api/events/stream` 无认证 | SSE 走同一 Cookie 校验；未认证 401，不返回 `text/event-stream` | 已认证页面被本地恶意扩展读取 |
 
 ### 31.2 为什么不是 CORS/SameSite 单独解决
@@ -444,13 +444,15 @@ CORS 与 SameSite 只约束**浏览器**如何发送/读取跨站请求；本机
 
 **不采用**：`/api/token` 或 `/api/bootstrap` 无条件返回 token；把固定 token 写入配置/数据库；在查询参数中放长期 token；用 `Authorization` Header 作为唯一方式（原生 EventSource 不能加 Header）。`/api/auth/session` 只接受调用方已持有的短期 token，不返回任何 token。
 
+重新启动同版本 EXE 时，已有服务通过 Windows 命名管道签发新的一次性链接。启动器使用 Windows DPAPI CurrentUser 解开会合密钥，以随机质询上 HMAC 证明持有密钥，链接以 AES-GCM 返回。运行锁只保存非秘密定位 ID。密钥仅以 DPAPI 密文存入当前用户的本地运行目录。该能力独立于 HTTP，旧标签仍持有同实例 Cookie。DPAPI 或管道不可用时，打开新授权页会明确失败。
+
 ### 31.4 残余风险与边界
 
 - **同一 Windows 用户的恶意软件**：可以读取浏览器 Cookie、注入浏览器、读取进程内存或抢占启动 URL。HTTP 认证不能防御这一层；文档与界面不得声称“本机绝对安全”。
 - **本地浏览器扩展/调试端口**：已认证页面的内容可被扩展读取；不应在共享/不受信任的浏览器配置中使用。
 - **多用户**：`%LOCALAPPDATA%` 默认按用户隔离，但用户显式选择共享/同步目录时，其他可访问该目录的账户可能读取数据；应用不强制 ACL 收紧。
 - **Cookie 非 Secure**：服务使用回环 HTTP，无法使用 `Secure` 属性；Cookie 只在 `127.0.0.1` 上有效，不跨网络发送。
-- **进程运行期**：会话最多 7 天；期间同一浏览器可继续使用。需要立即失效时退出并重启 LiveMemory。
+- **进程运行期**：服务端会话无固定与空闲上限。常开浏览器使用无 Max-Age 的会话 Cookie，关闭重开由最多 400 天的持久 Cookie 支持。授权后加载控制台可重设浏览器保留期。浏览器配置、清除站点数据或自身的保留策略仍可删除凭证。泄露的凭证在实例存活期间可能有效；退出 LiveMemory 可使其失效。
 - **真实浏览器自动打开/点击**：未在真实桌面交互中验收；自动化只验证了与浏览器相同的 HTTP 握手。
 
 ### 31.5 提权后的认证边界（RC0-ADMIN-MANIFEST，2026-11-14）

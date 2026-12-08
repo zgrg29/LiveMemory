@@ -87,6 +87,9 @@ test('establishSession reports missing, invalid and network sessions distinctly'
   globalThis.fetch = async () => ({ok: true, json: async () => ({authenticated: false})});
   assert.deepEqual(await establishSession(), {ok: false, code: 'AUTH_REQUIRED'});
 
+  globalThis.fetch = async () => ({ok: true, json: async () => ({authenticated: false, invalid: true})});
+  assert.deepEqual(await establishSession(), {ok: false, code: 'AUTH_INVALID'});
+
   globalThis.fetch = async () => ({ok: true, json: async () => ({authenticated: true})});
   assert.deepEqual(await establishSession(), {ok: true});
 
@@ -99,6 +102,22 @@ test('establishSession reports missing, invalid and network sessions distinctly'
   assert.deepEqual(await establishSession(), {ok: false, code: 'NETWORK'});
 });
 
+test('security rejection, unavailable service and network failure use distinct states', async (t) => {
+  const env = installWindow({hash: '#lm_bootstrap=pending'});
+  const previousFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previousFetch; env.restore(); });
+  globalThis.fetch = async () => ({ok: false, status: 503});
+  assert.deepEqual(await establishSession(), {ok: false, code: 'UNAVAILABLE'});
+  assert.equal(readBootstrapToken(), 'pending');
+  globalThis.fetch = async () => ({ok: false, status: 403});
+  assert.deepEqual(await establishSession(), {ok: false, code: 'SECURITY_REJECTED'});
+  assert.equal(readBootstrapToken(), 'pending');
+  globalThis.fetch = async (path) => path.endsWith('/session')
+    ? {ok: false, status: 401} : {ok: true, json: async () => ({authenticated: false})};
+  assert.deepEqual(await establishSession(), {ok: false, code: 'AUTH_INVALID'});
+  assert.equal(readBootstrapToken(), null);
+});
+
 test('the console boot flow establishes the session before loading any data', () => {
   const app = readFileSync(join(process.cwd(), 'src', 'web', 'js', 'app.js'), 'utf8');
   const auth = readFileSync(join(process.cwd(), 'src', 'web', 'js', 'auth.js'), 'utf8');
@@ -106,7 +125,8 @@ test('the console boot flow establishes the session before loading any data', ()
   assert.match(app, /import \{establishSession\} from '\.\/auth\.js'/);
   assert.match(app, /const auth = await establishSession\(\)/);
   assert.match(app, /if \(!auth\.ok\)/);
-  assert.match(app, /api\.get\('\/api\/bootstrap'\)/);
+  const bootstrap = app.indexOf("api.get('/api/bootstrap'");
+  assert.ok(bootstrap > app.indexOf('if (!auth.ok)'), 'protected bootstrap follows authentication');
   assert.match(app, /lm:auth-required/);
   assert.match(api, /response\.status === 401/);
   assert.match(api, /lm:auth-required/);

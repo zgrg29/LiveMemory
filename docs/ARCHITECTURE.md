@@ -911,7 +911,7 @@ launcher
 browser (127.0.0.1)
   ├─ GET / (静态文件，公开)
   ├─ js/auth.js: fragment token → POST /api/auth/session
-  │    └─ Set-Cookie: lm_session=<random>; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800
+  │    └─ Set-Cookie: lm_session 与 lm_remember；HttpOnly、SameSite=Strict、Path=/
   ├─ GET /api/bootstrap、/api/viewers、/api/storage/...（Cookie 必需）
   ├─ GET /api/events/stream（Cookie 必需；EventSource 自动携带）
   └─ 下载 link（Cookie 自动携带）

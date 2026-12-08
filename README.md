@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#download-and-install)
 [![UI languages](https://img.shields.io/badge/UI%20languages-10-6f42c1)](#faq)
 
-> **Current release: v0.19.4.** Six live platforms are released and usable. **Kuaishou is a preview only**: link parsing and the local UI are present, but live capture is disabled in public builds and Kuaishou is **not** a supported capture platform. This release supports out-of-order memory updates and fixes report translation completion, cache reuse and recovery. See [Platform support](#platform-support) and [AI analysis](#ai-analysis).
+> **LiveMemory v0.19.5** brings long-running console authorization and recovery. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
 
 ---
 
@@ -120,6 +120,9 @@ Direct links for the latest release:
 - **Unofficial connections.** YouTube, Twitch, Douyin, TikTok, Kick and Kuaishou are reached through public or non-public web interfaces, not official partner APIs. They can change or stop working. LiveMemory reports failures instead of pretending a connection succeeded.
 
 ### FAQ
+
+**How do I reopen the console after leaving LiveMemory running?** An authorized console keeps working while the same service runs and the browser retains its credentials. If you cleared the browser data or the console asks for authorization, run the same LiveMemory.exe again under the same Windows account. The running service opens a newly authorized console and continues recording.
+
 
 **Do I need administrator rights?**
 The published EXE requests administrator rights through the standard Windows UAC prompt. Accept it to launch. The app does not require you to disable UAC or run it with a special shortcut.

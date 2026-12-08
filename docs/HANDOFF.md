@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-08：v0.19.5 长期运行授权补丁
+
+以 v0.19.4 的发布记录提交为基线，在独立 worktree 开发。七天会话上限已移除，Windows 再开控制台使用当前账户 DPAPI 与进程内本地通道。生产 v0.19.4 不参与测试或构建，切换由用户另行安排。验收与发布记录见 STATUS、TEST_PLAN 和 RELEASE_HISTORY。
+
 ## 2026-11-24：v0.19.4 已正式发布（最新交接）
 
 用户明确授权 release。Release 456754532，v0.19.4，Latest，发布时间 2026-11-24T12:48:10Z；Tag 03f3f947 → 90fe50e。标准资产 LiveMemory.exe / SHA256SUMS.txt 已上传且重新下载比对 SHA-256 通过。Build 3ada1d72c57a，构建源码 818662d，与 Tag 运行时相同。发布说明为英/中/日，包含本地 v0.19.2–v0.19.4 变更、真实/模拟边界、Windows/Provider 未验证项。

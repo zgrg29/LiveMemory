@@ -5,10 +5,13 @@
     "privacyNote": "Semua data tetap di komputer ini"
   },
   "auth": {
-    "title": "LiveMemory terkunci",
-    "body": "Halaman ini tidak memiliki izin akses. Demi keamanan data, buka konsol dari LiveMemory.exe.",
-    "invalid": "Tautan masuk ini tidak valid atau sudah kedaluwarsa. Jalankan LiveMemory lagi untuk membuka sesi konsol baru.",
-    "reload": "Muat ulang"
+    "title": "Konsol memerlukan otorisasi",
+    "body": "Jalankan kembali LiveMemory.exe dengan akun Windows yang sama untuk membuka konsol yang diotorisasi. Layanan dan perekaman tetap berjalan.",
+    "invalid": "Otorisasi konsol ini tidak valid atau sudah kedaluwarsa. Jalankan kembali LiveMemory.exe dengan akun Windows yang sama.",
+    "reload": "Coba lagi",
+    "connectionTitle": "Koneksi ke konsol tidak tersedia",
+    "unavailable": "LiveMemory sedang tidak tersedia. Halaman ini akan mencoba menyambung kembali secara otomatis.",
+    "security": "Pemeriksaan keamanan lokal menolak akses. Buka konsol dari LiveMemory.exe."
   },
   "a11y": {
     "skipToContent": "Lewati ke konten",
@@ -2636,7 +2639,7 @@
         "title": "Pertanyaan yang sering diajukan",
         "lead": "Berikut pertanyaan yang paling sering muncul. Untuk detail teknis lebih mendalam, lihat dokumentasi, atau periksa versi di Pengaturan, lalu Tentang.",
         "q1": "Halaman yang terbuka otomatis gagal dimuat, atau meminta dibuka ulang dari LiveMemory. Apa yang harus dilakukan?",
-        "a1": "Sesi konsol lokal hanya berlaku untuk proses ini. Memulai ulang layanan, menutup jendela konsol, atau membuka alamat biasa akan membatalkannya. Jalankan LiveMemory lagi dan biarkan aplikasi membuka peramban.",
+        "a1": "Konsol tetap diotorisasi selama layanan berjalan dan peramban menyimpan kredensialnya. Jalankan kembali LiveMemory.exe dengan akun Windows yang sama untuk membuka konsol yang diotorisasi. Layanan dan perekaman tetap berjalan.",
         "q2": "Mengapa hanya sedikit penonton Bilibili yang muncul?",
         "a2": "Tanpa masuk akun, Bilibili dapat menyamarkan nama panggilan dan menyetel UID menjadi 0, sehingga pesan tersebut tidak dapat dikaitkan ke identitas yang stabil. Masuk dengan kode QR meningkatkan identifikasi; pesan lama yang disamarkan tidak pernah diisi ulang dengan tebakan.",
         "q3": "YouTube menampilkan menyambung ulang. Apakah siaran sudah berakhir?",

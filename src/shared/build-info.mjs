@@ -39,7 +39,11 @@ function readJson(file) {
 }
 
 export function readGitCommit(root = SOURCE_ROOT) {
-  const gitDir = join(root, '.git');
+  const gitEntry = join(root, '.git');
+  const pointer = /^gitdir: (.+)$/i.exec(readText(gitEntry)?.trim() ?? '');
+  const gitDir = pointer ? resolve(root, pointer[1]) : gitEntry;
+  const common = readText(join(gitDir, 'commondir'))?.trim();
+  const refDir = common ? resolve(gitDir, common) : gitDir;
   const head = readText(join(gitDir, 'HEAD'));
   if (!head) return null;
   const value = head.trim();
@@ -47,10 +51,10 @@ export function readGitCommit(root = SOURCE_ROOT) {
   const match = /^ref:\s*(.+)$/i.exec(value);
   if (!match) return null;
   const ref = match[1].trim();
-  const direct = readText(join(gitDir, ref));
-  if (direct) return direct.trim();
+  const direct = readText(join(gitDir, ref)) ?? readText(join(refDir, ref));
+  if (direct && /^[0-9a-f]{7,64}$/i.test(direct.trim())) return direct.trim();
   // A packed ref is the normal state after `git gc`.
-  const packed = readText(join(gitDir, 'packed-refs'));
+  const packed = readText(join(refDir, 'packed-refs'));
   if (packed) {
     for (const line of packed.split(/\r?\n/)) {
       if (!line || line.startsWith('#')) continue;

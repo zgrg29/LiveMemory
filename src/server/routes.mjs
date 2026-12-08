@@ -699,9 +699,12 @@ export function buildRoutes() {
       method: 'GET',
       path: '/api/auth/status',
       handler: ({req, res, deps}) => {
-        // Boolean only: this endpoint never returns a token or personal data.
         const auth = deps.auth?.authenticate(req) ?? {ok: false};
-        sendJson(res, 200, {authenticated: Boolean(auth.ok)});
+        if (!auth.ok) deps.auth?.recordRejection(auth.reason ?? 'unauthorized');
+        sendJson(res, 200, {
+          authenticated: Boolean(auth.ok),
+          ...(auth.reason === 'invalid' ? {invalid: true} : {})
+        });
       }
     },
     {
@@ -711,18 +714,19 @@ export function buildRoutes() {
         const body = await readJsonBody(req, {limit: 8 * 1024});
         const result = deps.auth?.exchange(body.token) ?? {ok: false, reason: 'no-auth-service'};
         if (!result.ok) {
-          deps.logger?.warn({event: 'auth.session.rejected', reason: result.reason});
+          deps.auth?.recordRejection(`bootstrap-${result.reason}`);
           sendJson(res, 401, {error: {code: 'AUTH_REQUIRED', messageKey: 'errors.authRequired'}});
           return;
         }
         deps.logger?.info({event: 'auth.session.created'});
-        sendJson(res, 200, {authenticated: true}, {'Set-Cookie': result.cookie});
+        sendJson(res, 200, {authenticated: true}, {'Set-Cookie': result.cookies});
       }
     },
     {
       method: 'GET',
       path: '/api/bootstrap',
-      handler: ({res, deps}) => {
+      handler: ({req, res, deps}) => {
+        const cookies = deps.auth?.browserCookies(req);
         sendJson(res, 200, {
           app: {
             name: APP_NAME,
@@ -817,7 +821,7 @@ export function buildRoutes() {
             monitoring: {enabled: Boolean(deps.monitoring), requiresApiKey: false, requiresLogin: false},
             backup: {export: false, import: false}
           }
-        });
+        }, cookies ? {'Set-Cookie': cookies} : null);
       }
     },
     {
