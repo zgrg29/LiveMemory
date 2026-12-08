@@ -2,10 +2,11 @@
 
 ## 未发布（2026-12-08）
 
+- 设置页增加可搜索的 Provider 模型目录、推荐、24 小时缓存及参考费率填充。模型切换另存配置。百炼目录需地区 Workspace ID。
 - 新增 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI 的独立配置、可编辑模型 ID 与商业 API 预设。
 - 支持配置缓存输入价格，PLaMo 费用以日元估算。复用单场分析、长期记忆、报告翻译和断点恢复。
 
-## v0.19.4（2026-11-24，Flexible Memory Updates & Report Translation Fixes）
+## 0.19.4 （2026-11-24，Flexible Memory Updates & Report Translation Fixes）
 
 - 正式发布包含此前本地 v0.19.2–v0.19.3 的乱序记忆、历史状态/证据保护、翻译预算/协议/错误分类修复。
 - 修复共享文本已有译文却仍显示未完成、重试重复调用 API 的缓存读取错误。

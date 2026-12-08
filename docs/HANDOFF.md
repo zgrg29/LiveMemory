@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-08：Provider 模型发现
+
+已实现设置页动态模型发现与独立推荐、缓存、地区隔离、价格来源提示及草稿参数填充。旧配置更换模型时另存。百炼需要地区 Workspace ID；MiniMax 继续手填。真实 API 验收待办。详情及矩阵见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)，验收记录见 [STATUS](STATUS.md)。
+
 ## 2026-12-08：商业 AI Provider 扩展
 
 新增 Gemini、PLaMo、Sakana AI、xAI Grok、Mistral AI。使用现有凭据、检测、分析和翻译流程。PLaMo 用 JPY；配置支持填写缓存输入单价。真实验收待用户提供相应权限和测试授权。语音采集、语音识别和直播字幕工作暂停。验证记录见 [STATUS](STATUS.md#0-当前状态快照2026-11-24)，官方协议与预设见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。

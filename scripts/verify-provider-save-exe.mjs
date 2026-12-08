@@ -6,6 +6,7 @@ import {
   readFileSync,
   writeFileSync
 } from 'node:fs';
+import {createServer} from 'node:http';
 import {join, resolve} from 'node:path';
 import {manifestLevel} from './pe-manifest.mjs';
 import {prepareTestExe} from './test-exe-copy.mjs';
@@ -464,6 +465,59 @@ try {
     [`HTTP ${list.status}`, JSON.stringify(list.json?.loadState?.legacyCredential ?? null)]);
     record('legacy ciphertext is unchanged after migration', readFileSync(secretFile(migrationDir), 'utf8') === before);
     record('migration marker is written', existsSync(join(migrationDir, 'secrets', 'ai-keys.migration.json')));
+  }
+
+  // An isolated synthetic model catalog exercises the actual packaged route.
+  await stop(app);
+  app = null;
+  const requests = [];
+  const mock = createServer((req, res) => {
+    requests.push({method: req.method, url: req.url, authorized: req.headers.authorization === 'Bearer synthetic-model-catalog'});
+    res.writeHead(req.method === 'GET' && req.url === '/v1/models' ? 200 : 404,
+      {'content-type': 'application/json'});
+    res.end(JSON.stringify({data: [
+      {id: 'synthetic-chat', name: 'Synthetic Chat', context_length: 65536, max_output_tokens: 8192,
+        input_modalities: ['text'], output_modalities: ['text'], supported_parameters: ['structured_outputs']},
+      {id: 'synthetic-embedding', output_modalities: ['embedding']}
+    ]}));
+  });
+  await new Promise((resolve, reject) => mock.once('error', reject).listen(0, '127.0.0.1', resolve));
+  try {
+    const dir = join(root, 'discovery-data');
+    mkdirSync(dir, {recursive: true});
+    app = launch({port: 49206, tag: 'model-discovery', dir});
+    activeUrl = await waitForApp(app);
+    const baseUrl = `http://127.0.0.1:${mock.address().port}/v1`;
+    const draft = payload({providerId: 'custom', regionId: 'custom', baseUrl,
+      allowLocalNetwork: true, apiKey: 'synthetic-model-catalog'});
+    const catalogUrl = new URL('/api/ai/providers/models', activeUrl).href;
+    const discovery = (body) => httpJson(catalogUrl, {method: 'POST', body});
+    const unauthenticated = await httpJson(catalogUrl, {method: 'POST', body: draft, cookie: null});
+    record('model discovery requires a local session', unauthenticated.status === 401);
+    const first = await discovery(draft);
+    record('draft model discovery retrieves a recommendation and keeps the full list',
+      first.status === 200 && first.json?.recommendations?.balanced === 'synthetic-chat'
+      && first.json?.models?.some((model) => model.id === 'synthetic-embedding' && model.text === false));
+    const chosen = first.json?.models?.find((model) => model.id === 'synthetic-chat');
+    const create = await createConfig(activeUrl, {...draft, modelId: chosen?.id,
+      contextLength: chosen?.contextLength, catalogOutputLimit: chosen?.maxOutputTokens});
+    const config = create.json?.config;
+    record('discovered model and its limits are saved', create.status === 201
+      && config?.modelId === 'synthetic-chat' && config.contextLength === 65536 && config.catalogOutputLimit === 8192);
+    const saved = await discovery({configId: config?.id});
+    const callCount = requests.length;
+    const cached = await discovery({configId: config?.id});
+    record('saved config uses its vault credential and caches successful metadata',
+      saved.json?.state === 'ready' && cached.json?.cached === true && requests.length === callCount
+      && requests.every((request) => request.method === 'GET' && request.url === '/v1/models' && request.authorized));
+    const copy = await createConfig(activeUrl, {...draft, apiKey: undefined, copyModelConfigId: config?.id,
+      modelId: 'synthetic-chat-new'});
+    const list = await getProviders(activeUrl);
+    record('switching models can save a new config while retaining the old task config',
+      copy.status === 201 && copy.json?.config?.id !== config?.id
+      && list.json?.configs?.find((item) => item.id === config?.id)?.modelId === 'synthetic-chat');
+  } finally {
+    await new Promise((resolve) => mock.close(resolve));
   }
 } catch (error) {
   record('EXE acceptance completed without an unhandled error', false, [error?.stack ?? String(error)]);

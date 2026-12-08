@@ -107,6 +107,15 @@ function normalizeTestStatus(input) {
   };
 }
 
+export function normalizeDiscoveryWorkspace(value) {
+  const workspace = String(value ?? '').trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{0,62}$/.test(workspace) ? workspace : '';
+}
+
+function positiveTokenLimit(value) {
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 function normalizeConfig(raw, {now = Date.now()} = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const providerId = String(raw.providerId ?? '');
@@ -123,6 +132,9 @@ function normalizeConfig(raw, {now = Date.now()} = {}) {
     regionId,
     baseUrl: String(raw.baseUrl ?? region.baseUrl).slice(0, 1000),
     credentialReference: String(raw.credentialReference ?? ''),
+    discoveryRevision: String(raw.discoveryRevision ?? ''),
+    discoveryWorkspace: normalizeDiscoveryWorkspace(raw.discoveryWorkspace),
+    catalogOutputLimit: positiveTokenLimit(raw.catalogOutputLimit),
     modelId: String(raw.modelId ?? '').slice(0, 200),
     modelLabel: String(raw.modelLabel ?? raw.modelId ?? '').slice(0, 200),
     supportsModelList: provider.supportsModelList === true,
@@ -157,7 +169,9 @@ function publicConfig(config) {
     baseUrl: config.baseUrl,
     credentialReference: config.credentialReference,
     hasCredential: Boolean(config.credentialReference),
-    supportsModelList: config.supportsModelList,
+    discoveryWorkspace: config.discoveryWorkspace,
+    catalogOutputLimit: config.catalogOutputLimit,
+    supportsModelList: config.supportsModelList || getProvider(config.providerId)?.discoveryCatalog === true,
     supportsStructuredOutputs: config.supportsStructuredOutputs,
     docsUrl: config.docsUrl,
     modelId: config.modelId,
@@ -709,6 +723,8 @@ export class ProviderConfigStore {
       modelId: checked.modelId,
       modelLabel: checked.modelLabel,
       pricingStatus: checked.pricingStatus,
+      discoveryWorkspace: normalizeDiscoveryWorkspace(input.discoveryWorkspace),
+      catalogOutputLimit: positiveTokenLimit(input.catalogOutputLimit),
       pricing: checked.pricing,
       capabilities: checked.capabilities,
       lastTestStatus: {status: 'untested', at: null},
@@ -797,6 +813,9 @@ export class ProviderConfigStore {
     const updated = normalizeConfig({
       ...existing,
       ...checked,
+      discoveryWorkspace: normalizeDiscoveryWorkspace(merged.discoveryWorkspace),
+      catalogOutputLimit: positiveTokenLimit(modelChanged ? patch.catalogOutputLimit : merged.catalogOutputLimit),
+      discoveryRevision: keyToStore ? randomBytes(16).toString('hex') : existing.discoveryRevision,
       providerId: checked.provider.id,
       regionId: checked.region.id,
       protocol: checked.provider.protocol,

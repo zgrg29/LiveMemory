@@ -1,12 +1,18 @@
 # 工程状态（STATUS）
 
-最后更新：2026-12-08。商业 Provider 扩展处于本地开发状态。最新正式发布为 **v0.19.4**，见 §0.69。
+最后更新：2026-12-08。商业 Provider 扩展与模型目录处于本地开发状态。最新正式发布为 **v0.19.4**，见 §0.69。
 
 > 本文件是唯一进度来源。只要代码与本文不一致，以代码与实测为准，并立即修正本文。
 > **先读 §0 当前状态快照**；§0.69 是最新正式发布记录；§0.68 为本轮本地修复验收，§0.65 为历史 v0.19.1 发布记录；更早是历史记录，
 > 只用于追溯，不代表当前状态。发布证据另见 `docs/RELEASE_HISTORY.md`。
 
 ## 0. 当前状态快照（2026-11-24）
+
+**2026-12-08 模型目录本地开发**：设置页支持动态目录、可搜索的完整模型列表、模型建议和有来源的参数填充。MiniMax 两区保留手填，百炼四区通过对应 Workspace 目录接入，自定义目录可选。切换现有模型或更新长度与价格时另存独立配置。服务商真实目录与费用仍待验收。见 [矩阵](AI_PROVIDER_COMPATIBILITY.md#2026-12-08动态模型发现本地开发)。
+
+模型发现专项 78/78（其中目录专项 31/31）。Chrome 实测十语 × 明暗主题 20/20，另验证设置页自动刷新、旧模型与手填价格保留、高级检索，以及调整模型参数后另存配置。完整回归 1,392 通过、1 失败、2 跳过（需单独启用的 Credential Manager 测试）。唯一失败是 YouTube 观众范围断言，已在未修改的基线隔离副本复现。模型输出上限是目录参考配置，任务输出预算仍按分析和翻译协议规划。官方列表可见性和价格来源详见兼容性矩阵。
+
+开发包 `dist/LiveMemory-model-discovery.exe` 的 Build ID 为 `fea68bb8d009`。SHA-256 为 `0da32bf7b9ecf495c336b498c543c0d70cdb8dfed2e347e80e8ad2e0c2a66867`，Manifest 为 `requireAdministrator`。同一 Build 的 Provider EXE 隔离复测 29/29，记忆与翻译 EXE 检查 11/11。并行 Provider 验收曾在环回请求发生一次连接中断，隔离复测通过。人工 UAC 和干净 Windows 验收待办。
 
 **2026-12-08 本地开发**：增加 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI 的独立配置与参考模型。PLaMo 以 JPY 估算，支持缓存输入价格。沿用本机凭据与原有任务链。语音采集、语音识别与直播字幕暂停。当前发布记录仍以 §0.69 为准。参见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
 
@@ -55,7 +61,7 @@
 - **十种 AI 输出语言**：同一注册表 `aiOutput: true`；与界面语言是两个独立持久设置
   （`locale` / `aiOutputLocale`，后者默认 `follow-ui`）。任务创建时写语言快照，之后不可变。
 - **报告阅读翻译**：只读取/生成展示层译文，不重跑分析；原文、`viewer_id`、证据与事实状态不变。
-- **AI Provider**：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆/国际）、
+- **v0.19.4 发布版 AI Provider**：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆/国际）、
   阿里云百炼（北京/新加坡/美国/中国香港）、OpenRouter、OpenCode（pay-as-you-go / Go）、
   自定义 OpenAI-compatible。
 - **真实 Provider 证据**：DeepSeek `deepseek-flash` 已完成单场、画像、跨语言与翻译验收；

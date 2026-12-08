@@ -190,7 +190,7 @@ test('OpenCode is selectable, uses the official endpoints and one probe session'
   );
   assert.equal(models.status, 200, JSON.stringify(models.payload));
   assert.equal(models.payload.models[0].id, 'kimi-k3');
-  assert.equal(models.payload.models[0].pricing.inputPerMillion, 3);
+  assert.equal(models.payload.models[0].pricing, null, 'Go subscription rates are not metered token prices');
   assert.equal(calls.at(-1).url, GO_MODELS);
 
   const tested = await jsonRequest(

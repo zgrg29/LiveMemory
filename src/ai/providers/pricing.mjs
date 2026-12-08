@@ -68,20 +68,17 @@ export function perMillionFromTokenPrice(value, {currency = 'USD'} = {}) {
 export function pricingFromOpenRouterModel(model) {
   const prompt = model?.pricing?.prompt;
   const completion = model?.pricing?.completion;
-  const promptNumber = Number(prompt);
-  const completionNumber = Number(completion);
-  if (!Number.isFinite(promptNumber) || !Number.isFinite(completionNumber)) {
-    return {
-      pricingStatus: model?.id && String(model.id).endsWith(':free')
-        ? PRICING_STATUS.API_FREE
-        : PRICING_STATUS.UNKNOWN,
-      pricing: null
-    };
+  const promptNumber = optionalRate(prompt);
+  const completionNumber = optionalRate(completion);
+  if (promptNumber === null || completionNumber === null) {
+    return {pricingStatus: PRICING_STATUS.UNKNOWN, pricing: null};
   }
+  const cache = optionalRate(model?.pricing?.input_cache_read);
   const pricing = {
     currency: 'USD',
     inputPerMillion: promptNumber * 1_000_000,
     outputPerMillion: completionNumber * 1_000_000,
+    cachedInputPerMillion: cache === null ? null : cache * 1_000_000,
     sourceUrl: 'https://openrouter.ai/docs/guides/overview/models',
     confirmedAt: null
   };
@@ -99,13 +96,19 @@ export function pricingFromOpenRouterModel(model) {
  * *tier* models still answer HTTP 403 to non-OpenCode clients, so the price
  * label never implies "usable for free".
  */
+function optionalRate(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= 0 && rate <= Number.MAX_SAFE_INTEGER / 1_000_000 ? rate : null;
+}
+
 export function pricingFromOpenCodeModel(model) {
-  const input = Number(model?.cost?.text?.input?.price);
-  const output = Number(model?.cost?.text?.output?.price);
+  const input = optionalRate(model?.cost?.text?.input?.price);
+  const output = optionalRate(model?.cost?.text?.output?.price);
   if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0) {
     return {pricingStatus: PRICING_STATUS.UNKNOWN, pricing: null};
   }
-  const cacheRead = Number(model?.cost?.text?.input?.cache?.read);
+  const cacheRead = optionalRate(model?.cost?.text?.input?.cache?.read);
   return {
     pricingStatus: input === 0 && output === 0 ? PRICING_STATUS.API_FREE : PRICING_STATUS.PAID,
     pricing: {
@@ -115,6 +118,25 @@ export function pricingFromOpenCodeModel(model) {
       cachedInputPerMillion: Number.isFinite(cacheRead) && cacheRead >= 0 ? cacheRead : null,
       sourceUrl: 'https://opencode.ai/docs/console/models',
       confirmedAt: null
+    }
+  };
+}
+
+export function pricingFromXaiModel(model) {
+  if (model.long_context_threshold > 0) return null;
+  const input = optionalRate(model.prompt_text_token_price);
+  const output = optionalRate(model.completion_text_token_price);
+  const cached = optionalRate(model.cached_prompt_text_token_price);
+  if (input === null || output === null) return null;
+  // xAI reports USD cents per 100 million tokens.
+  return {
+    pricingStatus: input === 0 && output === 0 ? PRICING_STATUS.API_FREE : PRICING_STATUS.PAID,
+    pricing: {
+      currency: 'USD',
+      inputPerMillion: input / 10_000,
+      outputPerMillion: output / 10_000,
+      cachedInputPerMillion: cached === null ? null : cached / 10_000,
+      sourceUrl: 'https://docs.grok.com/developers/rest-api-reference/inference/models'
     }
   };
 }

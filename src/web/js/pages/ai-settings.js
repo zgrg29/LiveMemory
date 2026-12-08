@@ -178,6 +178,7 @@ export async function renderProviderSettingsCard(ctx) {
           className: 'button button--secondary button--small',
           type: 'button',
           text: t('ai.v13.providers.test'),
+          attrs: {title: t('ai.v13.providers.discovery.testCost')},
           onClick: async (event) => {
             event.target.disabled = true;
             event.target.textContent = t('ai.v13.providers.testing');
@@ -263,7 +264,23 @@ export async function renderProviderSettingsCard(ctx) {
     attrs: {min: '2000', max: '32000', step: '500', placeholder: t('ai.v13.providers.batchInputAuto')}
   });
   const localCheck = el('input', {type: 'checkbox'});
-  const modelListBox = el('div', {className: 'small tertiary'});
+  const dt = (key, params) => t(`ai.v13.providers.discovery.${key}`, params);
+  const modelListBox = el('div', {className: 'stack'});
+  const modelStatus = el('div', {className: 'small tertiary', attrs: {role: 'status'}});
+  const workspaceInput = el('input', {className: 'input', type: 'text', attrs: {maxlength: '63'}});
+  const workspaceField = field(dt('workspaceLabel'), workspaceInput);
+  const contextInput = el('input', {className: 'input input--compact', type: 'number', attrs: {min: '1', step: '1'}});
+  const rates = [inputPrice, outputPrice, cachedPrice, currencyInput];
+  let autofilledPricing = null;
+  let catalogOutputLimit = null;
+  let manualRates = false;
+  let manualContext = false;
+  let requestNumber = 0;
+  for (const input of rates) input.addEventListener('input', () => {
+    manualRates = true;
+    autofilledPricing = null;
+  });
+  contextInput.addEventListener('input', () => { manualContext = true; });
   const formTitle = el('div', {className: 'choice-title', text: t('ai.v13.providers.addTitle')});
   const cancelButton = el('button', {
     className: 'button button--ghost',
@@ -304,17 +321,28 @@ export async function renderProviderSettingsCard(ctx) {
   function selectedProvider() {
     return providers.find((entry) => entry.id === providerSelect.value) ?? providers[0];
   }
-  function applyPreset(preset) {
+  function applyPreset(preset, {restore = false} = {}) {
     if (!preset) return;
+    if (restore) manualRates = manualContext = false;
     modelInput.value = preset.id;
-    inputPrice.value = String(preset.pricing?.inputPerMillion ?? '');
-    outputPrice.value = String(preset.pricing?.outputPerMillion ?? '');
-    cachedPrice.value = String(preset.pricing?.cachedInputPerMillion ?? '');
-    currencyInput.value = preset.pricing?.currency
-      ?? selectedProvider()?.regions.find((region) => region.id === regionSelect.value)?.currency
-      ?? 'USD';
+    catalogOutputLimit = preset.maxOutputTokens ?? null;
+    if (!manualRates) {
+      autofilledPricing = preset.pricing ?? null;
+      inputPrice.value = String(preset.pricing?.inputPerMillion ?? '');
+      outputPrice.value = String(preset.pricing?.outputPerMillion ?? '');
+      cachedPrice.value = String(preset.pricing?.cachedInputPerMillion ?? '');
+      currencyInput.value = preset.pricing?.currency
+        ?? selectedProvider()?.regions.find((region) => region.id === regionSelect.value)?.currency ?? 'USD';
+    }
+    if (!manualContext) contextInput.value = String(preset.contextLength ?? '');
     presetNote.textContent = preset.note ?? '';
   }
+  function resetDraftModel() {
+    modelInput.value = '';
+    manualRates = manualContext = false;
+    applyPreset({id: ''});
+  }
+
   function syncPresets({apply = true} = {}) {
     const provider = selectedProvider();
     const region = provider?.regions?.find((entry) => entry.id === regionSelect.value);
@@ -340,7 +368,7 @@ export async function renderProviderSettingsCard(ctx) {
     baseUrlInput.value = provider?.regions?.[0]?.baseUrl ?? '';
     baseUrlInput.disabled = !provider?.custom;
     localCheck.checked = false;
-    syncPresets();
+    syncPresets({apply: false});
     syncModelPicker();
   }
   function syncKeyState() {
@@ -366,15 +394,32 @@ export async function renderProviderSettingsCard(ctx) {
   }
   providerSelect.addEventListener('change', () => {
     clearSaveError();
+    keyInput.value = '';
+    workspaceInput.value = '';
+    if (!editingConfig) resetDraftModel();
     syncRegions();
     syncKeyState();
+    void refreshModels();
   });
   regionSelect.addEventListener('change', () => {
     clearSaveError();
-    syncPresets();
+    keyInput.value = '';
+    workspaceInput.value = '';
+    if (!editingConfig) resetDraftModel();
+    const region = selectedProvider()?.regions.find((entry) => entry.id === regionSelect.value);
+    if (!selectedProvider()?.custom) baseUrlInput.value = region?.baseUrl ?? '';
+    syncPresets({apply: false});
     syncKeyState();
+    syncModelPicker();
+    void refreshModels();
   });
-  baseUrlInput.addEventListener('input', syncKeyState);
+  for (const input of [keyInput, baseUrlInput, workspaceInput, localCheck]) {
+    input.addEventListener('input', () => {
+      syncKeyState();
+      syncModelPicker();
+    });
+    input.addEventListener('change', () => void refreshModels());
+  }
   presetSelect.addEventListener('change', () => {
     const provider = selectedProvider();
     const preset = (provider?.presets ?? []).find((entry) => entry.id === presetSelect.value);
@@ -382,6 +427,7 @@ export async function renderProviderSettingsCard(ctx) {
     else presetNote.textContent = '';
   });
   modelInput.addEventListener('input', () => {
+    catalogOutputLimit = modelInput.value.trim() === editingConfig?.modelId ? editingConfig.catalogOutputLimit : null;
     const provider = selectedProvider();
     const known = (provider?.presets ?? []).some((entry) => entry.id === modelInput.value.trim());
     if (!known) {
@@ -392,63 +438,149 @@ export async function renderProviderSettingsCard(ctx) {
       // A new model must not inherit the previous model's capability test or
       // display price. The server also enforces this; the form makes it visible.
       if (editingConfig) presetNote.textContent = t('ai.v13.providers.modelChangedReverify');
-      inputPrice.value = '';
-      outputPrice.value = '';
-      cachedPrice.value = '';
+      if (!manualRates) {
+        autofilledPricing = null;
+        for (const input of rates.slice(0, 3)) input.value = '';
+      }
+      if (!manualContext) contextInput.value = '';
     }
   });
 
   const loadModels = el('button', {
     className: 'button button--ghost button--small',
     type: 'button',
-    text: t('ai.v13.providers.loadModels'),
-    onClick: async () => {      const provider = selectedProvider();
-      const region = provider?.regions?.find((entry) => entry.id === regionSelect.value);
-      try {
-        const result = await api.get(`/api/ai/providers/models?providerId=${encodeURIComponent(provider.id)}&regionId=${encodeURIComponent(region?.id ?? '')}`);
-        const models = result.models ?? [];
-        if (models.length === 0) {
-          modelListBox.textContent = t('ai.v13.providers.noModels');
-          return;
-        }
-        const select = el('select', {className: 'select'});
-        for (const model of models) {
-          const price = model.pricing ? `${model.pricing.currency} ${model.pricing.inputPerMillion}/${model.pricing.outputPerMillion}` : t('ai.v13.price.optional');
-          select.append(el('option', {
-            value: model.id,
-            text: `${model.name} · ${model.id}${model.contextLength ? ` · ${model.contextLength}` : ''} · ${price}`
-          }));
-        }
-        const applyListedModel = () => {
-          const model = models.find((entry) => entry.id === select.value);
-          if (!model) return;
-          presetSelect.value = '';
-          applyPreset(model);
-        };
-        select.addEventListener('change', applyListedModel);
-        modelListBox.replaceChildren(select);
-        applyListedModel();
-      } catch (error) {
-        modelListBox.textContent = ctx.describeError(error);
-      }
-    }
+    text: dt('refresh'),
+    onClick: () => refreshModels({force: true})
   });
 
-  function syncModelPicker() {
-    const provider = selectedProvider();
-    const supported = provider?.supportsModelList === true;
-    loadModels.hidden = !supported;
-    if (!supported) {
-      modelListBox.textContent = t('ai.v13.providers.manualModelHint');
-    } else {
-      modelListBox.textContent = '';
+  function renderCatalog(result) {
+    const time = result.updatedAt ? new Date(result.updatedAt).toLocaleString() : '—';
+    const status = dt(result.cached && result.state === 'ready' ? 'cached' : result.state, {time})
+      + (result.status ? ` · HTTP ${result.status}` : '');
+    const describe = (model) => {
+      const meta = [status];
+      if (model?.unavailable || model?.deprecated) meta.push(dt('deprecated'));
+      if (model?.maxOutputTokens) meta.push(dt('maxOutput', {count: model.maxOutputTokens}));
+      if (model?.structuredOutputs === true) meta.push('JSON Schema');
+      else if (model?.structuredOutputs === 'response_format') meta.push('JSON Mode');
+      if (model?.reasoning === true) meta.push(dt('reasoning'));
+      if (model) meta.push(dt(`price_${model.pricingSource}`));
+      if (model?.tieredPricing) meta.push(dt('tiered'));
+      modelStatus.textContent = meta.join(' · ');
+    };
+    const current = () => result.models.find((model) => model.id === modelInput.value.trim());
+    describe(current());
+    if (!result.models.length) {
+      modelListBox.replaceChildren();
+      return;
     }
+    const search = el('input', {className: 'input', type: 'search', attrs: {placeholder: dt('search'), 'aria-label': dt('search')}});
+    const all = el('input', {type: 'checkbox'});
+    const select = el('select', {className: 'select', attrs: {'aria-label': t('ai.v13.providers.model')}});
+    const restore = el('button', {
+      className: 'button button--ghost button--small', type: 'button', text: dt('restore'),
+      onClick: () => {
+        if (current()) applyPreset(current(), {restore: true});
+        describe(current());
+      }
+    });
+    function filter() {
+      const query = search.value.trim().toLowerCase();
+      const models = result.models.filter((model) => (all.checked
+        || (model.text === true && !model.unavailable && !model.deprecated && !model.provisional))
+        && `${model.id} ${model.name}`.toLowerCase().includes(query));
+      select.replaceChildren(el('option', {value: '', text: t('ai.v13.providers.customPreset')}),
+        ...models.map((model) => {
+          const labels = Object.entries(result.recommendations)
+            .filter(([, id]) => id === model.id).map(([category]) => dt(category));
+          if (model.unavailable || model.deprecated) labels.push(dt('deprecated'));
+          else if (model.text === null || model.provisional) labels.push(dt('unknown'));
+          return el('option', {value: model.id, text: [model.name === model.id ? model.id : `${model.name} · ${model.id}`, ...labels].join(' · ')});
+        }));
+      select.value = models.some((model) => model.id === current()?.id) ? current().id : '';
+    }
+    function pick(model) {
+      if (!model) return;
+      presetSelect.value = '';
+      applyPreset(model);
+      describe(model);
+      filter();
+    }
+    search.addEventListener('input', filter);
+    all.addEventListener('change', filter);
+    select.addEventListener('change', () => pick(result.models.find((model) => model.id === select.value)));
+    const recommendations = new Map();
+    for (const [category, id] of Object.entries(result.recommendations)) {
+      if (!id) continue;
+      if (!recommendations.has(id)) recommendations.set(id, []);
+      recommendations.get(id).push(dt(category));
+    }
+    const buttons = [...recommendations].map(([id, labels]) => el('button', {
+      className: 'button button--secondary button--small', type: 'button',
+      text: labels.join(' / '), attrs: {title: id},
+      onClick: () => pick(result.models.find((model) => model.id === id))
+    }));
+    filter();
+    modelListBox.replaceChildren(search, el('label', {className: 'inline'}, all, dt('all')), select,
+      el('div', {className: 'inline'}, ...buttons, restore),
+      el('div', {className: 'small tertiary', text: dt(buttons.length ? 'reason' : 'unknown')}));
+  }
+
+  async function refreshModels({force = false} = {}) {
+    const provider = selectedProvider();
+    const region = provider?.regions.find((entry) => entry.id === regionSelect.value);
+    const baseUrl = provider?.custom ? baseUrlInput.value.trim() : region?.baseUrl;
+    const matches = (config) => provider?.id === config?.providerId && region?.id === config?.regionId
+      && endpointKey(baseUrl) === endpointKey(config.baseUrl);
+    const matchesForEndpoint = configs.filter(matches);
+    const existing = matches(editingConfig) ? editingConfig
+      : (matchesForEndpoint.length === 1 ? matchesForEndpoint[0] : null);
+    const apiKey = keyInput.value.trim();
+    if (!provider?.supportsModelList || !baseUrl || !region) return;
+    if (!force && !existing && !apiKey && !provider.custom && provider.id !== 'openrouter') return;
+    const request = ++requestNumber;
+    modelStatus.textContent = t('common.loading');
+    try {
+      const result = await api.post('/api/ai/providers/models', {
+        providerId: provider.id, regionId: region.id, baseUrl, apiKey: apiKey || undefined,
+        configId: existing?.id, discoveryWorkspace: workspaceInput.value.trim() || existing?.discoveryWorkspace,
+        allowLocalNetwork: localCheck.checked, force
+      });
+      if (request !== requestNumber || !formBlock?.isConnected) return;
+      if (!editingConfig && !modelInput.value.trim()) {
+        const model = result.models.find((entry) => entry.id === result.recommendations?.balanced);
+        if (model && result.state === 'ready') applyPreset(model);
+        else if (result.source === 'reference' && selectedProvider()?.presets?.length) {
+          const preset = selectedProvider().presets.find((entry) =>
+            !entry.regionIds?.length || entry.regionIds.includes(region.id));
+          if (preset) applyPreset(preset);
+        }
+      }
+      renderCatalog(result);
+    } catch (error) {
+      if (request === requestNumber) modelStatus.textContent = ctx.describeError(error);
+    }
+  }
+
+  function syncModelPicker() {
+    requestNumber += 1;
+    const provider = selectedProvider();
+    loadModels.hidden = !provider?.supportsModelList;
+    workspaceField.hidden = provider?.id !== 'dashscope';
+    modelListBox.replaceChildren();
+    modelStatus.textContent = provider?.supportsModelList ? '' : t('ai.v13.providers.manualModelHint');
   }
 
   function beginEdit(config) {
     clearSaveError();
     editingId = config.id;
     editingConfig = config;
+    manualRates = Boolean(config.pricing);
+    autofilledPricing = config.pricing ?? null;
+    manualContext = Boolean(config.contextLength);
+    contextInput.value = String(config.contextLength ?? '');
+    catalogOutputLimit = config.catalogOutputLimit;
+    workspaceInput.value = config.discoveryWorkspace ?? '';
     formTitle.textContent = t('ai.v13.providers.editTitle');
     saveButton.textContent = t('ai.v13.providers.saveChanges');
     cancelButton.hidden = false;
@@ -477,6 +609,7 @@ export async function renderProviderSettingsCard(ctx) {
     keyInput.value = '';
     syncModelPicker();
     syncKeyState();
+    void refreshModels();
     formBlock?.scrollIntoView({behavior: 'smooth', block: 'start'});
     modelInput.focus();
   }
@@ -485,6 +618,11 @@ export async function renderProviderSettingsCard(ctx) {
     clearSaveError();
     editingId = null;
     editingConfig = null;
+    manualRates = manualContext = false;
+    autofilledPricing = null;
+    catalogOutputLimit = null;
+    contextInput.value = '';
+    workspaceInput.value = '';
     formTitle.textContent = t('ai.v13.providers.addTitle');
     saveButton.textContent = t('ai.v13.providers.save');
     cancelButton.hidden = true;
@@ -563,9 +701,10 @@ export async function renderProviderSettingsCard(ctx) {
           ? {
             inputPerMillion: input,
             outputPerMillion: output,
-            cachedInputPerMillion: cachedPrice.value.trim() || null,
+            cachedInputPerMillion: cachedPrice.value.trim() ? Number(cachedPrice.value) : null,
             currency: currencyInput.value.trim() || 'USD',
-            confirmedAt: new Date().toISOString()
+            sourceUrl: autofilledPricing?.sourceUrl ?? null,
+            confirmedAt: autofilledPricing?.confirmedAt ?? new Date().toISOString()
           }
           : null;
         const payload = {
@@ -575,6 +714,9 @@ export async function renderProviderSettingsCard(ctx) {
           baseUrl,
           modelId,
           pricing,
+          catalogOutputLimit,
+          contextLength: contextInput.value ? Number(contextInput.value) : null,
+          discoveryWorkspace: workspaceInput.value.trim(),
           concurrency: Number(concurrencyInput.value) || 3,
           timeoutMs: Math.max(10, Math.min(600, Number(timeoutInput.value) || 180)) * 1000,
           batchInputTokens: batchBudgetInput.value.trim() === ''
@@ -587,12 +729,25 @@ export async function renderProviderSettingsCard(ctx) {
         // line break (it would corrupt the Authorization header).
         if (keyProvided) payload.apiKey = keyInput.value.trim();
         else if (!editing) payload.apiKey = '';
-        if (editing) {
-          await api.patch(`/api/ai/providers/configs/${encodeURIComponent(editingId)}`, payload);
+        let saved;
+        const modelParametersChanged = editing && (
+          payload.contextLength !== (editingConfig.contextLength ?? null)
+          || payload.catalogOutputLimit !== (editingConfig.catalogOutputLimit ?? null)
+          || ['inputPerMillion', 'outputPerMillion', 'cachedInputPerMillion', 'currency'].some((parameter) =>
+            (pricing?.[parameter] ?? null) !== (editingConfig.pricing?.[parameter] ?? null))
+        );
+        if (editing && (regionChanged || modelId !== editingConfig.modelId || modelParametersChanged)) {
+          saved = await api.post('/api/ai/providers/configs', {...payload, copyModelConfigId: editingId});
+          ctx.toast(dt('savedCopy'));
+        } else if (editing) {
+          saved = await api.patch(`/api/ai/providers/configs/${encodeURIComponent(editingId)}`, payload);
           ctx.toast(t('ai.v13.providers.updated'));
         } else {
-          await api.post('/api/ai/providers/configs', payload);
+          saved = await api.post('/api/ai/providers/configs', payload);
           ctx.toast(t('ai.v13.providers.saved'));
+        }
+        if (saved?.config?.supportsModelList) {
+          void api.post('/api/ai/providers/models', {configId: saved.config.id}).catch(() => {});
         }
         keyInput.value = '';
         resetForm();
@@ -604,7 +759,14 @@ export async function renderProviderSettingsCard(ctx) {
     }
   });
 
+  const initialConfig = configs.find((config) => config.isDefault && config.providerId !== 'custom');
+  if (initialConfig) providerSelect.value = initialConfig.providerId;
   syncRegions();
+  if (initialConfig) {
+    regionSelect.value = initialConfig.regionId;
+    baseUrlInput.value = initialConfig.baseUrl;
+    syncPresets({apply: false});
+  }
 
   formBlock = el('div', {className: 'setting-block', style: {marginTop: '18px'}},
     formTitle,
@@ -615,11 +777,14 @@ export async function renderProviderSettingsCard(ctx) {
     field(t('ai.v13.providers.baseUrl'), baseUrlInput),
     field(t('ai.v13.providers.apiKey'), keyInput, t('ai.v13.providers.keyHint')),
     keyStatus,
+    workspaceField,
     el('div', {className: 'grid-2-equal'},
       field(t('ai.v13.providers.preset'), presetSelect),
       field(t('ai.v13.providers.model'), modelInput)),
     presetNote,
-    el('div', {className: 'inline'}, loadModels, modelListBox),
+    el('div', {className: 'inline'}, loadModels, modelStatus),
+    modelListBox,
+    field(dt('context'), contextInput),
     el('div', {className: 'small tertiary', text: t('ai.v13.providers.priceOptional')}),
     el('div', {className: 'grid-2-equal'},
       field(t('ai.v13.providers.inputPrice'), inputPrice),
@@ -639,6 +804,7 @@ export async function renderProviderSettingsCard(ctx) {
     saveErrorHost,
     el('div', {className: 'inline', style: {marginTop: '12px'}}, saveButton, cancelButton));
   body.append(formBlock);
+  setTimeout(() => { if (formBlock.isConnected) void refreshModels(); }, 0);
 
   return card;
 }

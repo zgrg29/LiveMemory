@@ -95,6 +95,13 @@ for (const providerId of ['openai', 'gemini', 'plamo', 'sakana', 'xai', 'mistral
       systemLocale: 'en',
       auto: {
         fetchImpl: async (url, options) => {
+          if (providerId === 'gemini' && options.method === 'GET') {
+            assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models');
+            assert.equal(options.headers['x-goog-api-key'], 'test-key');
+            return Response.json({models: [{
+              name: `models/${modelId}`, supportedGenerationMethods: ['generateContent']
+            }]});
+          }
           assert.equal(options.headers.authorization, 'Bearer test-key');
           if (String(url).endsWith('/models')) return Response.json({data: [{id: modelId}]});
           assert.equal(String(url), provider.regions[0].baseUrl + '/chat/completions');

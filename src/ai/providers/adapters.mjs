@@ -1,6 +1,6 @@
 import {joinUrl, assertSafeResolvedUrl} from './url-safety.mjs';
 import {getProvider, getRegion, isReasoningModelId} from './catalog.mjs';
-import {perMillionFromTokenPrice, pricingFromOpenCodeModel, pricingFromOpenRouterModel} from './pricing.mjs';
+import {pricingFromOpenCodeModel, pricingFromOpenRouterModel, pricingFromXaiModel} from './pricing.mjs';
 import {providerSessionId} from './session.mjs';
 import {APP_VERSION} from '../../shared/app-info.mjs';
 import {parseRetryAfter} from '../runtime/json.mjs';
@@ -342,6 +342,17 @@ function providerRequestHeaders(config, {sessionId = null} = {}) {
 
 /** Model catalogue URL: per-region when declared, otherwise `baseUrl/models`. */
 function modelsUrlFor(config) {
+  if (config.providerId === 'gemini') {
+    return joinUrl(config.baseUrl.replace(/\/openai\/?$/, ''), '/models');
+  }
+  if (config.providerId === 'dashscope' && config.discoveryWorkspace) {
+    const region = { 'cn-beijing': 'cn-beijing', singapore: 'ap-southeast-1',
+      us: 'us-east-1', hongkong: 'cn-hongkong' }[config.regionId];
+    if (!region || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(config.discoveryWorkspace)) {
+      throw new Error('Invalid discovery workspace');
+    }
+    return `https://${config.discoveryWorkspace}.${region}.maas.aliyuncs.com/api/v1/models`;
+  }
   const region = config.regionId ? getRegion(config.providerId, config.regionId) : null;
   const provider = getProvider(config.providerId);
   return config.modelsUrl
@@ -1141,6 +1152,28 @@ export async function callProvider(config, options) {
   return callOpenAICompatible({config, ...options});
 }
 
+async function readModelCatalog(response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Missing catalog response');
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 8 * 1024 * 1024) {
+        await reader.cancel();
+        throw new Error('Catalog response too large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
+}
+
 /** Best-effort provider model listing, used by the settings UI. */
 export async function listProviderModels({
   config,
@@ -1149,7 +1182,8 @@ export async function listProviderModels({
   signal = null,
   timeoutMs = 30000,
   now = Date.now,
-  sessionId = null
+  sessionId = null,
+  includeAll = false
 }) {
   const url = modelsUrlFor(config);
   await assertSafeResolvedUrl(url, {
@@ -1170,97 +1204,134 @@ export async function listProviderModels({
     if (config.protocol === 'anthropic') {
       headers['x-api-key'] = apiKey;
       headers['anthropic-version'] = getProvider('anthropic')?.anthropicVersion ?? '2023-06-01';
+    } else if (config.providerId === 'gemini') {
+      headers['x-goog-api-key'] = apiKey;
     } else {
       headers.authorization = `Bearer ${apiKey}`;
     }
   }
   const control = createRequestControl({externalSignal: signal, headerTimeoutMs: timeoutMs});
-  let response;
+  const startedAt = now();
+  const requestUrl = new URL(url);
+  const seen = new Set();
+  const models = new Map();
   try {
-    response = await fetchImpl(url, {
-      method: 'GET',
-      headers,
-      signal: control.signal
-    });
+    for (let page = 1; page <= 50; page += 1) {
+      if (config.providerId === 'dashscope' && config.discoveryWorkspace) {
+        requestUrl.searchParams.set('page_no', String(page));
+        requestUrl.searchParams.set('page_size', '20');
+      }
+      const response = await fetchImpl(requestUrl.href, {
+        method: 'GET', headers, signal: control.signal, redirect: 'error'
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw errorFromResponse(response, null, config.providerId);
+      }
+      const payload = await readModelCatalog(response);
+      const list = payload?.data ?? payload?.models ?? payload?.output?.models ?? payload;
+      if (!Array.isArray(list) || payload?.success === false) throw new Error('Invalid catalog');
+      for (const entry of list) {
+        if (models.size >= 5000) throw new Error('Catalog model limit');
+        const model = normalizeModelEntry(entry, config);
+        if (model.id && (includeAll || config.providerId !== 'opencode' || !entry.type || entry.type === 'chat')) {
+          models.set(model.id, model);
+        }
+      }
+      let cursor;
+      let param;
+      if (config.providerId === 'anthropic' && payload.has_more) {
+        cursor = payload.last_id;
+        param = 'after_id';
+      } else if (config.providerId === 'gemini' && payload.nextPageToken) {
+        cursor = payload.nextPageToken;
+        param = 'pageToken';
+      } else if (config.providerId === 'dashscope' && page * 20 < payload.output?.total) {
+        continue;
+      } else {
+        return [...models.values()];
+      }
+      if (typeof cursor !== 'string' || !cursor || seen.has(cursor)) throw new Error('Invalid catalog cursor');
+      seen.add(cursor);
+      requestUrl.searchParams.set(param, cursor);
+    }
+    throw new Error('Catalog page limit');
   } catch (error) {
-    control.cleanup();
+    if (error instanceof ProviderHttpError) throw error;
     throw transportError(error, {
-      providerId: config.providerId,
-      control,
-      startedAt: now(),
-      now,
-      timeoutMs
+      providerId: config.providerId, control, startedAt, now, timeoutMs
     });
+  } finally {
+    control.cleanup();
   }
-  control.markHeaders();
-  control.cleanup();
-  const payload = await safeJson(response);
-  if (!response.ok) throw errorFromResponse(response, payload, config.providerId);
-  const list = Array.isArray(payload?.data)
-    ? payload.data
-    : (Array.isArray(payload?.models) ? payload.models : (Array.isArray(payload) ? payload : []));
-  return list
-    .map((entry) => normalizeModelEntry(entry, config))
-    .filter((entry) => entry && entry.id);
+}
+
+function modelLimit(value) {
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 function normalizeModelEntry(entry, config) {
-  // OpenCode's catalogue can also advertise image/embedding entries. LiveMemory
-  // only performs text analysis, so a non-chat entry is never offered.
-  if (config.providerId === 'opencode' && entry?.type && entry.type !== 'chat') return null;
-  const id = String(entry?.id ?? entry?.name ?? '').trim();
-  const name = String(entry?.name ?? entry?.display_name ?? id).trim();
-  const contextLength = Number(
-    entry?.context_length
-    ?? entry?.max_model_len
-    ?? entry?.context_window
-    ?? entry?.limit?.context
-    ?? entry?.top_provider?.context_length
-    ?? NaN
-  );
-  let pricingStatus = null;
-  let pricing = null;
-  if (config.providerId === 'openrouter') {
-    const parsed = pricingFromOpenRouterModel(entry);
-    pricingStatus = parsed.pricingStatus;
-    pricing = parsed.pricing;
-  }
-  if (config.providerId === 'opencode') {
-    const parsed = pricingFromOpenCodeModel(entry);
-    pricingStatus = parsed.pricingStatus;
-    pricing = parsed.pricing;
-  }
-  if (pricingStatus === null) {
-    const prompt = Number(entry?.pricing?.prompt);
-    const completion = Number(entry?.pricing?.completion);
-    if (Number.isFinite(prompt) && Number.isFinite(completion)) {
-      pricing = perMillionFromTokenPrice(prompt);
-      if (pricing) pricing.outputPerMillion = completion * 1_000_000;
-      pricingStatus = prompt === 0 && completion === 0 ? 'api_free' : 'paid';
-    }
-  }
-  if (pricingStatus === null) {
-    const preset = getProvider(config.providerId)?.presets?.find((item) =>
-      item.id === id && (!item.regionIds?.length || item.regionIds.includes(config.regionId)));
-    if (preset?.pricing) {
-      pricing = preset.pricing;
-      pricingStatus = preset.pricingStatus;
-    }
-  }
+  const provider = config.providerId;
+  const nativeId = entry?.id ?? entry?.model ?? entry?.name;
+  const id = typeof nativeId === 'string' && nativeId.length <= 200
+    ? (provider === 'gemini' ? nativeId.replace(/^models\//, '') : nativeId).trim()
+    : '';
+  const name = String(entry?.displayName ?? entry?.display_name ?? entry?.name ?? id).slice(0, 200);
+  const capability = entry?.capabilities;
   const supported = Array.isArray(entry?.supported_parameters) ? entry.supported_parameters : [];
-  const structuredHint = entry?.capabilities?.structured_output;
+  const modalities = (value) => Array.isArray(value)
+    ? value.filter((item) => typeof item === 'string').map((item) => item.toLowerCase()) : null;
+  const input = modalities(entry?.architecture?.input_modalities ?? entry?.input_modalities
+    ?? entry?.modalities?.input ?? entry?.inference_metadata?.request_modality);
+  const output = modalities(entry?.architecture?.output_modalities ?? entry?.output_modalities
+    ?? entry?.modalities?.output ?? entry?.inference_metadata?.response_modality);
+  const preset = getProvider(provider)?.presets?.find((item) =>
+    item.id === id && (!item.regionIds?.length || item.regionIds.includes(config.regionId)));
+  const explicitChat = {
+    anthropic: true,
+    gemini: Array.isArray(entry?.supportedGenerationMethods)
+      ? entry.supportedGenerationMethods.includes('generateContent') : null,
+    mistral: capability?.completion_chat,
+    opencode: entry?.type ? entry.type === 'chat' : null,
+    dashscope: Array.isArray(capability) ? capability.some((item) => item === 'TG' || item === 'Reasoning') : null,
+    xai: typeof entry?.completion_text_token_price === 'number' ? true : null
+  }[provider];
+  const nonTextId = /(?:^|[-/:])(?:embeddings?|moderation|whisper|tts|transcrib[^-]*|realtime|dall-e|image|audio|imagen[^-]*|veo[^-]*)(?:$|[-.])/i.test(id);
+  const text = explicitChat === false || nonTextId
+    || (Array.isArray(input) && !input.includes('text'))
+    || (Array.isArray(output) && !output.includes('text'))
+    ? false : (explicitChat === true || Boolean(preset) || (input?.includes?.('text') && output?.includes?.('text')) ? true : null);
+  const parsed = provider === 'openrouter' ? pricingFromOpenRouterModel(entry)
+    : (provider === 'opencode' && config.regionId !== 'go' ? pricingFromOpenCodeModel(entry)
+      : (provider === 'xai' && entry ? pricingFromXaiModel(entry) : null));
+  const tieredPricing = provider === 'xai' ? entry?.long_context_threshold > 0
+    : (provider === 'dashscope' && Array.isArray(entry?.prices)
+      && entry.prices.some((tier) => tier?.range_name !== 'Default'));
+  const pricing = tieredPricing ? null : (parsed?.pricing ?? preset?.pricing ?? null);
+  const pricingStatus = pricing ? (parsed?.pricing ? parsed.pricingStatus : preset?.pricingStatus) : (parsed?.pricingStatus ?? null);
   return {
-    id,
-    name,
-    providerId: config.providerId,
-    contextLength: Number.isFinite(contextLength) && contextLength > 0 ? contextLength : null,
-    pricingStatus,
-    pricing,
-    structuredOutputs: supported.includes('structured_outputs')
-      ? true
-      : (supported.includes('response_format')
-        ? 'response_format'
-        : (typeof structuredHint === 'boolean' ? structuredHint : null)),
+    id, name, providerId: provider, text,
+    unavailable: entry?.available === false || entry?.archived === true
+      || ['disabled', 'unavailable', 'retired'].includes(entry?.status ?? entry?.lifecycle),
+    deprecated: Boolean(entry?.deprecated || entry?.deprecation || entry?.retires_at || entry?.expiration_date || Object.keys(entry?.inference_offline_info ?? {}).length
+      || ['deprecated', 'retiring'].includes(entry?.status ?? entry?.lifecycle)
+      || (provider === 'plamo' && id === 'plamo-3.0-prime')),
+    provisional: /(?:^|[-/:])(?:preview|experimental|exp|beta|trial|free)(?:$|[-.:])/i.test(id)
+      || entry?.type === 'fine-tuned' || id.startsWith('ft:'),
+    contextLength: modelLimit(entry?.context_length ?? entry?.max_context_length ?? entry?.context_window
+      ?? entry?.model_info?.context_window ?? entry?.max_model_len ?? entry?.max_input_tokens ?? entry?.inputTokenLimit ?? entry?.limit?.context
+      ?? entry?.top_provider?.context_length) ?? (id === 'plamo-3.1-prime' && provider === 'plamo' ? 262144 : null),
+    maxOutputTokens: modelLimit(entry?.outputTokenLimit ?? entry?.model_info?.max_output_tokens ?? entry?.max_output_tokens ?? entry?.max_tokens
+      ?? entry?.limit?.output ?? entry?.top_provider?.max_completion_tokens)
+      ?? (id === 'plamo-3.1-prime' && provider === 'plamo' ? 20480 : null),
+    pricingStatus, pricing,
+    pricingSource: pricing ? (parsed?.pricing ? 'live' : 'reference') : 'unknown',
+    tieredPricing,
+    reasoning: Array.isArray(capability?.reasoning_effort) ? true : typeof capability?.reasoning === 'boolean' ? capability.reasoning
+      : (typeof entry?.thinking === 'boolean' ? entry.thinking : null),
+    structuredOutputs: supported.includes('structured_outputs') || entry?.features?.includes?.('structured-outputs') ? true
+      : (supported.includes('response_format') ? 'response_format'
+        : (typeof capability?.structured_output === 'boolean' ? capability.structured_output : null)),
     description: typeof entry?.description === 'string' ? entry.description.slice(0, 500) : null,
     free: pricingStatus === 'api_free',
     raw: entry

@@ -1,5 +1,29 @@
 # AI Provider 兼容性、真实用量与付费验收计划（P0-3）
 
+## 2026-12-08：动态模型发现（本地开发）
+
+| Provider / 地区 | 官方目录与分页 | 实时元数据 | 缺失或失败时 |
+| --- | --- | --- | --- |
+| OpenAI / Global | [GET /v1/models](https://platform.openai.com/docs/api-reference/models/list)，单页 | 模型 ID | 本地精确 ID 推荐规则；手填 |
+| Anthropic / Global | [GET /v1/models](https://platform.claude.com/docs/en/api/models/list)，`after_id` | ID、显示名、生命周期、输入和输出上限（若返回） | 本地精确 ID 推荐规则；手填 |
+| DeepSeek / Global | [GET /models](https://api-docs.deepseek.com/api/list-models/)，单页 | ID、名称及响应中的模型限制和能力提示 | 使用已验证模型的本地规则；手填 |
+| MiniMax / 中国大陆、国际 | [文本 API](https://platform.minimax.io/docs/api-reference/text-openai-api) 未确认模型目录 | 手填 | 手填，主动检测能力 |
+| 百炼 / 北京、新加坡、美国、中国香港 | [Workspace GET /api/v1/models](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/list-models)，`page_no`，需对应地区 Workspace ID | 名称、模态、上下文和输出上限、结构化输出提示 | 地区内置价格与模型；阶梯价格以适用计费规则手填；美国目录可用性待真实确认 |
+| OpenRouter / Global | [GET /api/v1/models](https://openrouter.ai/docs/api/api-reference/models/get-models)，单页 | 模态、参数、上下文和输出上限，USD 输入／输出及缓存读单价 | 上次成功列表；手填；目录可见性不能保证路由可用 |
+| OpenCode / 按量、Go | [GET /inference/v1/models、/inference/go/v1/models](https://opencode.ai/docs/console/api/models/)，单页 | 模态、模型限制和能力；按量 USD 输入／输出与缓存读单价 | 上次成功列表；Go 订阅额度不换算为平价 Token 定价 |
+| Google Gemini / Global | [GET /v1beta/models](https://ai.google.dev/api/models?hl=en)，`pageToken`；密钥用 `x-goog-api-key` | 显示名、生成方法、输入与输出上限 | 内置参考值；网页目录权限不等于兼容生成权限 |
+| Preferred Networks / PLaMo / Global | [GET /v1/models](https://docs.dev.plamo.preferredai.jp/en/api#models-api)，单页 | 模型 ID、上下文 | Prime 的 JPY 价格及输出上限来自内置官方参考；专用翻译模型走手动选择 |
+| Sakana AI / Global | [GET /v1/models](https://console.sakana.ai/models)，单页 | ID | Namazu 内置 USD 费率；手填 |
+| xAI Grok / Global | [GET /v1/models](https://docs.grok.com/developers/rest-api-reference/inference/models)，单页 | 上下文和推理提示（若有）；平价文本费率换算为 USD/百万 Token；阶梯价需手填 | 上次成功列表、手填 |
+| Mistral AI / Global | [GET /v1/models](https://docs.mistral.ai/api/endpoint/models)，单页 | 模态能力、上下文及弃用信息 | 内置 USD 参考；手填 |
+| 自定义 / 用户端点 | 可选的 `GET <Base URL>/models`，单页，按服务实现 | 根据响应读取标准模型 ID 和显式参数 | 未实现、无权限或非标准响应时手填 |
+
+本轮所有服务商目录协议均以合成响应验证；真实 API Key、账户可见性和真实计费验收均待办。目录调用只读，不发送会话文本。目录有效期 24 小时，刷新成功节流 15 秒，失败退避 30 秒，限流与 5xx 至少 120 秒并尊重有界的 Retry-After。累计分页、响应体、模型数有上限，分页始终使用原始端点；拒绝重定向。已保存配置按配置、地区、端点、Workspace、凭据版本隔离持久缓存；草稿结果仅在进程内缓存。
+
+推荐使用文档确认的精确 ID 规则，以及实时返回的文本、结构化输出和长度元数据。一般模型需明确支持文本与结构化输出，且有至少 32K 上下文和 4K 输出证据，才进入基于元数据的综合候选。质量优先只使用已维护的能力参考；成本候选只比较同币种的正费率，按输入量为输出的四倍计算相对顺序。无可靠综合结论时使用预设或用户选择。免费标签、版本号、价格排名和目录排序均不能单独产生综合推荐。能力检测由用户主动执行，可能计费。
+
+长度和 JSON 能力目录信息属于配置参考，生成协议能力仍由主动检测决定。内置价格有来源链接和参考日期；实时价格属于目录报价，统一每百万 Token。价格未知时保持空白。阶梯价格、推理额外费用、缓存写入与套餐账单不自动折算。
+
 ## 2026-12-08：日本市场与商业 API 扩展（本地开发）
 
 | Provider | 官方接口 | 默认模型及候选 | 参考价格，每百万 Token |

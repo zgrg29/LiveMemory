@@ -58,7 +58,9 @@ import {
 import {listPackages} from '../storage/repositories/ai-packages.mjs';
 import {ANALYSIS_PROTOCOL} from '../ai/export/package.mjs';
 import {publicCatalog, getProvider, getRegion} from '../ai/providers/catalog.mjs';
-import {listProviderModels} from '../ai/providers/adapters.mjs';
+import {discoverModels} from '../ai/providers/discovery.mjs';
+import {validateBaseUrl, sameBaseUrl} from '../ai/providers/url-safety.mjs';
+import {normalizeDiscoveryWorkspace} from '../ai/providers/store.mjs';
 import {verifyProviderConfig} from '../ai/providers/verify.mjs';
 import {normalizePricing} from '../ai/providers/pricing.mjs';
 import {AnalysisPermissionError} from '../ai/api/runner.mjs';
@@ -1553,68 +1555,53 @@ export function buildRoutes() {
         });
       }
     },
-    {
-      method: 'GET',
+    ...['GET', 'POST'].map((method) => ({
+      method,
       path: '/api/ai/providers/models',
-      handler: async ({res, url, deps}) => {
-        if (!deps.providerConfigStore) {
+      handler: async ({req, res, url, deps}) => {
+        const store = deps.providerConfigStore;
+        if (!store) {
           throw new AppError('AI_PROVIDER_UNAVAILABLE', {messageKey: 'errors.aiProviderUnavailable', httpStatus: 503});
         }
-        const configId = url.searchParams.get('configId');
-        const providerId = url.searchParams.get('providerId');
-        let config = null;
-        let apiKey = null;
-        if (configId) {
-          config = deps.providerConfigStore.get(configId);
-          if (!config) throw notFound(ERROR_CODES.NOT_FOUND, 'errors.aiProviderConfigNotFound');
-          apiKey = deps.providerConfigStore.secret(configId);
-        } else if (providerId) {
-          const provider = getProvider(providerId);
-          if (!provider) {
-            throw new AppError('AI_PROVIDER_UNKNOWN', {messageKey: 'errors.aiProviderUnknown', httpStatus: 400});
-          }
-          const region = getRegion(providerId, url.searchParams.get('regionId') ?? provider.regions[0]?.id);
-          if (!region) {
-            throw new AppError('AI_PROVIDER_REGION_UNKNOWN', {messageKey: 'errors.aiProviderRegionUnknown', httpStatus: 400});
-          }
-          config = {
-            providerId,
-            protocol: provider.protocol,
-            regionId: region.id,
-            baseUrl: region.baseUrl,
-            modelId: '',
-            supportsModelList: provider.supportsModelList
-          };
-        } else {
+        const input = method === 'POST' ? await readJsonBody(req) : Object.fromEntries(url.searchParams);
+        const saved = input.configId ? store.get(input.configId) : null;
+        if (input.configId && !saved) throw notFound(ERROR_CODES.NOT_FOUND, 'errors.aiProviderConfigNotFound');
+        const provider = getProvider(input.providerId ?? saved?.providerId);
+        const region = provider && getRegion(provider.id, input.regionId ?? saved?.regionId ?? provider.regions[0]?.id);
+        if (!region) throw new AppError(ERROR_CODES.BAD_REQUEST, {messageKey: 'errors.badRequest', httpStatus: 400});
+        const custom = provider.custom === true;
+        const baseUrl = custom ? String(input.baseUrl ?? saved?.baseUrl ?? '').trim() : region.baseUrl;
+        const allowLocalNetwork = custom && (input.allowLocalNetwork ?? saved?.allowLocalNetwork) === true;
+        const workspace = normalizeDiscoveryWorkspace(input.discoveryWorkspace ?? saved?.discoveryWorkspace);
+        const draftKey = method === 'POST' && typeof input.apiKey === 'string' ? input.apiKey.trim() : '';
+        if (Buffer.byteLength(draftKey) > 8192 || /[\r\n\u0000]/.test(draftKey)) {
           throw new AppError(ERROR_CODES.BAD_REQUEST, {messageKey: 'errors.badRequest', httpStatus: 400});
         }
-        try {
-          const models = await listProviderModels({
-            config,
-            apiKey,
-            fetchImpl: deps.analysisRunner?.fetchImpl
-          });
-          sendJson(res, 200, {
-            models: models.map((model) => ({
-              id: model.id,
-              name: model.name,
-              providerId: model.providerId,
-              contextLength: model.contextLength,
-              pricingStatus: model.pricingStatus,
-              pricing: model.pricing,
-              structuredOutputs: model.structuredOutputs,
-              description: model.description
-            }))
-          });
-        } catch (error) {
-          throw new AppError('AI_PROVIDER_MODELS_FAILED', {
-            messageKey: 'errors.aiProviderModelsFailed',
-            details: {code: error?.code ?? 'PROVIDER_ERROR', status: error?.status ?? null},
-            httpStatus: 502
-          });
+        if (custom) {
+          try {
+            const endpoint = validateBaseUrl(baseUrl, {allowLocalNetwork});
+            if (endpoint.search) throw new Error('Unexpected endpoint query');
+          } catch {
+            throw new AppError(ERROR_CODES.BAD_REQUEST, {messageKey: 'errors.badRequest', httpStatus: 400});
+          }
         }
+        const sameEndpoint = saved?.providerId === provider.id && saved.regionId === region.id
+          && sameBaseUrl(saved.baseUrl, baseUrl);
+        const apiKey = draftKey || (sameEndpoint ? store.secret(saved.id) : null);
+        const useSavedCache = sameEndpoint && !draftKey && (custom || !saved.credentialReference || apiKey);
+        const config = {
+          ...(useSavedCache ? saved : null),
+          providerId: provider.id, protocol: provider.protocol, regionId: region.id, baseUrl,
+          allowLocalNetwork, discoveryWorkspace: workspace
+        };
+        const result = await discoverModels({
+          config, apiKey, directory: join(deps.paths.root, 'cache', 'provider-models'),
+          fetchImpl: deps.analysisRunner?.fetchImpl,
+          force: method === 'POST' && input.force === true
+        });
+        sendJson(res, 200, result);
       }
-    },
+    })),
     {
       method: 'POST',
       path: '/api/ai/providers/configs',
@@ -1624,6 +1611,10 @@ export function buildRoutes() {
         }
         const body = await readJsonBody(req);
         try {
+          const source = body.copyModelConfigId ? deps.providerConfigStore.get(body.copyModelConfigId) : null;
+          if (body.copyModelConfigId && !source) throw notFound(ERROR_CODES.NOT_FOUND, 'errors.aiProviderConfigNotFound');
+          const sameEndpoint = source && source.providerId === body.providerId && source.regionId === body.regionId
+            && sameBaseUrl(source.baseUrl, body.baseUrl);
           const config = deps.providerConfigStore.create({
             name: body.name,
             providerId: body.providerId,
@@ -1633,7 +1624,12 @@ export function buildRoutes() {
             modelLabel: body.modelLabel,
             pricingStatus: body.pricingStatus,
             pricing: normalizePricing(body.pricing),
-            apiKey: body.apiKey,
+            apiKey: body.apiKey || (sameEndpoint ? deps.providerConfigStore.secret(source.id) : null),
+            discoveryWorkspace: body.discoveryWorkspace,
+            catalogOutputLimit: body.catalogOutputLimit,
+            concurrency: body.concurrency,
+            timeoutMs: body.timeoutMs,
+            batchInputTokens: body.batchInputTokens,
             allowLocalNetwork: body.allowLocalNetwork === true,
             contextLength: body.contextLength
           });

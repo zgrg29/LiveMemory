@@ -117,6 +117,7 @@ export const PROVIDER_CATALOG = Object.freeze([
     docsUrl: 'https://www.alibabacloud.com/help/en/model-studio/base-url',
     keyHint: 'sk-…',
     supportsModelList: false,
+    discoveryCatalog: true,
     supportsStructuredOutputs: false,
     // Optional convenience presets. Prices are reference prices from the
     // official Chinese pricing page, for the Beijing region only. They are
@@ -290,6 +291,7 @@ export const PROVIDER_CATALOG = Object.freeze([
     docsUrl: null,
     keyHint: 'API key (optional)',
     supportsModelList: false,
+    discoveryCatalog: true,
     supportsStructuredOutputs: false,
     custom: true,
     regions: Object.freeze([
@@ -341,7 +343,7 @@ export function publicCatalog() {
     protocol: provider.protocol,
     docsUrl: provider.docsUrl,
     keyHint: provider.keyHint,
-    supportsModelList: provider.supportsModelList,
+    supportsModelList: provider.supportsModelList || provider.discoveryCatalog === true,
     supportsStructuredOutputs: provider.supportsStructuredOutputs,
     custom: Boolean(provider.custom),
     presets: (provider.presets ?? []).map((preset) => ({

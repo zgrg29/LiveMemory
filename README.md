@@ -102,6 +102,8 @@ Direct links for the latest release:
 
 ### AI analysis
 
+**Unreleased development preview.** Settings can retrieve a searchable model catalog from supported providers, suggest compatible models and fill documented limits and reference rates. Manual IDs remain available. Alibaba Cloud discovery requires a regional workspace ID.
+
 - **You bring the provider and the key.** LiveMemory does not include a shared AI service and does not provide an anonymous free AI. Supported providers: OpenAI, Anthropic Claude, DeepSeek, MiniMax (China mainland / international), Alibaba Cloud Model Studio (Beijing / Singapore / US / Hong Kong), OpenRouter, OpenCode (pay-as-you-go or Go) and custom OpenAI-compatible endpoints.
 - **In the local development build**, Google Gemini, Preferred Networks / PLaMo, Sakana AI, xAI Grok, and Mistral AI are available as separate provider configurations with editable model IDs. PLaMo estimates are in JPY.
 - **Requests go directly to your provider.** The local program sends the request from your computer to the base URL you configured. LiveMemory's developers do not operate a proxy or relay for AI traffic.
@@ -299,6 +301,8 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 ### AI 分析说明
 
+**本地开发预览，尚未发布。** 设置页可从支持的服务获取可搜索模型目录、推荐模型并填入有据可查的长度和参考价格。仍可手填 ID。百炼模型发现需要相应地区的 Workspace ID。
+
 - **Provider 与 API Key 由你自行配置。** LiveMemory 不提供共享 AI 服务，也不提供匿名免费 AI。支持的 Provider：OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国大陆版 / 国际版）、阿里云百炼（北京 / 新加坡 / 美国 / 中国香港）、OpenRouter、OpenCode（按量付费或 Go 订阅），以及自定义 OpenAI 兼容端点。
 - **本地开发版**新增 Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok 和 Mistral AI 五个独立配置，可自行填写模型 ID。PLaMo 费用以日元估算。
 - **请求直接发往你配置的 Provider。** 本地程序从你的电脑直接请求你填写的 Base URL，不经过 LiveMemory 开发者维护的服务器或中转。
@@ -495,6 +499,8 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 8. アップグレードや PC の移行前に、**設定 → バックアップと復元**で完全バックアップを作成します。
 
 ### AI 分析について
+
+**開発中の機能です。** 設定画面で対応するサービスのモデル一覧を検索し、候補と確認済みの上限・参考料金を入力できます。ID の手入力も可能です。Alibaba Cloud の一覧取得には対象リージョンのワークスペース ID が必要です。
 
 - **プロバイダーと API キーは自分で用意します。** LiveMemory は共有の AI サービスや匿名の無料 AI を提供しません。対応プロバイダーは OpenAI、Anthropic Claude、DeepSeek、MiniMax（中国本土版 / 国際版）、Alibaba Cloud Model Studio（北京 / シンガポール / 米国 / 香港）、OpenRouter、OpenCode（従量課金または Go サブスクリプション）、および OpenAI 互換のカスタムエンドポイントです。
 - **ローカル開発版**では、Google Gemini、Preferred Networks / PLaMo、Sakana AI、xAI Grok、Mistral AI を個別に設定できます。モデル ID は任意に指定でき、PLaMo の概算料金は日本円で表示されます。

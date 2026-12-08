@@ -279,15 +279,16 @@ export async function verifyProviderConfig({
       }
     } catch (error) {
       const info = stageError(error);
-      if (info.code === PROVIDER_ERROR.AUTH) {
+      if (info.code === PROVIDER_ERROR.AUTH && error.status === 401) {
         capabilities.network = true;
         setStage('network', 'passed', {durationMs: now() - started});
         setStage('auth', 'failed', {durationMs: now() - started, ...info});
         fatal = info;
       } else {
         setStage('network', 'failed', {durationMs: now() - started, ...info});
-        setStage('auth', 'skipped', {reason: 'network-failed'});
-        fatal = info;
+        // A catalog permission, outage, or unsupported GET does not establish
+        // that the separately authorized generation endpoint is unavailable.
+        setStage('auth', 'skipped', {reason: 'deferred-to-text'});
       }
     }
   }

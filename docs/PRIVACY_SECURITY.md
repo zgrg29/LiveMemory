@@ -1,5 +1,9 @@
 # 隐私与安全（PRIVACY_SECURITY）
 
+## 2026-12-08：模型目录
+
+目录查询只发送认证信息，不发送聊天、报告或长期画像。临时 Key 只通过本地认证 POST 请求进入进程内存。已保存 Key 由现有 Credential Manager 路径读取。目录缓存位于数据目录的 `cache/provider-models`，随其他可重建缓存从备份中排除。只保存筛选后的模型元数据与随机凭据版本关联，不保存原始响应、Key 或 Key 摘要。
+
 ## 2026-12-08：新增商业 Provider
 
 Gemini、PLaMo、Sakana AI、xAI 和 Mistral 通过现有 Windows Credential Manager 路径使用用户的独立密钥，由本机直接请求官方端点。测试使用合成样本与模拟响应。
