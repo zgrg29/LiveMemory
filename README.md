@@ -607,3 +607,7 @@ node scripts/build-windows.mjs
 LiveMemory 自身のソースコードは **MIT** ライセンスです（[LICENSE](LICENSE) を参照）。
 
 Windows バイナリには `src/platforms/douyin/vendor/` にある **AGPL-3.0** の Douyin 署名コンポーネントが含まれます。このコンポーネントを含むバイナリを配布する場合は、対応するソースの提供とライセンス表示を含む AGPL-3.0 の義務を満たす必要があります。詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) と [docs/LICENSE_AGPL_DOUYIN.md](docs/LICENSE_AGPL_DOUYIN.md) を参照してください。プロジェクト自身の `LICENSE` は変更されていません。
+
+## YouTube 字幕开发版
+
+YouTube 历史直播新增字幕导入、获准归档字幕或音轨获取、本地识别及独立直播内容报告。开发版用途、独立数据目录、授权和操作步骤见 [YouTube 字幕使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。正式下载仍以发布页为准。

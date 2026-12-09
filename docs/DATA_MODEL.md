@@ -857,3 +857,7 @@ ai_job_memory_viewers
 - 备份、恢复、清空、删除场次、保留策略沿用既有实现；抖音只增加独立 `platform='douyin'` scope。
 - 没有为抖音新增 AI 系统；AI 包、单场报告与长期画像读取的是同一套 canonical 数据。
 
+
+## 开发版 Schema 17
+
+迁移增加 `session_transcripts`、`session_archive_observations`、`transcript_alignment`、`session_speech_parts`、`transcript_jobs` 与 `transcript_job_parts`。均以 Session 外键或其字幕修订外键级联删除。原表照常读写。字幕哈希用于同场、同来源和语言去重；原语种、来源、媒体时间、UTC 获取时间及字幕修订保留。确认过的连续媒体零点和误差范围按字幕修订独立保存；观看页开播/结束时间只作候选证据。启动迁移前对已版本化旧库做 `VACUUM INTO` 并验证快照，迁移失败维持事务回滚。

@@ -429,3 +429,7 @@ server restart → 实例内所有会话和启动凭证作废；旧 Cookie/旧 U
 报告翻译 EXE 验收增加跨场画像缓存只读复用、完整翻译后关闭并重启 EXE 再开报告零请求；原有截断局部保留、缺失重试、认证/旧记忆恢复继续验证。用户正在运行旧 EXE 时不强制结束；构建可用 `LIVEMEMORY_BUILD_OUTPUT=dist/LiveMemory-v0.19.4.exe` 指定独立文件，默认输出不变，Manifest 门禁不变。最终身份/测试见 STATUS §0.68；功能测试为 asInvoker 副本，不冒充人工 UAC。
 
 最终版本化 EXE 为 `dist/LiveMemory-v0.19.4.exe`，Build `3ada1d72c57a`、源码 `818662d`，89/89 通过；默认旧路径未覆盖。完整哈希及边界见 STATUS §0.68。
+
+## 字幕开发版
+
+用版本化输出 `LIVEMEMORY_BUILD_OUTPUT=dist/LiveMemory-0.21.0-dev.1.exe` 保留正式版。可将 S1 官方 x64 工具包的五个固定文件和 `ggml-base-q5_1.bin` 放在同一目录，再把该目录设为 `LIVEMEMORY_WHISPER_ASSETS`。脚本校验每件资产 SHA-256，SEA 打包和启动时执行已有资源验证。另以同目录的 `yt-dlp.exe` 提供获准在线获取，程序校验精确版本摘要。不存在时无需安装任何运行时，仍可正常导入字幕。FFmpeg 只用于验收。本开发版不覆盖正式二进制；正式 UAC 确认属于人工验收，自动流程用仓库现有 asInvoker 测试副本。

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
-import {tmpdir} from 'node:os';
+
 import {setTimeout as sleep} from 'node:timers/promises';
 import {openDatabase, closeDatabase} from '../src/storage/database/connection.mjs';
 import {MIGRATIONS} from '../src/storage/database/migrations/index.mjs';
@@ -14,7 +14,9 @@ const [shippingExe, companionExe, videoId = 'abcdefghijk', authorizedSpeech] = p
 if (!shippingExe || !VIDEO_ID_PATTERN.test(videoId)) {
   throw new Error('Usage: node scripts/verify-transcripts-exe.mjs EXE [COMPANION VIDEO_ID AUTHORIZED_WAV]');
 }
-const root = mkdtempSync(join(tmpdir(), 'lm-transcript-exe-'));
+const scratch = resolve('tests/.tmp');
+mkdirSync(scratch, {recursive: true});
+const root = mkdtempSync(join(scratch, 'lm-transcript-exe-'));
 const data = join(root, 'data');
 const bootstrap = join(root, 'bootstrap.url');
 const exe = prepareTestExe({source: resolve(shippingExe), target: join(root, 'LiveMemory-asInvoker.exe')});
@@ -32,7 +34,9 @@ endSession(db, session.id);
 closeDatabase(db);
 
 const app = spawn(exe, ['--no-open', '--data-dir', data, '--lang', 'en'], {
-  windowsHide: true, stdio: 'ignore', env: {...process.env, LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrap}
+  windowsHide: true, stdio: 'ignore', env: {
+    ...process.env, LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrap, LIVE_MEMORY_DATA_DIR: data, TEMP: root, TMP: root
+  }
 });
 let launchError;
 app.on('error', error => { launchError = error; });

@@ -101,7 +101,7 @@ export class SpeechJobs {
         state.completed++;
       }
       if (!cues.length) throw transcriptError('TRANSCRIPT_NO_SPEECH');
-      saveSubtitleCues(this.db, sessionId, {cues, language: resolvedLanguage ?? 'und', source: 'whisper'});
+      saveSubtitleCues(this.db, sessionId, {cues, language: resolvedLanguage ?? 'und', source: provider.source ?? provider.id});
       state.status = 'complete';
     } finally {
       await engine?.close().catch(() => {});

@@ -1,5 +1,7 @@
 import {createHash} from 'node:crypto';
-import {existsSync, createReadStream} from 'node:fs';
+import {existsSync, createReadStream, createWriteStream} from 'node:fs';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {mkdtemp, readFile, readdir, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -13,10 +15,35 @@ const EXTRACTOR_HASH = 'f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d
 const MAX_AUDIO = 64 * 1024 * 1024;
 const ARGUMENTS = [
   '--ignore-config', '--no-plugin-dirs', '--no-js-runtimes', '--no-remote-components',
-  '--no-playlist', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
+  '--no-playlist', '--compat-options', 'prefer-legacy-http-handler', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
   '--extractor-retries', '0', '--no-progress', '--no-cache-dir', '--abort-on-unavailable-fragments'
 ];
 
+function isHttps(url) {
+  return url.protocol === 'https:' && !url.username && !url.password && !url.port;
+}
+
+async function transfer(url, destination, maximum, signal, timeout) {
+  const response = await fetch(url, {credentials: 'omit', redirect: 'manual',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)])});
+  const length = Number(response.headers.get('content-length'));
+  if (response.status !== 200 || length > maximum || !response.body) {
+    await response.body?.cancel();
+    const error = new Error('Media transfer failed');
+    error.status = response.status;
+    throw error;
+  }
+  let size = 0;
+  const cap = new Transform({
+    transform(chunk, _encoding, finish) {
+      size += chunk.length;
+      if (size > maximum) finish(new Error('Media size limit exceeded'));
+      else finish(null, chunk);
+    }
+  });
+  await pipeline(response.body, cap, createWriteStream(destination, {flags: 'wx'}), {signal});
+  if (!size) throw new Error('Empty media response');
+}
 export class ArchiveTransfers {
   constructor({db, cache, binary = isSea() ? join(dirname(process.execPath), 'yt-dlp.exe') : null}) {
     this.db = db;
@@ -59,27 +86,37 @@ export class ArchiveTransfers {
     const {videoId, status} = requireYouTubeSession(this.db, id);
     if (this.closed || this.active || status === 'live') throw transcriptError('TRANSCRIPT_BUSY', 409);
     if (Date.now() < this.cooldown) throw transcriptError('TRANSCRIPT_RATE_LIMITED', 429);
-    if (authorized !== true || !['captions', 'audio'].includes(kind) || !this.state(id).enabled ||
+    if (authorized !== true || !['preferred', 'captions', 'audio'].includes(kind) || !this.state(id).enabled ||
         typeof language !== 'string' || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/.test(language)) {
       throw transcriptError('TRANSCRIPT_INVALID');
     }
     const controller = new AbortController();
-    const result = {kind, language, status: 'running'};
+    const result = {kind: kind === 'preferred' ? 'captions' : kind, language, status: 'running'};
     if (this.results.size >= 64) this.results.delete(this.results.keys().next().value);
     this.results.set(id, result);
-    const task = this.run(id, videoId, kind, language, controller.signal).then(found => {
+    const task = (async () => {
+      if (kind !== 'preferred') return this.run(id, videoId, kind, language, controller.signal);
+      const cached = this.db.prepare(`
+        SELECT 1 FROM session_transcripts WHERE session_id = ? AND language = ?
+          AND source IN ('youtubeManual','youtubeAutomatic')
+      `).get(id, language);
+      if (cached || await this.run(id, videoId, 'captions', language, controller.signal)) return true;
+      controller.signal.throwIfAborted();
+      result.kind = 'audio';
+      return this.run(id, videoId, 'audio', language, controller.signal);
+    })().then(found => {
       result.status = found ? 'complete' : 'missing';
     }).catch(error => {
       const diagnostics = String(error.stderr ?? '');
-      if (/\b429\b|too many requests/i.test(diagnostics)) {
+      if (error.status === 429 || /\b429\b|too many requests/i.test(diagnostics)) {
         result.status = 'rateLimited';
         this.cooldown = Date.now() + 15 * 60 * 1000;
-      } else if (/\b403\b|sign in|members.only|private video|age.restricted/i.test(diagnostics)) {
+      } else if ([401, 403].includes(error.status) || /\b403\b|sign in|members.only|private video|age.restricted/i.test(diagnostics)) {
         result.status = 'restricted';
-      } else if (/\b404\b|video unavailable/i.test(diagnostics)) {
+      } else if ([404, 410].includes(error.status) || /\b404\b|video unavailable/i.test(diagnostics)) {
         result.status = 'unavailable';
       } else {
-        result.status = controller.signal.aborted ? 'cancelled' : 'failed';
+        result.status = controller.signal.aborted ? 'cancelled' : (error.name === 'TimeoutError' || error.killed ? 'temporary' : 'failed');
       }
     }).finally(() => { this.active = null; });
     this.active = {id, controller, task};
@@ -100,33 +137,54 @@ export class ArchiveTransfers {
         timeout: kind === 'audio' ? 240000 : 45000,
         env: {SystemRoot: process.env.SystemRoot, PATH: join(process.env.SystemRoot, 'System32'), TEMP: work, TMP: work}
       });
+      const metadata = async flags => {
+        const {stdout} = await invoke(flags);
+        const text = stdout.trim();
+        if (text === 'NA' || !text) return null;
+        return JSON.parse(text);
+      };
       if (kind === 'audio') {
         const previous = this.audioFile(id, language);
         if (existsSync(previous)) return true;
-        await invoke([
-          '-f', `bestaudio[ext=m4a][protocol=https][language=${language}]`,
-          '--max-filesize', '64M', '-o', 'audio.%(ext)s'
+        const format = await metadata([
+          '-f', `bestaudio[ext=m4a][protocol=https][language=${language}][filesize<=64M]`,
+          '--skip-download', '--print', '%(.{url,vcodec,acodec,ext,filesize,language})j'
         ]);
+        if (!format || format.vcodec !== 'none' || !format.acodec || format.ext !== 'm4a' ||
+            format.language !== language || Number(format.filesize) > MAX_AUDIO) return false;
+        const url = new URL(format.url);
+        if (!isHttps(url) || !url.hostname.endsWith('.googlevideo.com') || url.pathname !== '/videoplayback') {
+          throw new Error('Unexpected audio origin');
+        }
         const file = join(work, 'audio.m4a');
-        const size = existsSync(file) ? (await stat(file)).size : 0;
-        if (!size || size > MAX_AUDIO) return false;
+        await transfer(url, file, MAX_AUDIO, signal, 120000);
         signal.throwIfAborted();
         await rename(file, previous);
         return true;
       }
 
-      const findTrack = async () => (await readdir(work)).find(name => /^subtitle\.[a-zA-Z0-9-]+\.vtt$/.test(name));
-      await invoke(['--skip-download', '--write-subs', '--sub-langs', `^${language}$`, '--sub-format', 'vtt', '-o', 'subtitle.%(ext)s']);
-      let track = await findTrack();
+      let tracks = await metadata([
+        '--skip-download', '--write-subs', '--sub-langs', `^${language}$`, '--sub-format', 'vtt',
+        '--print', '%(requested_subtitles)j'
+      ]);
+      let track = tracks?.[language];
       let source = 'youtubeManual';
       if (!track) {
         source = 'youtubeAutomatic';
-        await invoke(['--skip-download', '--write-auto-subs', '--sub-langs', `^${language}-orig$`, '--sub-format', 'vtt', '-o', 'subtitle.%(ext)s']);
-        track = await findTrack();
+        const original = `${language}-orig`;
+        tracks = await metadata([
+          '--skip-download', '--write-auto-subs', '--sub-langs', `^${original}$`, '--sub-format', 'vtt',
+          '--print', '%(requested_subtitles)j'
+        ]);
+        track = tracks?.[original];
       }
-      if (!track) return false;
-      const path = join(work, track);
-      if ((await stat(path)).size > 4 * 1024 * 1024) throw new Error('Subtitle exceeds limit');
+      if (!track || track.ext !== 'vtt') return false;
+      const url = new URL(track.url);
+      if (!isHttps(url) || url.hostname !== 'www.youtube.com' || url.pathname !== '/api/timedtext' ||
+          url.searchParams.get('v') !== videoId || url.searchParams.has('tlang') ||
+          url.searchParams.get('lang') !== language) throw new Error('Unexpected caption URL');
+      const path = join(work, 'subtitle.vtt');
+      await transfer(url, path, 4 * 1024 * 1024, signal, 20000);
       const cues = parseSubtitles(await readFile(path, 'utf8'));
       signal.throwIfAborted();
       saveSubtitleCues(this.db, id, {cues, language, source});

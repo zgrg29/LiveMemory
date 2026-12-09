@@ -56,6 +56,7 @@ export function wrapPcm(pcm) {
 
 export class WhisperSpeechProvider {
   id = 'whisper.cpp-1.8.3-base-q5_1';
+  source = 'whisper';
 
   constructor({assetRoot = ASSET_ROOT} = {}) {
     this.assetRoot = assetRoot;

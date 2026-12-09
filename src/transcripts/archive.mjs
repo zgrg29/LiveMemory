@@ -1,3 +1,4 @@
+import {setTimeout as sleep} from 'node:timers/promises';
 import {parsePlayerResponse} from '../platforms/youtube/anonymous/parser.mjs';
 import {transcriptError} from './store.mjs';
 
@@ -65,7 +66,12 @@ export class ArchiveChecks {
     if (now < this.cooldown) return {state: 'rateLimited'};
     if (cached && cached.expires > now) return cached.result;
     if ([...this.checks.values()].some(entry => entry.promise)) throw transcriptError('TRANSCRIPT_BUSY', 409);
-    const promise = this.fetch(videoId).then(result => {
+    const promise = (async () => {
+      const first = await this.fetch(videoId);
+      if (first.state !== 'temporary') return first;
+      await sleep(1500);
+      return this.fetch(videoId);
+    })().then(result => {
       if (this.checks.size > 128) this.checks.delete(this.checks.keys().next().value);
       this.checks.set(videoId, {result, expires: this.now() + 30000});
       return result;

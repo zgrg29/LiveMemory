@@ -78,7 +78,7 @@ export function buildTranscriptCard(ctx, session) {
     const selected = track.value;
     tracks = result.tracks;
     const options = result.tracks.map(row => el('option', {
-      value: String(row.id), text: `${t(`transcripts.${row.source}`)} · ${row.language} · ${row.cueCount} · ${formatDateTime(row.createdAt, ctx.locale)}`
+      value: String(row.id), text: `${row.source === 'whisper' ? 'whisper.cpp' : t(`transcripts.${row.source}`)} · ${row.language} · ${row.cueCount} · ${formatDateTime(row.createdAt, ctx.locale)}`
     }));
     if (!options.length) options.push(el('option', {value: '', text: t('transcripts.noLocal')}));
     track.replaceChildren(...options);
@@ -93,7 +93,7 @@ export function buildTranscriptCard(ctx, session) {
     }));
     const engines = result.speech.engines;
     const selectedEngine = engine.value;
-    engine.replaceChildren(...engines.map(id => el('option', {value: id, text: 'whisper.cpp base Q5_1'})));
+    engine.replaceChildren(...engines.map(id => el('option', {value: id, text: id === 'whisper.cpp-1.8.3-base-q5_1' ? 'whisper.cpp base Q5_1' : id})));
     if (engines.includes(selectedEngine)) engine.value = selectedEngine;
     speechControls.hidden = engines.length === 0;
     const speech = result.speech.job;
@@ -107,7 +107,7 @@ export function buildTranscriptCard(ctx, session) {
     const transferJob = transfer.job;
     const transferStatus = transferJob?.status;
     if (transferStatus) {
-      const group = ['rateLimited', 'restricted', 'unavailable'].includes(transferStatus) ? 'state' : 'job';
+      const group = ['rateLimited', 'restricted', 'unavailable', 'temporary'].includes(transferStatus) ? 'state' : 'job';
       transferState.textContent = t(`transcripts.${group}.${transferStatus}`);
     }
     stopTransfer.hidden = transferStatus !== 'running';
@@ -150,7 +150,7 @@ export function buildTranscriptCard(ctx, session) {
   const transferControls = el('div', {hidden: true},
     el('label', {}, permission, t('transcripts.authorized')),
     el('div', {className: 'form-row'},
-      button(t('transcripts.getCaptions'), startTransfer('captions')),
+      button(t('transcripts.getCaptions'), startTransfer('preferred')),
       button(t('transcripts.getAudio'), startTransfer('audio')),
       stopTransfer, exportedAudio, recognizeDownloaded));
 

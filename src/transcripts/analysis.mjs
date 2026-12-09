@@ -112,7 +112,7 @@ export class TranscriptAnalysis {
     const provider = providerFromConfig(config, {responseMode: 'non_streaming'});
     const plan = planTranscript(this.db, sessionId, transcriptId, mode, provider);
     const fingerprint = createHash('sha256').update(JSON.stringify([
-      plan, provider.providerId, provider.modelId, provider.baseUrl, provider.regionId
+      1, plan, provider.providerId, provider.modelId, provider.baseUrl, provider.regionId
     ])).digest('hex');
     const id = previous?.id ?? randomUUID();
     if (previous) {
