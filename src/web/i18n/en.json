@@ -1332,6 +1332,7 @@
       "created": "Analysis task created"
     },
     "job": {
+      "uploading": "Uploading",
       "status": {
         "awaiting_import": "Waiting for import",
         "partial": "Partially imported",
@@ -2686,6 +2687,59 @@
         "a8": "Prefer Ctrl+C in the console window so the app stops capture and closes the database cleanly. A forced kill normally does not corrupt data thanks to WAL and the recovery path, but a clean exit is always safer.",
         "note": "This page is documentation only: it changes no settings and adds no usage limits. If something looks wrong, check the version and buildId under Settings, then About, keep the log files and report the issue."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Set time alignment",
+    "zero": "Verified media start (ISO 8601 with zone)",
+    "uncertainty": "Expected error (ms)",
+    "continuous": "I verified the recording is continuous from this media start.",
+    "clearAlignment": "Use thematic alignment",
+    "verified": "User-verified media anchor",
+    "authorized": "I have permission to download and process this archive.",
+    "getCaptions": "Get original-language captions",
+    "getAudio": "Get audio only",
+    "exportAudio": "Save local audio copy",
+    "recognizeDownloaded": "Recognize downloaded audio",
+    "noExtractor": "The optional yt-dlp companion is missing. You can import captions or local media.",
+    "youtubeManual": "YouTube uploaded captions",
+    "youtubeAutomatic": "YouTube automatic captions",
+    "engine": "Speech recognition engine",
+    "audio": "Local audio or video",
+    "recognize": "Transcribe with selected engine",
+    "noEngine": "This build has no local recognition engine.",
+    "title": "YouTube captions",
+    "alignment": "Media and chat timelines are unverified. Joint reports use thematic associations.",
+    "check": "Check archive",
+    "import": "Import SRT or VTT",
+    "language": "Subtitle language (BCP 47)",
+    "track": "Subtitle track",
+    "noLocal": "No imported captions",
+    "local": "Local import",
+    "subtitle": "Analyze captions",
+    "joint": "Analyze chat and captions",
+    "provider": "Analysis uses the default AI provider. Check its settings and pricing before starting.",
+    "cancel": "Cancel",
+    "retry": "Resume",
+    "error": "Action failed. Check the subtitle file, the AI configuration, and the network, then try again.",
+    "state": {
+      "live": "Live",
+      "processing": "Waiting for archive processing",
+      "tracks": "Caption tracks listed",
+      "noTracks": "No caption tracks found",
+      "temporary": "Temporary error",
+      "rateLimited": "Rate limited",
+      "restricted": "Access restricted",
+      "unavailable": "Archive unavailable"
+    },
+    "automatic": "Automatic",
+    "unknown": "Unverified origin",
+    "job": {
+      "missing": "No matching track",
+      "running": "Running",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "complete": "Complete"
     }
   }
 }

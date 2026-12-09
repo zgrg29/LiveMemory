@@ -1332,6 +1332,7 @@
       "created": "Tarea de análisis creada"
     },
     "job": {
+      "uploading": "Subiendo",
       "status": {
         "awaiting_import": "Esperando importación",
         "partial": "Importado parcialmente",
@@ -2686,6 +2687,59 @@
         "a8": "Es preferible pulsar Ctrl+C en la ventana de la consola para que la aplicación detenga la captura y cierre la base de datos de forma limpia. Un cierre forzado normalmente no corrompe los datos gracias al WAL y a la ruta de recuperación, pero una salida limpia siempre es más segura.",
         "note": "Esta página es solo documentación: no cambia ninguna configuración ni añade límites de uso. Si algo parece incorrecto, revisa la versión y el buildId en Ajustes, en Acerca de, conserva los archivos de registro e informa del problema."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Ajustar cronologías",
+    "zero": "Inicio de la grabación verificado (ISO 8601 con zona horaria)",
+    "uncertainty": "Margen estimado (ms)",
+    "continuous": "He comprobado que la grabación es continua desde este punto.",
+    "clearAlignment": "Relacionar por tema",
+    "verified": "Referencia temporal verificada por el usuario",
+    "authorized": "Tengo permiso para descargar y procesar esta grabación.",
+    "getCaptions": "Obtener subtítulos en el idioma original",
+    "getAudio": "Obtener solo audio",
+    "exportAudio": "Guardar copia del audio",
+    "recognizeDownloaded": "Transcribir audio descargado",
+    "noExtractor": "Falta el componente opcional yt-dlp. Puedes importar subtítulos o medios locales.",
+    "youtubeManual": "Subtítulos subidos a YouTube",
+    "youtubeAutomatic": "Subtítulos automáticos de YouTube",
+    "engine": "Motor de reconocimiento de voz",
+    "audio": "Audio o vídeo local",
+    "recognize": "Transcribir con el motor seleccionado",
+    "noEngine": "Esta compilación no incluye un motor de reconocimiento local.",
+    "title": "Subtítulos de directos de YouTube",
+    "alignment": "La sincronización del vídeo y del chat está sin verificar. Los informes conjuntos relacionan temas.",
+    "check": "Comprobar grabación",
+    "import": "Importar SRT o VTT",
+    "language": "Idioma de los subtítulos (BCP 47)",
+    "track": "Pista de subtítulos",
+    "noLocal": "No hay subtítulos importados",
+    "local": "Importación local",
+    "subtitle": "Analizar subtítulos",
+    "joint": "Analizar chat y subtítulos",
+    "provider": "El análisis usa el proveedor de IA predeterminado. Revisa su configuración y precios antes de empezar.",
+    "cancel": "Cancelar",
+    "retry": "Reanudar",
+    "error": "La acción falló. Revisa el archivo, la configuración de IA y la red antes de reintentar.",
+    "state": {
+      "live": "En directo",
+      "processing": "Pendiente de procesar la grabación",
+      "tracks": "Pistas de subtítulos enumeradas",
+      "noTracks": "No se encontraron pistas de subtítulos",
+      "temporary": "Error temporal",
+      "rateLimited": "Límite de solicitudes",
+      "restricted": "Acceso restringido",
+      "unavailable": "Grabación no disponible"
+    },
+    "automatic": "Automáticos",
+    "unknown": "Origen sin verificar",
+    "job": {
+      "missing": "No se encontró una pista compatible",
+      "running": "En curso",
+      "failed": "Fallido",
+      "cancelled": "Cancelado",
+      "complete": "Completado"
     }
   }
 }

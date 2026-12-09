@@ -1332,6 +1332,7 @@
       "created": "Tâche d'analyse créée"
     },
     "job": {
+      "uploading": "Téléversement en cours",
       "status": {
         "awaiting_import": "En attente d'import",
         "partial": "Partiellement importée",
@@ -2686,6 +2687,59 @@
         "a8": "Privilégiez Ctrl+C dans la fenêtre de console pour que l'application arrête la capture et ferme la base de données proprement. Un arrêt forcé ne corrompt normalement pas les données grâce au WAL et au mécanisme de rétablissement, mais une fermeture propre reste toujours plus sûre.",
         "note": "Cette page n'est que de la documentation : elle ne modifie aucun paramètre et n'ajoute aucune limite d'usage. Si quelque chose semble anormal, vérifiez la version et le buildId dans Paramètres, puis À propos, conservez les fichiers journaux et signalez le problème."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Ajuster la chronologie",
+    "zero": "Début du média vérifié (ISO 8601 avec fuseau horaire)",
+    "uncertainty": "Marge d’erreur estimée (ms)",
+    "continuous": "J’ai vérifié que l’enregistrement est continu à partir de ce point.",
+    "clearAlignment": "Associer par thème",
+    "verified": "Repère temporel vérifié par l’utilisateur",
+    "authorized": "J’ai l’autorisation de télécharger et de traiter cette rediffusion.",
+    "getCaptions": "Récupérer les sous-titres en langue originale",
+    "getAudio": "Récupérer uniquement l’audio",
+    "exportAudio": "Enregistrer une copie de l’audio",
+    "recognizeDownloaded": "Transcrire l’audio téléchargé",
+    "noExtractor": "Le composant facultatif yt-dlp est absent. Vous pouvez importer des sous-titres ou un média local.",
+    "youtubeManual": "Sous-titres publiés sur YouTube",
+    "youtubeAutomatic": "Sous-titres automatiques YouTube",
+    "engine": "Moteur de reconnaissance vocale",
+    "audio": "Fichier audio ou vidéo local",
+    "recognize": "Transcrire avec le moteur sélectionné",
+    "noEngine": "Cette version ne contient aucun moteur de reconnaissance local.",
+    "title": "Sous-titres des directs YouTube",
+    "alignment": "Les chronologies de la vidéo et du chat sont à vérifier. Les rapports conjoints rapprochent les thèmes.",
+    "check": "Vérifier la rediffusion",
+    "import": "Importer un SRT ou un VTT",
+    "language": "Langue des sous-titres (BCP 47)",
+    "track": "Piste de sous-titres",
+    "noLocal": "Aucun sous-titre importé",
+    "local": "Importation locale",
+    "subtitle": "Analyser les sous-titres",
+    "joint": "Analyser le chat et les sous-titres",
+    "provider": "L’analyse utilise le fournisseur d’IA par défaut. Vérifiez ses réglages et ses tarifs avant de lancer l’analyse.",
+    "cancel": "Annuler",
+    "retry": "Reprendre",
+    "error": "L’action a échoué. Vérifiez le fichier, les réglages de l’IA et le réseau puis réessayez.",
+    "state": {
+      "live": "En direct",
+      "processing": "Rediffusion en cours de traitement",
+      "tracks": "Pistes de sous-titres répertoriées",
+      "noTracks": "Aucune piste de sous-titres trouvée",
+      "temporary": "Erreur temporaire",
+      "rateLimited": "Trop de requêtes",
+      "restricted": "Accès restreint",
+      "unavailable": "Rediffusion indisponible"
+    },
+    "automatic": "Automatiques",
+    "unknown": "Origine à vérifier",
+    "job": {
+      "missing": "Aucune piste correspondante",
+      "running": "En cours",
+      "failed": "Échec",
+      "cancelled": "Annulé",
+      "complete": "Terminé"
     }
   }
 }

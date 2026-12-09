@@ -1,0 +1,162 @@
+import {Readable} from 'node:stream';
+import {wrapPcm} from '../../src/transcripts/whisper.mjs';
+import {SpeechJobs} from '../../src/transcripts/speech.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {openDatabase, closeDatabase} from '../../src/storage/database/connection.mjs';
+import {migrate} from '../../src/storage/database/migrations/index.mjs';
+import {seedSession, addBroadcaster} from '../helpers/ai-fixtures.mjs';
+import {createTempDir} from '../helpers/temp-dir.mjs';
+import {createPaths, ensureDirectories} from '../../src/server/paths.mjs';
+import {preservePreMigrationDatabase} from '../../src/server/pre-migration.mjs';
+import {parseSubtitles} from '../../src/transcripts/parse.mjs';
+import {saveLocalSubtitles, updateAlignment} from '../../src/transcripts/store.mjs';
+import {planTranscript, TranscriptAnalysis} from '../../src/transcripts/analysis.mjs';
+import {archiveMetadata, ArchiveChecks} from '../../src/transcripts/archive.mjs';
+
+const VIDEO_ID = 'abcdefghijk';
+const VTT = 'WEBVTT\n\n01:00:00.001 --> 01:00:01.000\n主播说小明喜欢某游戏';
+const config = {id: 'fixture', providerId: 'openai', modelId: 'fixture', protocol: 'openai',
+  baseUrl: 'https://api.openai.com/v1', contextLength: 4096};
+const store = {getDefault: () => config, get: () => config, secret: () => 'fixture'};
+const response = body => new Response(JSON.stringify({choices: [
+  {finish_reason: 'stop', message: {content: JSON.stringify(body)}}
+]}), {headers: {'content-type': 'application/json'}});
+
+test('archive check distinguishes metadata, rate limiting and access status', async () => {
+  const page = {
+    playabilityStatus: {status: 'OK'}, videoDetails: {videoId: VIDEO_ID},
+    microformat: {playerMicroformatRenderer: {liveBroadcastDetails: {endTimestamp: '2026-01-01T00:00:00Z'}}},
+    captions: {playerCaptionsTracklistRenderer: {captionTracks: [{languageCode: 'ja', kind: 'asr', baseUrl: 'secret'}]}}
+  };
+  const result = archiveMetadata(`var ytInitialPlayerResponse = ${JSON.stringify(page)};`, VIDEO_ID);
+  assert.deepEqual(result.captions, [{language: 'ja', type: 'automatic'}]);
+  assert.equal(result.state, 'tracks');
+  let requests = 0;
+  const checks = new ArchiveChecks({fetchImpl: async () => {
+    requests++;
+    return new Response('', {status: 429, headers: {'Retry-After': '120'}});
+  }});
+  assert.equal((await checks.check(VIDEO_ID)).state, 'rateLimited');
+  assert.equal((await checks.check('01234567890')).state, 'rateLimited');
+  assert.equal(requests, 1);
+});
+
+test('schema 16 backup retains data and migration preserves the historical session', t => {
+  const temp = createTempDir();
+  const paths = ensureDirectories(createPaths(temp.dir));
+  const db = openDatabase({file: paths.databaseFile});
+  t.after(() => {closeDatabase(db); temp.cleanup();});
+  migrate(db);
+  // Recreate a v16 layout in the isolated fixture.
+  db.exec('DROP TABLE transcript_alignment; DROP TABLE session_archive_observations; DROP TABLE session_speech_parts; DROP TABLE transcript_job_parts; DROP TABLE transcript_jobs; DROP TABLE session_transcripts; DELETE FROM schema_migrations WHERE version = 17');
+  addBroadcaster(db);
+  const id = seedSession(db, {simulated: false, roomId: VIDEO_ID}).id;
+  preservePreMigrationDatabase(db, paths);
+  const [name] = readdirSync(paths.backups);
+  const copy = new DatabaseSync(join(paths.backups, name), {readOnly: true});
+  try {
+    assert.equal(copy.prepare('SELECT max(version) AS v FROM schema_migrations').get().v, 16);
+    assert.ok(copy.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id));
+  } finally {
+    copy.close();
+  }
+  assert.deepEqual(migrate(db).applied, [17]);
+  assert.ok(db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM events WHERE session_id = ?').get(id).n, 25);
+});
+
+test('caption/joint jobs keep versions append-only and reject profile output', async t => {
+  const db = openDatabase({memory: true});
+  t.after(() => db.close());
+  migrate(db);
+  addBroadcaster(db);
+  const id = seedSession(db, {simulated: false, roomId: VIDEO_ID, messageCount: 2}).id;
+  const other = seedSession(db, {simulated: false, roomId: '01234567890', messageCount: 0}).id;
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text: VTT, language: 'ja'});
+  assert.equal(saveLocalSubtitles(db, id, {text: VTT, language: 'ja'}).length, 1);
+  assert.equal(parseSubtitles(VTT)[0].startMs, 3600001);
+  assert.throws(() => planTranscript(db, other, transcriptId, 'subtitle', config), {code: 'TRANSCRIPT_MISSING'});
+  const before = {
+    viewers: db.prepare('SELECT * FROM viewer_memories').all(),
+    jobs: db.prepare('SELECT * FROM memory_jobs').all(),
+    session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(id)
+  };
+  const calls = [];
+  const service = new TranscriptAnalysis({db, store, fetchImpl: async (_url, options) => {
+    const {messages} = JSON.parse(options.body);
+    calls.push(JSON.parse(messages.at(-1).content));
+    return response(calls.length === 3 ? {summary: 'Invalid', viewers: [{}]} : {summary: 'Topic'});
+  }});
+  for (const mode of ['subtitle', 'joint', 'subtitle']) {
+    const jobId = service.start(id, {mode, transcriptId}, 'ja');
+    await service.running.get(jobId).task;
+  }
+  const jobs = service.list(id);
+  assert.equal(jobs.filter(job => job.status === 'complete').length, 2);
+  assert.equal(jobs.filter(job => job.status === 'failed').length, 1);
+  assert.equal(calls[0].chat.length, 0);
+  assert.equal(calls[1].chat.length, 2);
+  assert.deepEqual(db.prepare('SELECT * FROM viewer_memories').all(), before.viewers);
+  assert.deepEqual(db.prepare('SELECT * FROM memory_jobs').all(), before.jobs);
+  assert.deepEqual(db.prepare('SELECT * FROM sessions WHERE id = ?').get(id), before.session);
+});
+
+test('window budgets and verified anchors are independent of recording time', () => {
+  const db = openDatabase({memory: true});
+  try {
+    migrate(db);
+    addBroadcaster(db);
+    const session = seedSession(db, {simulated: false, roomId: VIDEO_ID, messageCount: 190, messagePadding: 250});
+    const text = Array.from({length: 300}, (_, i) =>
+      `00:00:${String(i % 50).padStart(2, '0')}.000 --> 00:00:${String(i % 50 + 1).padStart(2, '0')}.000\n${'a'.repeat(100)}`
+    ).join('\n\n');
+    const [{id}] = saveLocalSubtitles(db, session.id, {text, language: 'en'});
+    const unaligned = planTranscript(db, session.id, id, 'joint', config);
+    assert.ok(unaligned.parts.length > 2);
+    assert.ok(unaligned.parts.every(item => Buffer.byteLength(JSON.stringify(item)) < config.contextLength));
+    const zero = new Date(session.started_at).toISOString();
+    updateAlignment(db, session.id, {trackId: id, zero, uncertainty: 1000, continuous: true});
+    const aligned = planTranscript(db, session.id, id, 'joint', config);
+    assert.equal(aligned.alignment, 'userVerified');
+    assert.ok(aligned.parts.some(item => item.uncertaintyMs === 1000));
+    updateAlignment(db, session.id, {trackId: id, zero: null});
+    assert.deepEqual(planTranscript(db, session.id, id, 'joint', config), unaligned);
+  } finally {
+    db.close();
+  }
+});
+
+test('interrupted speech resumes cached media segments without repeating recognition', async t => {
+  const db = openDatabase({memory: true});
+  t.after(() => db.close());
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID, messageCount: 0});
+  const bytes = wrapPcm(Buffer.alloc(16000 * 2 * 121));
+  let calls = 0;
+  const fake = {id: 'fake', available: () => true, open: async () => ({
+    close: async () => {},
+    recognize: async () => {
+      if (++calls === 2) throw new Error('fixture interruption');
+      return {language: 'ja', cues: [{startMs: 0, endMs: 500, text: 'test'}]};
+    }
+  })};
+  const jobs = new SpeechJobs({db, providers: [fake]});
+  const upload = async () => {
+    const req = Readable.from([bytes]);
+    req.headers = {'content-type': 'application/octet-stream', 'content-length': String(bytes.length)};
+    await jobs.submit(req, id, {engine: 'fake'});
+    await jobs.active.task;
+  };
+  await upload();
+  assert.equal(jobs.state(id).job.status, 'failed');
+  await upload();
+  assert.equal(jobs.state(id).job.status, 'complete');
+  assert.equal(calls, 3);
+  assert.deepEqual(JSON.parse(db.prepare('SELECT cues_json FROM session_transcripts').get().cues_json)
+    .map(cue => cue.startMs), [0, 120000]);
+});

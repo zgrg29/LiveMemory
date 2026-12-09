@@ -22,5 +22,5 @@ test('graceful server close removes runtime files, stops HTTP and keeps the data
   });
   const health = await (await fetch(`${second.url}api/health`)).json();
   assert.equal(health.status, 'ok');
-  assert.equal(second.migration.to, 16);
+  assert.equal(second.migration.to, 17);
 });

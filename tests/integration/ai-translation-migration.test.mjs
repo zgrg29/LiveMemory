@@ -24,7 +24,7 @@ function buildVersion13Database() {
   return db;
 }
 
-test('v13 upgrades to v15 by adding translation and aggregate-node tables only', () => {
+test('v13 preserves existing analysis while adding translation and transcript tables', () => {
   const db = buildVersion13Database();
   try {
     assert.equal(currentSchemaVersion(db), 13);
@@ -38,8 +38,8 @@ test('v13 upgrades to v15 by adding translation and aggregate-node tables only',
     );
 
     const result = migrate(db, {now: T0 + 1000});
-    assert.deepEqual(result, {from: 13, to: 16, applied: [14, 15, 16]});
-    assert.equal(currentSchemaVersion(db), 16);
+    assert.deepEqual(result, {from: 13, to: 17, applied: [14, 15, 16, 17]});
+    assert.equal(currentSchemaVersion(db), 17);
 
     for (const table of ['ai_translations', 'ai_translation_runs']) {
       assert.ok(
@@ -61,7 +61,7 @@ test('v13 upgrades to v15 by adding translation and aggregate-node tables only',
       'ses_v13'
     );
     // Re-running is a no-op.
-    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 16, to: 16, applied: []});
+    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 17, to: 17, applied: []});
   } finally {
     db.close();
   }

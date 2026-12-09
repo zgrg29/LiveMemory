@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {APP_VERSION} from '../src/shared/app-info.mjs';
+import {WHISPER_FILES} from '../src/transcripts/whisper-assets.mjs';
 import {readGitCommit} from '../src/shared/build-info.mjs';
 import {manifestLevel, setManifestLevel} from './pe-manifest.mjs';
 
@@ -60,6 +61,20 @@ async function walk(directory) {
   }
 }
 await walk('src');
+const speechSource = process.env.LIVEMEMORY_WHISPER_ASSETS;
+const assetSources = new Map();
+if (speechSource) {
+  for (const [name, expected] of Object.entries(WHISPER_FILES)) {
+    const logical = `speech-assets/${name}`;
+    const source = path.resolve(speechSource, name);
+    const bytes = await readFile(source);
+    if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error(`Invalid speech asset: ${name}`);
+    assetSources.set(logical, source);
+    files.push(logical);
+  }
+  assetSources.set('speech-assets/THIRD_PARTY_NOTICES.md', path.resolve('THIRD_PARTY_NOTICES.md'));
+  files.push('speech-assets/THIRD_PARTY_NOTICES.md');
+}
 files.sort();
 
 /**
@@ -154,7 +169,7 @@ const bootstrapHash = createHash('sha256')
   .digest('hex');
 const sourceHash = createHash('sha256');
 for (const file of files) {
-  const data = await readFile(file);
+  const data = await readFile(assetSources.get(file) ?? file);
   fileHashes[file] = createHash('sha256').update(data).digest('hex');
   sourceHash.update(file).update(data);
 }
@@ -192,7 +207,7 @@ files.push('build-info.json');
 const assets = {};
 for (const file of files) {
   if (file === 'build-info.json') continue;
-  assets[file] = path.resolve(file);
+  assets[file] = assetSources.get(file) ?? path.resolve(file);
 }
 const manifest = {
   version: APP_VERSION,

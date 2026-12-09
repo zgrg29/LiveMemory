@@ -1332,6 +1332,7 @@
       "created": "Tugas analisis dibuat"
     },
     "job": {
+      "uploading": "Sedang mengunggah",
       "status": {
         "awaiting_import": "Menunggu impor",
         "partial": "Sebagian diimpor",
@@ -2686,6 +2687,59 @@
         "a8": "Sebaiknya tekan Ctrl+C di jendela konsol agar aplikasi menghentikan pengambilan data dan menutup basis data dengan bersih. Penghentian paksa biasanya tidak merusak data berkat WAL dan jalur pemulihan, tetapi keluar dengan bersih selalu lebih aman.",
         "note": "Halaman ini hanya dokumentasi: tidak mengubah pengaturan apa pun dan tidak menambah batas penggunaan. Jika ada yang tampak salah, periksa versi dan buildId di Pengaturan, lalu Tentang, simpan berkas log, dan laporkan masalahnya."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Atur penyelarasan waktu",
+    "zero": "Awal media terverifikasi (ISO 8601 dengan zona waktu)",
+    "uncertainty": "Perkiraan galat (ms)",
+    "continuous": "Saya sudah memastikan rekaman berlanjut tanpa jeda dari titik ini.",
+    "clearAlignment": "Gunakan pengaitan tema",
+    "verified": "Titik waktu media diverifikasi pengguna",
+    "authorized": "Saya berizin mengunduh dan memproses rekaman ini.",
+    "getCaptions": "Ambil takarir bahasa asli",
+    "getAudio": "Ambil audio saja",
+    "exportAudio": "Simpan salinan audio",
+    "recognizeDownloaded": "Transkripsikan audio unduhan",
+    "noExtractor": "Komponen opsional yt-dlp tidak tersedia. Anda dapat mengimpor takarir atau media lokal.",
+    "youtubeManual": "Takarir unggahan YouTube",
+    "youtubeAutomatic": "Takarir otomatis YouTube",
+    "engine": "Mesin pengenal ucapan",
+    "audio": "Audio atau video lokal",
+    "recognize": "Transkripsikan dengan mesin terpilih",
+    "noEngine": "Build ini tidak menyertakan mesin pengenal lokal.",
+    "title": "Takarir siaran langsung YouTube",
+    "alignment": "Lini masa video dan obrolan belum terverifikasi. Laporan gabungan mengaitkan tema.",
+    "check": "Periksa rekaman",
+    "import": "Impor SRT atau VTT",
+    "language": "Bahasa takarir (BCP 47)",
+    "track": "Trek takarir",
+    "noLocal": "Belum ada takarir yang diimpor",
+    "local": "Impor lokal",
+    "subtitle": "Analisis takarir",
+    "joint": "Analisis obrolan dan takarir",
+    "provider": "Analisis memakai penyedia AI bawaan. Periksa pengaturan dan tarif sebelum memulai.",
+    "cancel": "Batalkan",
+    "retry": "Lanjutkan",
+    "error": "Tindakan gagal. Periksa berkas takarir, pengaturan AI, dan jaringan, lalu coba lagi.",
+    "state": {
+      "live": "Sedang siaran langsung",
+      "processing": "Menunggu rekaman diproses",
+      "tracks": "Trek takarir tercantum",
+      "noTracks": "Trek takarir tidak ditemukan",
+      "temporary": "Gangguan sementara",
+      "rateLimited": "Batas permintaan tercapai",
+      "restricted": "Akses terbatas",
+      "unavailable": "Rekaman tidak tersedia"
+    },
+    "automatic": "Otomatis",
+    "unknown": "Sumber belum terverifikasi",
+    "job": {
+      "missing": "Tidak ada trek yang sesuai",
+      "running": "Sedang berjalan",
+      "failed": "Gagal",
+      "cancelled": "Dibatalkan",
+      "complete": "Selesai"
     }
   }
 }

@@ -1332,6 +1332,7 @@
       "created": "分析任務已建立"
     },
     "job": {
+      "uploading": "正在上傳",
       "status": {
         "awaiting_import": "等待匯入",
         "partial": "部分結果已匯入",
@@ -2686,6 +2687,59 @@
         "a8": "建議在主控台視窗按 Ctrl+C，讓程式停止採集並正常關閉資料庫。由於有 WAL 與恢復機制，直接強制結束通常不會損壞資料，但正常退出永遠比較安全。",
         "note": "本頁只是使用說明：不會變更任何設定，也不會新增使用限制。若發現異常，請先到「設定」→「關於」確認版本與 buildId，保留日誌檔案後再回報問題。"
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "設定時間軸對齊",
+    "zero": "已核實的媒體零點（含時區的 ISO 8601）",
+    "uncertainty": "估計誤差（毫秒）",
+    "continuous": "我已核實影片從此媒體零點起連續。",
+    "clearAlignment": "改用主題關聯",
+    "verified": "使用者已核實媒體時間錨",
+    "authorized": "我有權下載並處理此重播。",
+    "getCaptions": "取得原語字幕",
+    "getAudio": "僅取得音軌",
+    "exportAudio": "儲存音訊副本",
+    "recognizeDownloaded": "辨識已下載音軌",
+    "noExtractor": "缺少選用的 yt-dlp 元件。可以匯入字幕或本機媒體。",
+    "youtubeManual": "YouTube 上傳字幕",
+    "youtubeAutomatic": "YouTube 自動字幕",
+    "engine": "語音辨識引擎",
+    "audio": "本機音訊或影片",
+    "recognize": "使用所選引擎辨識",
+    "noEngine": "此組建沒有本機辨識引擎。",
+    "title": "YouTube 直播字幕",
+    "alignment": "媒體與留言時間軸尚未校準。聯合報告按主題關聯。",
+    "check": "檢查重播",
+    "import": "匯入 SRT 或 VTT",
+    "language": "字幕語言（BCP 47）",
+    "track": "字幕軌",
+    "noLocal": "尚未匯入字幕",
+    "local": "本機匯入",
+    "subtitle": "僅字幕分析",
+    "joint": "留言與字幕聯合分析",
+    "provider": "分析使用預設 AI 供應商。開始前請確認設定與價格。",
+    "cancel": "取消",
+    "retry": "繼續",
+    "error": "操作失敗。請檢查字幕檔案、AI 設定和網路後重試。",
+    "state": {
+      "live": "直播進行中",
+      "processing": "等待重播處理",
+      "tracks": "頁面列出字幕軌",
+      "noTracks": "暫未找到字幕軌",
+      "temporary": "暫時失敗",
+      "rateLimited": "平台流量限制",
+      "restricted": "存取受限",
+      "unavailable": "重播無法使用"
+    },
+    "automatic": "自動字幕",
+    "unknown": "來源尚未驗證",
+    "job": {
+      "missing": "找不到符合條件的軌道",
+      "running": "進行中",
+      "failed": "失敗",
+      "cancelled": "已取消",
+      "complete": "完成"
     }
   }
 }

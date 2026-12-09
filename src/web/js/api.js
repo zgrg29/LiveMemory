@@ -16,14 +16,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, {method = 'GET', body = undefined, signal = undefined} = {}) {
+async function request(path, {method = 'GET', body = undefined, binary = false, signal = undefined} = {}) {
   let response;
   try {
     response = await fetch(path, {
       method,
       signal,
-      headers: body === undefined ? {} : {'Content-Type': 'application/json'},
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? {} : {'Content-Type': binary ? 'application/octet-stream' : 'application/json'},
+      body: body === undefined || binary ? body : JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store'
     });
@@ -64,6 +64,7 @@ async function request(path, {method = 'GET', body = undefined, signal = undefin
 export const api = {
   get: (path, options) => request(path, {...options, method: 'GET'}),
   post: (path, body = {}, options) => request(path, {...options, method: 'POST', body}),
+  postBinary: (path, body, options) => request(path, {...options, method: 'POST', body, binary: true}),
   patch: (path, body = {}, options) => request(path, {...options, method: 'PATCH', body}),
   delete: (path, body = {}, options) => request(path, {...options, method: 'DELETE', body}),
   download(path) {

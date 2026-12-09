@@ -1,6 +1,8 @@
 import {createReadStream, existsSync, mkdirSync, statSync, statfsSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
+import {pipeline} from 'node:stream/promises';
+import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
 import {AppError, ERROR_CODES} from '../shared/errors.mjs';
 import {
   AI_OUTPUT_LOCALES,
@@ -682,6 +684,124 @@ export function createRouter(routes, deps) {
 
 export function buildRoutes() {
   return [
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/transfer',
+      handler: async ({req, res, params, deps}) => {
+        const body = await readJsonBody(req);
+        deps.archiveTransfers.start(params.id, body);
+        sendJson(res, 202, {accepted: true});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/transfer/cancel',
+      handler: ({res, params, deps}) => {
+        deps.archiveTransfers.cancel(params.id);
+        sendJson(res, 202, {accepted: true});
+      }
+    },
+    {
+      method: 'GET',
+      path: '/api/sessions/:id/transcripts/audio',
+      handler: async ({res, params, deps, url}) => {
+        const audio = await deps.archiveTransfers.openAudio(params.id, url.searchParams.get('language'));
+        res.writeHead(200, {
+          'Content-Type': 'audio/mp4', 'Content-Length': audio.length,
+          'Content-Disposition': 'attachment; filename="youtube-audio.m4a"',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        await pipeline(audio.stream, res).catch(() => {});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/speech',
+      handler: async ({req, res, params, deps, url}) => {
+        await deps.speechJobs.submit(req, params.id, {
+          engine: url.searchParams.get('engine'),
+          language: url.searchParams.get('language') || 'auto'
+        });
+        sendJson(res, 202, {accepted: true});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/speech/cancel',
+      handler: ({res, params, deps}) => {
+        deps.speechJobs.cancel(params.id);
+        sendJson(res, 202, {accepted: true});
+      }
+    },
+    {
+      method: 'GET',
+      path: '/api/sessions/:id/transcripts',
+      handler: ({res, params, deps}) => {
+        const session = requireYouTubeSession(deps.db, params.id);
+        sendJson(res, 200, {
+          captureStatus: session.status,
+          platformStartedAt: session.platformStartedAt,
+          alignment: 'unmapped',
+          tracks: listTranscripts(deps.db, params.id),
+          speech: deps.speechJobs.state(params.id),
+          transfer: deps.archiveTransfers.state(params.id),
+          jobs: deps.transcriptAnalysis.list(params.id)
+        });
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/check',
+      handler: async ({res, params, deps}) => {
+        const {videoId} = requireYouTubeSession(deps.db, params.id);
+        const result = await deps.archiveChecks.check(videoId);
+        requireYouTubeSession(deps.db, params.id);
+        deps.db.prepare(`
+          INSERT INTO session_archive_observations (session_id, state, candidate_start, candidate_end, checked_at)
+          VALUES (?, ?, ?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET state = excluded.state,
+            candidate_start = coalesce(excluded.candidate_start, candidate_start),
+            candidate_end = coalesce(excluded.candidate_end, candidate_end), checked_at = excluded.checked_at
+        `).run(params.id, result.state, result.archiveStartCandidate ?? null, result.archiveEndCandidate ?? null, Date.now());
+        sendJson(res, 200, result);
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts',
+      handler: async ({req, res, params, deps}) => {
+        requireYouTubeSession(deps.db, params.id);
+        const body = await readJsonBody(req, {limit: 8 * 1024 * 1024});
+        sendJson(res, 200, {tracks: saveLocalSubtitles(deps.db, params.id, body)});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/alignment',
+      handler: async ({req, res, params, deps}) => {
+        updateAlignment(deps.db, params.id, await readJsonBody(req));
+        sendJson(res, 200, {tracks: listTranscripts(deps.db, params.id)});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/analyze',
+      handler: async ({req, res, params, deps}) => {
+        const body = await readJsonBody(req);
+        const jobId = deps.transcriptAnalysis.start(params.id, body, newTaskAiLocale(deps));
+        sendJson(res, 202, {jobId});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/cancel',
+      handler: async ({req, res, params, deps}) => {
+        const {jobId} = await readJsonBody(req);
+        deps.transcriptAnalysis.cancel(params.id, jobId);
+        sendJson(res, 202, {jobId});
+      }
+    },
+
     {
       method: 'GET',
       path: '/api/health',

@@ -1332,6 +1332,7 @@
       "created": "Analyseauftrag erstellt"
     },
     "job": {
+      "uploading": "Wird hochgeladen",
       "status": {
         "awaiting_import": "Wartet auf Import",
         "partial": "Teilweise importiert",
@@ -2686,6 +2687,59 @@
         "a8": "Beenden Sie das Programm möglichst mit Ctrl+C im Konsolenfenster, damit es die Aufzeichnung stoppt und die Datenbank sauber schließt. Ein erzwungenes Beenden beschädigt die Daten dank WAL und Wiederherstellung normalerweise nicht, ein sauberes Beenden ist aber immer sicherer.",
         "note": "Diese Seite ist nur Dokumentation: Sie ändert keine Einstellungen und fügt keine Nutzungsgrenzen hinzu. Wenn etwas falsch erscheint, prüfen Sie Version und buildId unter Einstellungen → Über, bewahren Sie die Protokolldateien auf und melden Sie das Problem."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Zeitachsen abgleichen",
+    "zero": "Geprüfter Medienbeginn (ISO 8601 mit Zeitzone)",
+    "uncertainty": "Geschätzte Abweichung (ms)",
+    "continuous": "Ich habe geprüft, dass die Aufzeichnung ab diesem Medienbeginn durchgehend ist.",
+    "clearAlignment": "Themenbezogen zuordnen",
+    "verified": "Vom Benutzer geprüfter Zeitanker",
+    "authorized": "Ich darf diese Aufzeichnung herunterladen und verarbeiten.",
+    "getCaptions": "Originalsprachige Untertitel abrufen",
+    "getAudio": "Nur Tonspur abrufen",
+    "exportAudio": "Audiokopie speichern",
+    "recognizeDownloaded": "Heruntergeladene Tonspur transkribieren",
+    "noExtractor": "Das optionale yt-dlp fehlt. Du kannst Untertitel oder lokale Medien importieren.",
+    "youtubeManual": "Hochgeladene YouTube-Untertitel",
+    "youtubeAutomatic": "Automatische YouTube-Untertitel",
+    "engine": "Spracherkennungsmodul",
+    "audio": "Lokale Audio- oder Videodatei",
+    "recognize": "Mit gewähltem Modul transkribieren",
+    "noEngine": "Dieser Build enthält kein lokales Spracherkennungsmodul.",
+    "title": "YouTube-Untertitel für Livestreams",
+    "alignment": "Die Zeitachsen von Video und Chat sind ungeprüft. Gemeinsame Berichte verbinden Themen.",
+    "check": "Aufzeichnung prüfen",
+    "import": "SRT oder VTT importieren",
+    "language": "Untertitelsprache (BCP 47)",
+    "track": "Untertitelspur",
+    "noLocal": "Keine importierten Untertitel",
+    "local": "Lokal importiert",
+    "subtitle": "Untertitel analysieren",
+    "joint": "Chat und Untertitel analysieren",
+    "provider": "Die Analyse nutzt den Standard-KI-Anbieter. Prüfe vor dem Start die Einstellungen und Preise.",
+    "cancel": "Abbrechen",
+    "retry": "Fortsetzen",
+    "error": "Die Aktion ist fehlgeschlagen. Prüfe Untertiteldatei, KI-Einstellungen und Netzwerk und versuche es erneut.",
+    "state": {
+      "live": "Livestream läuft",
+      "processing": "Aufzeichnung wird verarbeitet",
+      "tracks": "Untertitelspuren aufgeführt",
+      "noTracks": "Keine Untertitelspuren gefunden",
+      "temporary": "Vorübergehender Fehler",
+      "rateLimited": "Anfragelimit erreicht",
+      "restricted": "Zugriff eingeschränkt",
+      "unavailable": "Aufzeichnung nicht verfügbar"
+    },
+    "automatic": "Automatisch",
+    "unknown": "Herkunft ungeprüft",
+    "job": {
+      "missing": "Keine passende Spur",
+      "running": "Läuft",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "complete": "Abgeschlossen"
     }
   }
 }

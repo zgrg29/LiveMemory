@@ -1332,6 +1332,7 @@
       "created": "分析任务已创建"
     },
     "job": {
+      "uploading": "正在上传",
       "status": {
         "awaiting_import": "等待导入",
         "partial": "部分结果已导入",
@@ -2686,6 +2687,59 @@
         "a8": "建议在命令行窗口按 Ctrl+C 正常退出，让程序停止采集并关闭数据库。直接强制结束通常不会损坏数据（有 WAL 与恢复机制），但仍应优先正常退出。",
         "note": "本页只是使用说明，不会修改任何设置，也不会新增使用限制。遇到问题时，可以先到「设置 → 关于」核对版本与 buildId，并保留日志文件，再反馈。"
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "设置时间轴对齐",
+    "zero": "核实过的媒体零点（带时区的 ISO 8601）",
+    "uncertainty": "估计误差（毫秒）",
+    "continuous": "我已核实录像从此媒体零点起连续。",
+    "clearAlignment": "改用主题关联",
+    "verified": "用户已核实媒体时间锚",
+    "authorized": "我有权限下载并处理此录像。",
+    "getCaptions": "获取原语字幕",
+    "getAudio": "仅获取音轨",
+    "exportAudio": "保存音频副本",
+    "recognizeDownloaded": "识别已下载音轨",
+    "noExtractor": "缺少可选的 yt-dlp 组件。可以导入字幕或本地媒体。",
+    "youtubeManual": "YouTube 上传字幕",
+    "youtubeAutomatic": "YouTube 自动字幕",
+    "engine": "语音识别引擎",
+    "audio": "本地音频或视频",
+    "recognize": "使用所选引擎识别",
+    "noEngine": "此构建没有本地识别引擎。",
+    "title": "YouTube 直播字幕",
+    "alignment": "媒体与弹幕时间轴尚未校准。联合报告按主题关联。",
+    "check": "检查录像",
+    "import": "导入 SRT 或 VTT",
+    "language": "字幕语言（BCP 47）",
+    "track": "字幕轨",
+    "noLocal": "尚未导入字幕",
+    "local": "本地导入",
+    "subtitle": "仅字幕分析",
+    "joint": "弹幕与字幕联合分析",
+    "provider": "分析使用默认 AI Provider。开始前请核对其配置与价格。",
+    "cancel": "取消",
+    "retry": "继续",
+    "error": "操作失败。请检查字幕文件、AI 配置和网络后重试。",
+    "state": {
+      "live": "直播进行中",
+      "processing": "等待录像处理",
+      "tracks": "页面列出字幕轨",
+      "noTracks": "暂未发现字幕轨",
+      "temporary": "暂时失败",
+      "rateLimited": "平台限流",
+      "restricted": "访问受限",
+      "unavailable": "录像不可用"
+    },
+    "automatic": "自动字幕",
+    "unknown": "来源未核实",
+    "job": {
+      "missing": "未找到符合条件的轨道",
+      "running": "进行中",
+      "failed": "失败",
+      "cancelled": "已取消",
+      "complete": "完成"
     }
   }
 }

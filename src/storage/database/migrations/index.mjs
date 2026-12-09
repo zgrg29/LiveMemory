@@ -1020,6 +1020,68 @@ export const MIGRATIONS = Object.freeze([
           ON ai_job_memory_viewers (job_id, batch_index, split_path);
       `);
     }
+  },
+  {
+    version: 17,
+    name: 'session-transcripts',
+    up(db) {
+      db.exec(`
+        CREATE TABLE session_transcripts (
+          id INTEGER PRIMARY KEY,
+          session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+          language TEXT NOT NULL,
+          source TEXT NOT NULL,
+          content_hash TEXT NOT NULL,
+          cue_count INTEGER NOT NULL CHECK (cue_count > 0),
+          cues_json TEXT NOT NULL CHECK (json_valid(cues_json)),
+          created_at INTEGER NOT NULL,
+          UNIQUE (session_id, source, language, content_hash),
+          UNIQUE (session_id, id)
+        );
+        CREATE TABLE session_archive_observations (
+          session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+          state TEXT NOT NULL,
+          candidate_start INTEGER,
+          candidate_end INTEGER,
+          checked_at INTEGER NOT NULL
+        );
+        CREATE TABLE transcript_alignment (
+          transcript_id INTEGER PRIMARY KEY REFERENCES session_transcripts(id) ON DELETE CASCADE,
+          media_zero_utc_ms INTEGER NOT NULL,
+          uncertainty_ms INTEGER NOT NULL,
+          source TEXT NOT NULL,
+          checked_at INTEGER NOT NULL
+        );
+        CREATE TABLE session_speech_parts (
+          session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+          input_hash TEXT NOT NULL,
+          part INTEGER NOT NULL,
+          result TEXT NOT NULL CHECK (json_valid(result)),
+          PRIMARY KEY (session_id, input_hash, part)
+        );
+        CREATE TABLE transcript_jobs (
+          id TEXT PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          transcript_id INTEGER NOT NULL,
+          mode TEXT NOT NULL CHECK (mode IN ('subtitle', 'joint')),
+          locale TEXT NOT NULL,
+          plan_hash TEXT NOT NULL,
+          provider_id TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('running', 'failed', 'cancelled', 'complete')),
+          total INTEGER NOT NULL,
+          report TEXT,
+          created_at INTEGER NOT NULL,
+          FOREIGN KEY (session_id, transcript_id) REFERENCES session_transcripts(session_id, id) ON DELETE CASCADE
+        );
+        CREATE INDEX transcript_jobs_session ON transcript_jobs(session_id, created_at DESC);
+        CREATE TABLE transcript_job_parts (
+          job_id TEXT NOT NULL REFERENCES transcript_jobs(id) ON DELETE CASCADE,
+          part INTEGER NOT NULL,
+          digest TEXT NOT NULL,
+          PRIMARY KEY (job_id, part)
+        );
+      `);
+    }
   }
 ]);
 

@@ -165,6 +165,11 @@ export async function deleteSessionRecord({deps, sessionId, confirm = false, now
     });
   }
 
+  if (deps.archiveTransfers?.active?.id === id ||
+      deps.speechJobs?.active?.sessionId === id ||
+      [...(deps.transcriptAnalysis?.running.values() ?? [])].some(job => job.sessionId === id)) {
+    throw new AppError('TRANSCRIPT_BUSY', {messageKey: 'transcripts.error', httpStatus: 409});
+  }
   const packages = db.prepare('SELECT id, file_name, relative_path FROM ai_packages WHERE session_id = ?').all(id);
   // Memory update packages belong to this session too. They are listed from
   // their batch rows (memory packages are deliberately not part of the AI
@@ -246,6 +251,11 @@ export async function deleteSessionRecord({deps, sessionId, confirm = false, now
 
   const removedFiles = [];
   const fileErrors = [];
+  try {
+    await deps.archiveTransfers?.removeAudio(id);
+  } catch (error) {
+    fileErrors.push({name: 'transcript-audio', error: error?.code ?? 'remove_failed'});
+  }
   const filesToRemove = [
     ...packages.map((pkg) => ({relative_path: pkg.relative_path})),
     ...memoryPackages.map((pkg) => ({relative_path: pkg.file_name}))

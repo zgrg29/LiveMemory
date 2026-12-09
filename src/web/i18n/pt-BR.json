@@ -1332,6 +1332,7 @@
       "created": "Tarefa de análise criada"
     },
     "job": {
+      "uploading": "Enviando",
       "status": {
         "awaiting_import": "Aguardando importação",
         "partial": "Parcialmente importado",
@@ -2686,6 +2687,59 @@
         "a8": "Prefira Ctrl+C na janela do console para que o aplicativo pare a captura e feche o banco de dados de forma limpa. Encerrar à força normalmente não corrompe os dados graças ao WAL e ao caminho de recuperação, mas uma saída limpa é sempre mais segura.",
         "note": "Esta página é apenas documentação: ela não altera nenhuma configuração e não adiciona limites de uso. Se algo parecer errado, verifique a versão e o buildId em Configurações, depois Sobre, mantenha os arquivos de log e relate o problema."
       }
+    }
+  },
+  "transcripts": {
+    "alignTitle": "Ajustar alinhamento temporal",
+    "zero": "Início da mídia verificado (ISO 8601 com fuso horário)",
+    "uncertainty": "Margem de erro estimada (ms)",
+    "continuous": "Verifiquei que a gravação é contínua a partir deste ponto.",
+    "clearAlignment": "Relacionar por tema",
+    "verified": "Referência temporal verificada pelo usuário",
+    "authorized": "Tenho permissão para baixar e processar esta gravação.",
+    "getCaptions": "Obter legendas no idioma original",
+    "getAudio": "Obter só o áudio",
+    "exportAudio": "Salvar cópia do áudio",
+    "recognizeDownloaded": "Transcrever áudio baixado",
+    "noExtractor": "O componente opcional yt-dlp está ausente. Você pode importar legendas ou mídia local.",
+    "youtubeManual": "Legendas enviadas ao YouTube",
+    "youtubeAutomatic": "Legendas automáticas do YouTube",
+    "engine": "Mecanismo de reconhecimento de fala",
+    "audio": "Áudio ou vídeo local",
+    "recognize": "Transcrever com o mecanismo selecionado",
+    "noEngine": "Esta compilação não inclui um mecanismo de reconhecimento local.",
+    "title": "Legendas de transmissões do YouTube",
+    "alignment": "Os tempos do vídeo e do chat ainda não foram verificados. Os relatórios conjuntos relacionam temas.",
+    "check": "Verificar gravação",
+    "import": "Importar SRT ou VTT",
+    "language": "Idioma das legendas (BCP 47)",
+    "track": "Faixa de legendas",
+    "noLocal": "Nenhuma legenda importada",
+    "local": "Importação local",
+    "subtitle": "Analisar legendas",
+    "joint": "Analisar chat e legendas",
+    "provider": "A análise usa o provedor de IA padrão. Confira a configuração e os preços antes de iniciar.",
+    "cancel": "Cancelar",
+    "retry": "Retomar",
+    "error": "A ação falhou. Verifique o arquivo, a configuração da IA e a rede antes de tentar novamente.",
+    "state": {
+      "live": "Ao vivo",
+      "processing": "Aguardando processamento da gravação",
+      "tracks": "Faixas de legenda listadas",
+      "noTracks": "Nenhuma faixa de legenda encontrada",
+      "temporary": "Falha temporária",
+      "rateLimited": "Limite de solicitações",
+      "restricted": "Acesso restrito",
+      "unavailable": "Gravação indisponível"
+    },
+    "automatic": "Automáticas",
+    "unknown": "Origem não verificada",
+    "job": {
+      "missing": "Nenhuma faixa correspondente",
+      "running": "Em andamento",
+      "failed": "Falhou",
+      "cancelled": "Cancelado",
+      "complete": "Concluído"
     }
   }
 }

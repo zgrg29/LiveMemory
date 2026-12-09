@@ -1,4 +1,10 @@
 import {writeFileSync, rmSync} from 'node:fs';
+import {TranscriptAnalysis} from '../transcripts/analysis.mjs';
+import {ArchiveChecks} from '../transcripts/archive.mjs';
+import {ArchiveTransfers} from '../transcripts/youtube-transfer.mjs';
+import {SpeechJobs} from '../transcripts/speech.mjs';
+import {WhisperSpeechProvider} from '../transcripts/whisper.mjs';
+import {preservePreMigrationDatabase} from './pre-migration.mjs';
 import {join} from 'node:path';
 import {openDatabase, closeDatabase} from '../storage/database/connection.mjs';
 import {migrate} from '../storage/database/migrations/index.mjs';
@@ -150,6 +156,7 @@ export async function startServer({
     const db = openDatabase({file: paths.databaseFile});
     let migration;
     try {
+      preservePreMigrationDatabase(db, paths);
       migration = migrate(db, {now: now(), log: (record) => logger?.info(record)});
     } catch (error) {
       closeDatabase(db);
@@ -323,6 +330,10 @@ export async function startServer({
       credentialStore: providerCredentialStore
     });
     providerConfigStore.load();
+    const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl, now});
+    const archiveChecks = new ArchiveChecks({now});
+    const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache});
+    const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: [new WhisperSpeechProvider()]});
     const analysisRunner = new AnalysisRunner({
       db,
       paths,
@@ -351,6 +362,10 @@ export async function startServer({
       kick,
       kuaishou,
       monitoring,
+      transcriptAnalysis,
+      archiveChecks,
+      archiveTransfers,
+      speechJobs,
       providerConfigStore,
       analysisRunner,
       translationService,
@@ -371,6 +386,9 @@ export async function startServer({
     // Automatic analysis is an in-process task that also writes analysis rows;
     // abort it before the database is closed.
     try {
+      await instance.archiveTransfers?.shutdown();
+      await instance.speechJobs?.shutdown();
+      await instance.transcriptAnalysis?.shutdown();
       await instance.analysisRunner?.shutdown();
     } catch (error) {
       logger?.error({event: 'shutdown.analysis.failed', code: error?.code ?? 'unknown'});
@@ -439,6 +457,10 @@ export async function startServer({
     get kuaishou() { return runtime.kuaishou; },
     get monitoring() { return runtime.monitoring; },
     get providerConfigStore() { return runtime.providerConfigStore; },
+    get transcriptAnalysis() { return runtime.transcriptAnalysis; },
+    get archiveChecks() { return runtime.archiveChecks; },
+    get archiveTransfers() { return runtime.archiveTransfers; },
+    get speechJobs() { return runtime.speechJobs; },
     get analysisRunner() { return runtime.analysisRunner; },
     get translationService() { return runtime.translationService; },
     get maintenance() { return state.maintenance; },
@@ -617,6 +639,10 @@ export async function startServer({
     get kuaishou() { return runtime.kuaishou; },
     get monitoring() { return runtime.monitoring; },
     get providerConfigStore() { return runtime.providerConfigStore; },
+    get transcriptAnalysis() { return runtime.transcriptAnalysis; },
+    get archiveChecks() { return runtime.archiveChecks; },
+    get archiveTransfers() { return runtime.archiveTransfers; },
+    get speechJobs() { return runtime.speechJobs; },
     get analysisRunner() { return runtime.analysisRunner; },
     get translationService() { return runtime.translationService; },
     get runtime() { return runtime; },
