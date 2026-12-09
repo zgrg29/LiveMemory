@@ -70,8 +70,8 @@ test('a v9 database upgrades to v10 keeping every existing row', () => {
 
     const result = migrate(db, {now: T0 + 1000});
     assert.equal(result.from, 9);
-    assert.equal(result.to, 17);
-    assert.deepEqual(result.applied, [10, 11, 12, 13, 14, 15, 16, 17]);
+    assert.equal(result.to, 18);
+    assert.deepEqual(result.applied, [10, 11, 12, 13, 14, 15, 16, 17, 18]);
 
     for (const table of [
       'viewer_memories',
@@ -105,20 +105,20 @@ test('a v9 database upgrades to v10 keeping every existing row', () => {
     const index = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'idx_memory_facts_dedupe'").get();
     assert.match(index.sql, /WHERE status <> 'superseded'/);
 
-    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 17, to: 17, applied: []});
+    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 18, to: 18, applied: []});
   } finally {
     db.close();
   }
 });
 
-test('a fresh database creates the full schema at version 17', () => {
+test('a fresh database creates the full schema at version 18', () => {
   const db = openDatabase({memory: true});
   try {
     const result = migrate(db, {now: T0});
     assert.equal(result.from, 0);
-    assert.equal(result.to, 17);
-    assert.deepEqual(result.applied, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
-    assert.equal(currentSchemaVersion(db), 17);
+    assert.equal(result.to, 18);
+    assert.deepEqual(result.applied, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    assert.equal(currentSchemaVersion(db), 18);
     const viewerColumns = db.prepare('PRAGMA table_info(ai_job_memory_viewers)').all().map((row) => row.name);
     assert.ok(viewerColumns.includes('split_path'), 'recovery sub-batch path column is present');
     assert.ok(viewerColumns.includes('split_reason'), 'recovery split reason column is present');

@@ -185,7 +185,7 @@ test('a full backup is one file with a verified manifest, database and settings 
     const manifest = readBackupManifest(backupFile);
     assert.equal(manifest.format, 'livememory-backup');
     assert.equal(manifest.format_version, 1);
-    assert.equal(manifest.schema_version, 17);
+    assert.equal(manifest.schema_version, 18);
     assert.equal(manifest.contains_credentials, false);
     assert.ok(manifest.created_at);
     assert.ok(Array.isArray(manifest.excluded));

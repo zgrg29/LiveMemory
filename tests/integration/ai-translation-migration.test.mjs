@@ -38,8 +38,8 @@ test('v13 preserves existing analysis while adding translation and transcript ta
     );
 
     const result = migrate(db, {now: T0 + 1000});
-    assert.deepEqual(result, {from: 13, to: 17, applied: [14, 15, 16, 17]});
-    assert.equal(currentSchemaVersion(db), 17);
+    assert.deepEqual(result, {from: 13, to: 18, applied: [14, 15, 16, 17, 18]});
+    assert.equal(currentSchemaVersion(db), 18);
 
     for (const table of ['ai_translations', 'ai_translation_runs']) {
       assert.ok(
@@ -61,7 +61,7 @@ test('v13 preserves existing analysis while adding translation and transcript ta
       'ses_v13'
     );
     // Re-running is a no-op.
-    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 17, to: 17, applied: []});
+    assert.deepEqual(migrate(db, {now: T0 + 2000}), {from: 18, to: 18, applied: []});
   } finally {
     db.close();
   }

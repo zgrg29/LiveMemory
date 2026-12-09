@@ -1,6 +1,6 @@
 # 数据模型（DATA_MODEL）
 
-语音候选表、文件生命周期、时间锚和备份方案见 [S0 专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。独立 [S1 JSON 原型](LIVE_AUDIO_S1.md#结果接口与后续整合) 用 source offset 毫秒保留媒体时间及原始引擎输出。数据库 Schema 仍为 16。
+开发版 0.21.0-dev.3 使用 Schema 18。相对 Schema 17，新增可空的 `transcript_jobs.failure_json`，记录受控错误码、已知执行阶段和分段号，以及适用的 HTTP 状态。旧失败任务的诊断字段为空。原任务 ID、语言快照、计划哈希和 `transcript_job_parts` 缓存均保留。语音文件生命周期与时间锚见 [S0 专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。
 
 ## 2026-11-24：v0.19.4 缓存身份一致性
 
@@ -19,7 +19,7 @@ memory_fact_evidence 的真实 event_id 是跨任务去重依据，source_key �
 ai_translations / ai_translation_runs 不与 ai_jobs 状态耦合。进度更新中的 undefined 表示省略，不是 SQLite 参数值；显式 null 仍能清除对应可空字段。缓存、报告、Key、设置、客观计数不做迁移或重置。
 
 数据库：`<数据目录>/database/livememory.db`（SQLite，WAL）
-Schema 版本：**16**
+Schema 版本：**18（0.21.0-dev.3 开发版）**。正式版 0.20.0 使用 Schema 16。
 迁移入口：`src/storage/database/migrations/index.mjs`
 
 ## 1. 设计原则
