@@ -15,9 +15,13 @@ export class SpeechJobs {
     this.shuttingDown = false;
   }
 
+  engines() {
+    return [...this.providers.values()].filter(engine => engine.available()).map(engine => engine.id);
+  }
+
   state(sessionId) {
     return {
-      engines: [...this.providers.values()].filter(engine => engine.available()).map(engine => engine.id),
+      engines: this.engines(),
       job: this.results.get(sessionId) ?? null
     };
   }

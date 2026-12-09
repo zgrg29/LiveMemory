@@ -1,4 +1,5 @@
 import {api} from '../api.js';
+import {buildSpeechAnalysis} from './transcripts.js';
 import {createModal} from '../dialog.js';
 import {
   chip,
@@ -250,12 +251,6 @@ export const aiPage = {
     const scaleSummary = el('div', {className: 'def-list'});
     const identityWarning = el('div', {className: 'callout callout--warn', hidden: true, style: {marginTop: '12px'}});
     const scopeHint = el('div', {className: 'callout callout--neutral', hidden: true});
-    const settingsLink = el('button', {
-      className: 'button button--ghost button--small',
-      type: 'button',
-      text: t('ai.center.openSettings'),
-      onClick: () => ctx.navigate('/settings')
-    });
     const configWarning = el('div', {className: 'callout callout--warn', hidden: true});
     const configNotice = el('div', {className: 'callout callout--neutral', hidden: true});
 
@@ -264,6 +259,26 @@ export const aiPage = {
       type: 'button',
       text: t('ai.center.start')
     });
+
+    const chat = el('input', {type: 'checkbox', checked: true});
+    chat.checked = true;
+    const speech = el('input', {type: 'checkbox'});
+    const speechStatus = el('div');
+    const savedChat = chip(t('ai.center.saved.session'), 'accent');
+    savedChat.hidden = true;
+    const contentOptions = el('div', {className: 'field', hidden: true},
+      el('div', {className: 'label', text: t('transcripts.content')}),
+      el('div', {className: 'inline'},
+        el('label', {className: 'checkbox-row'}, chat, t('transcripts.chat')),
+        el('label', {className: 'checkbox-row'}, speech, t('transcripts.voice'))),
+      el('div', {className: 'inline'}, savedChat, speechStatus));
+    const chatSettings = el('div', {className: 'field'},
+      field(t('ai.center.scopeLabel'), scopeSelect), scopeHint,
+      el('div', {className: 'divider'}),
+      el('div', {className: 'small tertiary', text: t('ai.center.scaleTitle')}),
+      scaleSummary, identityWarning);
+    const speechSessions = new Map();
+    let speechAnalysis = null;
 
     const setupCard = el('section', {className: 'card'},
       el('div', {className: 'card-head'},
@@ -286,15 +301,10 @@ export const aiPage = {
         pricingSummary,
         configWarning,
         configNotice,
-        field(t('ai.center.scopeLabel'), scopeSelect),
-        scopeHint,
-        el('div', {className: 'divider'}),
-        el('div', {className: 'small tertiary', text: t('ai.center.scaleTitle')}),
-        scaleSummary,
-        identityWarning,
+        contentOptions,
+        chatSettings,
         el('div', {className: 'inline', style: {marginTop: '14px'}},
-          startButton,
-          settingsLink)));
+          startButton)));
 
     const statusCard = el('section', {className: 'card', hidden: true},
       el('div', {className: 'card-head'},
@@ -386,7 +396,29 @@ export const aiPage = {
       errorDetails);
 
     const reportHost = el('div', {className: 'report-host'});
-    container.append(setupCard, el('div', {style: {marginTop: '16px'}}, statusCard), reportHost);
+    const speechReports = el('div', {className: 'report-host'});
+    container.append(setupCard, el('div', {style: {marginTop: '16px'}}, statusCard), reportHost, speechReports);
+
+    function mountContentOptions() {
+      speechAnalysis = null;
+      savedChat.hidden = true;
+      chat.checked = true;
+      speech.checked = false;
+      const session = selectedSession();
+      contentOptions.hidden = session?.platform !== 'youtube' || session.simulated || session.status === 'live';
+      speechStatus.replaceChildren();
+      speechReports.replaceChildren();
+      if (!contentOptions.hidden) {
+        speechAnalysis = speechSessions.get(session.id);
+        if (!speechAnalysis) {
+          speechAnalysis = buildSpeechAnalysis(ctx, session, syncStartGate);
+          speechSessions.set(session.id, speechAnalysis);
+        }
+        speechStatus.append(speechAnalysis.node);
+        speechReports.append(speechAnalysis.reports);
+      }
+      syncStartGate();
+    }
 
     function selectedSession() {
       return sessions.find((session) => session.id === selectedId) ?? null;
@@ -423,7 +455,7 @@ export const aiPage = {
           : (config.capabilities?.session ? t('ai.v13.capability.session') : t('ai.v13.capability.untested'))}`
         : (providerLoadFailed ? t('ai.center.configLoadFailed') : t('ai.center.noConfigShort'));
       pricingSummary.textContent = config
-        ? `${t('ai.v13.price.status')}: ${priceText(ctx, config)}`
+        ? priceText(ctx, config)
         : '';
       configWarning.hidden = true;
       configWarning.textContent = '';
@@ -480,8 +512,12 @@ export const aiPage = {
     function syncStartGate() {
       const config = selectedConfig();
       const state = providerConfigState(config);
+      const withSpeech = !contentOptions.hidden && speech.checked;
+      chatSettings.hidden = withSpeech || (!contentOptions.hidden && !chat.checked);
       startButton.disabled = Boolean(busy)
-        || status?.running === true
+        || status?.status === 'running'
+        || Boolean(speechAnalysis?.running())
+        || (!contentOptions.hidden && !chat.checked && !speech.checked)
         || !state.usable;
     }
 
@@ -1089,6 +1125,7 @@ export const aiPage = {
       statusCard.hidden = !visible;
       if (!visible) {
         syncRequestTicker(false);
+        syncStartGate();
         return;
       }
       const running = current.status === 'running';
@@ -1098,7 +1135,7 @@ export const aiPage = {
       pauseButton.disabled = !running;
       pauseButton.textContent = t('ai.v13.run.pause');
       cancelButton.hidden = !running;
-      startButton.disabled = running;
+      syncStartGate();
       renderProgress(current);
       renderRequestDetail(current);
       renderSaved(current);
@@ -1223,6 +1260,7 @@ export const aiPage = {
       if (requestId !== reportEpoch || sessionId !== selectedId) return;
       clear(reportHost);
       reportController = null;
+      savedChat.hidden = !report?.report;
       if (!report) return;
       if (reportLocale === null) {
         reportLocale = report.displayLocale ?? report.reportLocale ?? null;
@@ -1318,6 +1356,11 @@ export const aiPage = {
         ctx.toast(t('ai.center.configNotUsable'), {tone: 'error'});
         return;
       }
+      if (!contentOptions.hidden && speech.checked) {
+        await speechAnalysis.start({mode: chat.checked ? 'joint' : 'subtitle', configId: config.id, locale});
+        return;
+      }
+      if (!contentOptions.hidden && !chat.checked) return;
       if (runScope !== 'session' && !memoryAllowed(config)) {
         ctx.toast(t('ai.v13.run.locked'), {tone: 'error'});
         return;
@@ -1403,6 +1446,8 @@ export const aiPage = {
     }
 
     startButton.addEventListener('click', startAnalysis);
+    chat.addEventListener('change', syncStartGate);
+    speech.addEventListener('change', syncStartGate);
     cancelButton.addEventListener('click', cancelAnalysis);
     pauseButton.addEventListener('click', pauseOrResume);
     recoveryPrimary.addEventListener('click', activateRecovery);
@@ -1423,6 +1468,7 @@ export const aiPage = {
     sessionSelect.addEventListener('change', async () => {
       selectedId = sessionSelect.value;
       status = null;
+      mountContentOptions();
       reportLocale = null;
       translationError = null;
       stopTranslationPoll();
@@ -1438,9 +1484,11 @@ export const aiPage = {
     });
 
     syncUrl();
+    mountContentOptions();
     renderAll();
     await Promise.all([refreshStatus(), refreshReport()]);
     return () => {
+      for (const analysis of speechSessions.values()) analysis.dispose();
       if (timer) window.clearTimeout(timer);
       stopTranslationPoll();
       syncRequestTicker(false);

@@ -2427,6 +2427,13 @@
   font-size: 12px;
 }
 
+.speech-report-summary {
+  display: list-item;
+  list-style-position: inside;
+  padding-bottom: var(--space-4);
+  cursor: pointer;
+}
+
 .report-host {
   margin-top: 20px;
 }

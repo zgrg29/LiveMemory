@@ -12,12 +12,24 @@ import {requireYouTubeSession, saveSubtitleCues, transcriptError} from './store.
 
 const execute = promisify(execFile);
 const EXTRACTOR_HASH = 'f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d';
+const LANGUAGE = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/;
 const MAX_AUDIO = 64 * 1024 * 1024;
 const ARGUMENTS = [
   '--ignore-config', '--no-plugin-dirs', '--no-js-runtimes', '--no-remote-components',
   '--no-playlist', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
   '--extractor-retries', '0', '--no-progress', '--no-cache-dir', '--abort-on-unavailable-fragments'
 ];
+
+export function originalAudioLanguage(reported, formats) {
+  const audio = formats.filter(format => format.vcodec === 'none' && format.acodec && format.acodec !== 'none');
+  const languages = items => [...new Set(items.map(format => format.language).filter(code => LANGUAGE.test(code ?? '')))];
+  const original = languages(audio.filter(format => /\boriginal\b/i.test(format.format_note ?? '')));
+  if (original.length) return original.length === 1 ? original[0] : null;
+  if (LANGUAGE.test(reported ?? '') && reported !== 'und') return reported;
+  const available = languages(audio);
+  if (available.length === 1) return available[0];
+  return audio.length && available.length === 0 ? 'und' : null;
+}
 
 function isHttps(url) {
   return url.protocol === 'https:' && !url.username && !url.password && !url.port;
@@ -42,7 +54,7 @@ async function transfer(url, destination, maximum, signal, timeout) {
     }
   });
   await pipeline(response.body, cap, createWriteStream(destination, {flags: 'wx'}), {signal});
-  if (!size) throw new Error('Empty media response');
+  return size;
 }
 export class ArchiveTransfers {
   constructor({db, cache, binary = isSea() ? join(dirname(process.execPath), 'yt-dlp.exe') : null}) {
@@ -84,17 +96,19 @@ export class ArchiveTransfers {
 
   start(id, {kind, language, authorized}) {
     const {videoId, status} = requireYouTubeSession(this.db, id);
+    const automatic = kind === 'auto' || kind === 'autoCaptions';
     if (this.closed || this.active || status === 'live') throw transcriptError('TRANSCRIPT_BUSY', 409);
     if (Date.now() < this.cooldown) throw transcriptError('TRANSCRIPT_RATE_LIMITED', 429);
-    if (authorized !== true || !['preferred', 'captions', 'audio'].includes(kind) || !this.state(id).enabled ||
-        typeof language !== 'string' || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/.test(language)) {
+    if (authorized !== true || !['preferred', 'captions', 'audio', 'auto', 'autoCaptions'].includes(kind) || !this.state(id).enabled ||
+        (!automatic && (typeof language !== 'string' || !LANGUAGE.test(language)))) {
       throw transcriptError('TRANSCRIPT_INVALID');
     }
     const controller = new AbortController();
-    const result = {kind: kind === 'preferred' ? 'captions' : kind, language, status: 'running'};
+    const result = {kind: automatic || kind === 'preferred' ? 'captions' : kind, language: automatic ? null : language, status: 'running'};
     if (this.results.size >= 64) this.results.delete(this.results.keys().next().value);
     this.results.set(id, result);
     const task = (async () => {
+      if (automatic) return this.run(id, videoId, 'captions', null, controller.signal, result, kind === 'auto');
       if (kind !== 'preferred') return this.run(id, videoId, kind, language, controller.signal);
       const cached = this.db.prepare(`
         SELECT 1 FROM session_transcripts WHERE session_id = ? AND language = ?
@@ -116,13 +130,13 @@ export class ArchiveTransfers {
       } else if ([404, 410].includes(error.status) || /\b404\b|video unavailable/i.test(diagnostics)) {
         result.status = 'unavailable';
       } else {
-        result.status = controller.signal.aborted ? 'cancelled' : (error.name === 'TimeoutError' || error.killed ? 'temporary' : 'failed');
+        result.status = controller.signal.aborted ? 'cancelled' : (['TimeoutError', 'TypeError'].includes(error.name) || error.killed ? 'temporary' : 'failed');
       }
     }).finally(() => { this.active = null; });
     this.active = {id, controller, task};
   }
 
-  async run(id, videoId, kind, language, signal) {
+  async run(id, videoId, kind, language, signal, automatic = null, allowAudio = false) {
     const work = await mkdtemp(join(this.cache, 'youtube-transfer-'));
     try {
       const binary = await readFile(this.binary);
@@ -143,11 +157,21 @@ export class ArchiveTransfers {
         if (text === 'NA' || !text) return null;
         return JSON.parse(text);
       };
+      if (automatic) {
+        const {stdout} = await invoke(['--skip-download', '--print', '%(language)j',
+          '--print', '%(formats.:.{language,format_note,acodec,vcodec})j']);
+        const [rawLanguage, rawFormats] = stdout.trim().split(/\r?\n/);
+        const reported = rawLanguage && rawLanguage !== 'NA' ? JSON.parse(rawLanguage) : null;
+        const formats = rawFormats && rawFormats !== 'NA' ? JSON.parse(rawFormats) : [];
+        language = originalAudioLanguage(reported, formats);
+        if (!language) return false;
+        automatic.language = language;
+      }
       if (kind === 'audio') {
         const previous = this.audioFile(id, language);
         if (existsSync(previous)) return true;
         await invoke([
-          '-f', `bestaudio[ext=m4a][protocol=https][language=${language}][filesize<=64M]`,
+          '-f', `bestaudio[ext=m4a][protocol=https][language=${language}${language === 'und' ? '?' : ''}][filesize<=64M]`,
           '--max-filesize', '64M', '--downloader', 'native', '--fixup', 'never',
           '-o', 'audio.%(ext)s'
         ]);
@@ -167,32 +191,37 @@ export class ArchiveTransfers {
         return true;
       }
 
-      let tracks = await metadata([
-        '--skip-download', '--write-subs', '--sub-langs', `^${language}$`, '--sub-format', 'vtt',
-        '--print', '%(requested_subtitles)j'
-      ]);
-      let track = tracks?.[language];
-      let source = 'youtubeManual';
-      if (!track) {
-        source = 'youtubeAutomatic';
-        const original = `${language}-orig`;
-        tracks = await metadata([
-          '--skip-download', '--write-auto-subs', '--sub-langs', `^${original}$`, '--sub-format', 'vtt',
+      for (const {flag, key, source} of [
+        {flag: '--write-subs', key: language, source: 'youtubeManual'},
+        {flag: '--write-auto-subs', key: `${language}-orig`, source: 'youtubeAutomatic'}
+      ]) {
+        const tracks = await metadata([
+          '--skip-download', flag, '--sub-langs', `^${key}$`, '--sub-format', 'vtt',
           '--print', '%(requested_subtitles)j'
         ]);
-        track = tracks?.[original];
+        const track = tracks?.[key];
+        if (track?.ext !== 'vtt') continue;
+        const url = new URL(track.url);
+        if (!isHttps(url) || url.hostname !== 'www.youtube.com' || url.pathname !== '/api/timedtext' ||
+            url.searchParams.get('v') !== videoId || url.searchParams.has('tlang') ||
+            url.searchParams.get('lang') !== language) throw new Error('Unexpected caption URL');
+        const file = join(work, `${source}.vtt`);
+        if (!await transfer(url, file, 4 * 1024 * 1024, signal, 20000)) continue;
+        const text = await readFile(file, 'utf8');
+        let cues;
+        try {
+          cues = parseSubtitles(text);
+        } catch {
+          continue;
+        }
+        signal.throwIfAborted();
+        saveSubtitleCues(this.db, id, {cues, language, source});
+        return true;
       }
-      if (!track || track.ext !== 'vtt') return false;
-      const url = new URL(track.url);
-      if (!isHttps(url) || url.hostname !== 'www.youtube.com' || url.pathname !== '/api/timedtext' ||
-          url.searchParams.get('v') !== videoId || url.searchParams.has('tlang') ||
-          url.searchParams.get('lang') !== language) throw new Error('Unexpected caption URL');
-      const path = join(work, 'subtitle.vtt');
-      await transfer(url, path, 4 * 1024 * 1024, signal, 20000);
-      const cues = parseSubtitles(await readFile(path, 'utf8'));
+      if (!automatic || !allowAudio) return false;
       signal.throwIfAborted();
-      saveSubtitleCues(this.db, id, {cues, language, source});
-      return true;
+      automatic.kind = 'audio';
+      return this.run(id, videoId, 'audio', language, signal);
     } finally {
       await rm(work, {recursive: true, force: true}).catch(() => {});
     }

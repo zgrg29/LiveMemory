@@ -107,7 +107,8 @@ export class TranscriptAnalysis {
     if (!['subtitle', 'joint'].includes(mode) || !Number.isSafeInteger(transcriptId)) {
       throw transcriptError('TRANSCRIPT_INVALID');
     }
-    const config = previous ? this.store.get(previous.provider_id) : this.store.getDefault();
+    const config = previous ? this.store.get(previous.provider_id)
+      : input.configId ? this.store.get(input.configId) : this.store.getDefault();
     if (!config || !this.store.secret(config.id)) throw transcriptError('TRANSCRIPT_PROVIDER', 409);
     const provider = providerFromConfig(config, {responseMode: 'non_streaming'});
     const plan = planTranscript(this.db, sessionId, transcriptId, mode, provider);

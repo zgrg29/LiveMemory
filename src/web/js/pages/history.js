@@ -1,6 +1,5 @@
 import {api} from '../api.js';
 import {TimelineChart} from '../chart.js';
-import {buildTranscriptCard} from './transcripts.js';
 import {openSessionMenu, sessionDisplayName} from '../session-actions.js';
 import {
   archivedChip,
@@ -766,10 +765,6 @@ async function renderDetail(container, ctx, sessionId, query) {
     el('div', {className: 'grid-2-equal', style: {marginTop: '16px'}}, aiCard, storageCard)
   );
 
-  if (session.platform === 'youtube' && !session.simulated) {
-    container.append(buildTranscriptCard(ctx, session));
-  }
-
   chart = new TimelineChart(canvas);
   chart.setLabelFormatter((timestamp) => formatTime(timestamp, ctx.locale));
   chart.setData(payload.timeline, {
@@ -851,7 +846,7 @@ function buildAiCard(ctx, session, report) {
       el('div', {className: 'callout callout--neutral'},
         el('div', {},
           el('div', {className: 'callout-title', text: t('ai.import.title')}),
-          el('div', {text: t('history.detail.aiPendingBody')}))),
+          el('div', {text: t('ai.center.stepSessionDesc')}))),
       el('div', {className: 'inline', style: {marginTop: '12px'}},
         el('button', {
           className: 'button button--secondary button--small',
@@ -863,8 +858,8 @@ function buildAiCard(ctx, session, report) {
     body = el('div', {},
       el('div', {className: 'callout'},
         el('div', {},
-          el('div', {className: 'callout-title', text: t('history.detail.aiPendingTitle')}),
-          el('div', {text: t('history.detail.aiPendingBody')}))),
+          el('div', {className: 'callout-title', text: t('history.detail.aiTitle')}),
+          el('div', {text: t('ai.center.stepSessionDesc')}))),
       el('div', {className: 'inline', style: {marginTop: '12px'}},
         el('button', {
           className: 'button button--secondary',

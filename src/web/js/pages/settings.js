@@ -333,8 +333,17 @@ export const settingsPage = {
     } catch {
       // Settings must still render if the optional provider service is down.
     }
+    const speechCard = el('section', {className: 'card'},
+      el('div', {className: 'card-head'},
+        el('h2', {className: 'card-title', text: t('transcripts.speechSettings')})),
+      el('div', {className: 'card-body'},
+        defRow(t('transcripts.speechSettings'), 'whisper.cpp'),
+        el('p', {className: 'small tertiary', text: t('transcripts.speechSettingsHint')})));
+    const speechInfo = await api.get('/api/speech/engines').catch(() => null);
+    if (!speechInfo?.engines.length) speechCard.querySelector('.card-body').append(
+      el('p', {className: 'small tertiary', text: t('transcripts.noEngine')}));
     const backupCard = renderBackupCard(ctx, {status: backupStatus});
-    grid.append(...[languageCard, aiOutputCard, themeCard, storageCard, providerCard, youtubeCard, dataLocationCard, backupCard, dangerCard, aboutCard].filter(Boolean));
+    grid.append(...[languageCard, aiOutputCard, themeCard, storageCard, providerCard, speechCard, youtubeCard, dataLocationCard, backupCard, dangerCard, aboutCard].filter(Boolean));
     return undefined;
   }
 };

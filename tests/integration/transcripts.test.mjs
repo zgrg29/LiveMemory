@@ -17,6 +17,17 @@ import {saveLocalSubtitles, updateAlignment} from '../../src/transcripts/store.m
 import {planTranscript, TranscriptAnalysis} from '../../src/transcripts/analysis.mjs';
 import {archiveMetadata, ArchiveChecks} from '../../src/transcripts/archive.mjs';
 
+import {originalAudioLanguage} from '../../src/transcripts/youtube-transfer.mjs';
+
+test('archive language selection prefers original audio and rejects unknown multilingual metadata', () => {
+  const audio = (language, note) => ({language, format_note: note, vcodec: 'none', acodec: 'aac'});
+  assert.equal(originalAudioLanguage('en', [audio('en', 'dubbed'), audio('ja', 'original')]), 'ja');
+  assert.equal(originalAudioLanguage(null, [audio('ja'), audio('ja')]), 'ja');
+  assert.equal(originalAudioLanguage(null, [audio('en'), audio('ja')]), null);
+  assert.equal(originalAudioLanguage(null, [audio(null)]), 'und');
+  assert.equal(originalAudioLanguage(null, []), null);
+});
+
 const VIDEO_ID = 'abcdefghijk';
 const VTT = 'WEBVTT\n\n01:00:00.001 --> 01:00:01.000\n主播说小明喜欢某游戏';
 const config = {id: 'fixture', providerId: 'openai', modelId: 'fixture', protocol: 'openai',

@@ -736,6 +736,11 @@ export function buildRoutes() {
     },
     {
       method: 'GET',
+      path: '/api/speech/engines',
+      handler: ({res, deps}) => sendJson(res, 200, {engines: deps.speechJobs.engines()})
+    },
+    {
+      method: 'GET',
       path: '/api/sessions/:id/transcripts',
       handler: ({res, params, deps}) => {
         const session = requireYouTubeSession(deps.db, params.id);
@@ -788,7 +793,7 @@ export function buildRoutes() {
       path: '/api/sessions/:id/transcripts/analyze',
       handler: async ({req, res, params, deps}) => {
         const body = await readJsonBody(req);
-        const jobId = deps.transcriptAnalysis.start(params.id, body, newTaskAiLocale(deps));
+        const jobId = deps.transcriptAnalysis.start(params.id, body, newTaskAiLocale(deps, body.locale));
         sendJson(res, 202, {jobId});
       }
     },

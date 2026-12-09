@@ -610,4 +610,4 @@ Windows バイナリには `src/platforms/douyin/vendor/` にある **AGPL-3.0**
 
 ## YouTube 字幕开发版
 
-YouTube 历史直播新增字幕导入、获准归档字幕或音轨获取、本地识别及独立直播内容报告。开发版用途、独立数据目录、授权和操作步骤见 [YouTube 字幕使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。正式下载仍以发布页为准。
+YouTube 历史直播可在 AI 分析中心选择观众弹幕、直播语音内容或两者。程序在授权后准备直播语音，并将报告保存在对应场次。开发版用途、独立数据目录、授权和操作步骤见 [YouTube 字幕使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。正式下载仍以发布页为准。
