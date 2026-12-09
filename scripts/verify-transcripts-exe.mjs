@@ -96,11 +96,12 @@ try {
     assert.equal(captions.transfer.job.status, 'complete');
     const track = captions.tracks.find(item => item.source === 'youtubeAutomatic' && item.language === 'ja');
     assert.ok(track?.cueCount > 0);
+    console.log(JSON.stringify({youtubeCaptions: 'pass', automaticCues: track.cueCount}));
     await call('/transfer', {kind: 'audio', language: 'ja', authorized: true});
     const audio = await waitFor(async () => {
       const result = await call('', undefined, 'GET');
       return result.transfer.job?.status !== 'running' && result;
-    });
+    }, 240000);
     assert.equal(audio.transfer.job.status, 'complete');
     const download = await fetch(url + path + '/audio?language=ja', {headers: {cookie}});
     assert.equal(download.status, 200);

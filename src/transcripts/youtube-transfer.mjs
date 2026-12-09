@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {existsSync, createReadStream, createWriteStream} from 'node:fs';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {mkdtemp, readFile, readdir, rename, rm, stat, writeFile} from 'node:fs/promises';
+import {mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {isSea} from 'node:sea';
@@ -15,7 +15,7 @@ const EXTRACTOR_HASH = 'f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d
 const MAX_AUDIO = 64 * 1024 * 1024;
 const ARGUMENTS = [
   '--ignore-config', '--no-plugin-dirs', '--no-js-runtimes', '--no-remote-components',
-  '--no-playlist', '--compat-options', 'prefer-legacy-http-handler', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
+  '--no-playlist', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
   '--extractor-retries', '0', '--no-progress', '--no-cache-dir', '--abort-on-unavailable-fragments'
 ];
 
@@ -146,18 +146,22 @@ export class ArchiveTransfers {
       if (kind === 'audio') {
         const previous = this.audioFile(id, language);
         if (existsSync(previous)) return true;
-        const format = await metadata([
+        await invoke([
           '-f', `bestaudio[ext=m4a][protocol=https][language=${language}][filesize<=64M]`,
-          '--skip-download', '--print', '%(.{url,vcodec,acodec,ext,filesize,language})j'
+          '--max-filesize', '64M', '--downloader', 'native', '--fixup', 'never',
+          '-o', 'audio.%(ext)s'
         ]);
-        if (!format || format.vcodec !== 'none' || !format.acodec || format.ext !== 'm4a' ||
-            format.language !== language || Number(format.filesize) > MAX_AUDIO) return false;
-        const url = new URL(format.url);
-        if (!isHttps(url) || !url.hostname.endsWith('.googlevideo.com') || url.pathname !== '/videoplayback') {
-          throw new Error('Unexpected audio origin');
-        }
         const file = join(work, 'audio.m4a');
-        await transfer(url, file, MAX_AUDIO, signal, 120000);
+        const size = existsSync(file) ? (await stat(file)).size : 0;
+        if (size < 12 || size > MAX_AUDIO) return false;
+        const handle = await open(file, 'r');
+        try {
+          const header = Buffer.alloc(12);
+          await handle.read(header, 0, header.length, 0);
+          if (header.toString('ascii', 4, 8) !== 'ftyp') throw new Error('Invalid audio container');
+        } finally {
+          await handle.close();
+        }
         signal.throwIfAborted();
         await rename(file, previous);
         return true;
