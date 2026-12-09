@@ -13,7 +13,7 @@
 
 Build `da6631fbf3dd` 已核实来自 Tag 对应源码。公开下载与本地 `dist/LiveMemory.exe` 一致。真实商业 API、人工 UAC、干净 Windows 和 SmartScreen 验收待完成。
 
-**2026-12-09 语音专题状态**：正式发布仍为 v0.20.0。独立开发版 0.21.0-dev.2 使用 Schema 17，统一 YouTube 历史场次的弹幕、语音和联合分析。历史详情保留场次跳转，真实人工字幕、无字幕归档、延迟归档和完整长音轨仍待验证。见 [说明](YOUTUBE_TRANSCRIPTS.md) 与 [测试计划](TEST_PLAN.md)。
+**2026-12-09 语音专题状态**：正式发布仍为 v0.20.0。独立开发版 0.21.0-dev.2（Build `c75d3453c372`）使用 Schema 17，统一 YouTube 历史场次的弹幕、语音和联合分析。历史详情保留场次跳转，真实人工字幕、无字幕归档、延迟归档和完整长音轨仍待验证。见 [说明](YOUTUBE_TRANSCRIPTS.md) 与 [测试计划](TEST_PLAN.md)。
 
 > 本节只做摘要；详细证据在 §0.61 与 `docs/RELEASE_HISTORY.md`。若本节与后文冲突，
 > 以代码、Git/Release 事实与 `docs/RELEASE_HISTORY.md` 为准，并立即修正本节。

@@ -26,5 +26,5 @@ Start-Process -FilePath 'D:\LiveMemory\dist\LiveMemory-0.21.0-dev.2.exe' -Argume
 
 ## 开发版组件
 
-- [LiveMemory Windows 开发版](../dist/LiveMemory-0.21.0-dev.2.exe)
+- [LiveMemory Windows 开发版](../dist/LiveMemory-0.21.0-dev.2.exe)，Build ID `c75d3453c372`，源码 `0f742ee`。SHA-256 为 `48bdc1dfd33aacadfa811f08c538ad402c21be6009e4b057a3396a552b589489`。
 - 同目录的 [yt-dlp Windows 伴随组件](../dist/yt-dlp.exe) 为官方 2026.10.26 版本，独立按其发布条款分发。SHA-256 为 `f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d`。发布包含 GPLv3+ 代码。见 [上游许可](https://github.com/yt-dlp/yt-dlp#licensing) 和 [对应发布](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26)。
