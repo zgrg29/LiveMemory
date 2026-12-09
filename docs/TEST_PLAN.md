@@ -2533,3 +2533,13 @@ node scripts/verify-tiktok-local-ws.mjs --room-id 7706695538414062349 --minutes 
   SHA-256 `285cfd82…2957f`、`requireAdministrator`；`verify-exe` **11/11**、
   `verify-help-exe` **14/14**、`verify-ai-token-exe` **16/16**。
   `dist/LiveMemory.exe` 已同步为同一 0.18.0 产物（`build/LiveMemory-0.18.0.exe` 保留同哈希副本）。
+
+## 开发版实测结果
+
+- 构建 `69525b7c7e92`（源代码 `45c8d8e`，0.21.0-dev.1）验证 Manifest 为 `requireAdministrator`。自动验收在只调整 Manifest 的 asInvoker 副本和隔离库执行。新版和原正式版的 SHA-256 分别为 `1e127bf4f171599b711c77680ff77c7a6b39ffca8638a10c85cc56b1c54aaca2` 和 `43b16d6462aa3d1fe703d343aa27a17074c08c0bae603cc1c38e382907784b77`。
+- EXE 功能测试通过会话 Cookie、无 Cookie 拒绝、Schema 16→17 备份、SRT 导入去重、真实归档候选检查、3,101 条日语自动字幕、34,514,915 B 独立音频、15 秒真实授权片段 Whisper 转录 3 条。独立音轨的完整性和解码由同一样本的 FFmpeg 长音轨对照核验，转录引擎全量长测待做。
+- Windows 便携提取器下载字幕时，原生 HTTP 路径出现连接超时；从同一已获准元数据由 LiveMemory 的 HTTPS 客户端读取正文后通过。媒体用便携提取器的音频专用格式，禁用修复程序及外部解码器。全段内置 HTTPS 下载曾首字节超时，便携提取器原生下载通过。
+- 正式 v0.20.0 库在无活动 sidecar 时只读复制到测试区，副本 `quick_check=ok`。仅副本升级，Session、events、viewers、viewer_memories、memory_facts、ai_results 六张表行数一致。副本验收后清理。
+- Chrome 新卡排版在展示可选提取器和语音控件的情况下分两轮覆盖十语言各 1280px 亮色、390px 暗色，20 条记录均无卡片或页面横向溢出。独立轮次通过真实页面导入和 B/C 操作，AI Provider 为模拟。连续多次切换浏览器测试导航发生过超时，分批补测通过。
+- YouTube.js 18.3.0 匿名对照在真实样本得到页面信息，但字幕调用失败，伴随上游解析器结构提示。官方字幕下载依赖编辑权限和 OAuth，此版不启用。现有直接运行轨道来源采用已验的免登录伴随提取器。
+- 打包提交 45c8d8e 全量 Node 回归 1,401 通过、0 失败、2 跳过（真实 Credential Manager opt-in），412.53 秒。Windows 通用 EXE 冒烟 11/11。初跑曾遇启动解包路径 ACL，以独立测试应用目录复跑完成。
