@@ -1,5 +1,9 @@
 # YouTube 直播语音分析开发版
 
+[0.21.0-dev.4 Windows EXE](../dist/LiveMemory-0.21.0-dev.4.exe) 与 [yt-dlp 伴随组件](../dist/yt-dlp.exe) 同目录。Build `0ab4b15a735c`，源码 `01fab7c`，SHA-256 `15ec813fb520bf63e77d91b3857091c1bb9919da8b436bf7b308f96009f78090`，Manifest `requireAdministrator`。
+
+0.21.0-dev.4 使用当前统一报告显示已分析来源，语音只引用保存的原始字幕，不分析声学或视频画面。旧版摘要成功记录可以在历史中查看。
+
 [0.21.0-dev.3 Windows EXE](../dist/LiveMemory-0.21.0-dev.3.exe) 使用现有同目录 [yt-dlp 伴随组件](../dist/yt-dlp.exe)。Build `5ae810853c3e`，源码提交 `0f7ba81`，SHA-256 `609a033df394881c393ee74ad183cdff0221f2e6fd0425eba5a6695469f14750`。该 EXE 的 Manifest 为 `requireAdministrator`。
 
 0.21.0-dev.3 在失败卡片显示已知阶段、原因和缓存进度。「继续」沿用已有分段和原语言快照，「重试」处理尚无已保存分段的任务，完成后确认重新分析才追加修订。Schema 17 任务升级到 Schema 18 后保留原记录。旧版没有保存的异常细节无法恢复。诊断日志只记录任务 ID、受控错误码、阶段、分段号及适用的 HTTP 状态。
