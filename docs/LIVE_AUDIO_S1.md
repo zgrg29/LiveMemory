@@ -1,5 +1,7 @@
 # Windows CPU 离线语音 · S1 验证
 
+> 2026-12-09：下文的后续阶段编号为历史方案。S1/S1.1 实测和未完成项保留，当前从 [S1.2 YouTube 归档研究](LIVE_AUDIO_S12.md) 继续；分期见 [路线图](ROADMAP.md)。
+
 此文记录原型、可重复步骤和实际证据。直播接入与既有系统的整合设计见 [S0](LIVE_AUDIO_RESEARCH.md)。S1 工具在 [research/speech-s1](../research/speech-s1)，使用开发环境 Python 3.13。原型在独立进程中调用 FFmpeg 与识别引擎，结果仅写给定文件。发布产品继续采用 Windows SEA，原型未进入主进程或应用依赖。
 
 ## 复现
