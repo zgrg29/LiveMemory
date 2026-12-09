@@ -2699,6 +2699,8 @@
     "batchStage": "AI 分析の区間 {n}",
     "savedParts": "検証済みの分析区間を {n}/{total} 件保存済み。",
     "retryingOutput": "自動で再試行中",
+    "mergeProgress": "要約の第 {level} 階層、{done}/{total} ノード · 過去の要約 {reused} 件を再利用 · レポート項目 {modules}/5",
+    "recentRejection": "直近の応答エラー · {diagnostic}",
     "analysisUsage": "このバージョンの記録はリクエスト {requests} 回、自動再試行 {retries} 回です。中間要約を {merges} 件保存済みです。",
     "outputLimit": "AI の応答が出力上限に達し、途中で切れました。",
     "planChanged": "分析計画が変更されました。続けるには元のモデルと設定に戻してください。",

@@ -2699,6 +2699,8 @@
     "batchStage": "AI 分段 {n}",
     "savedParts": "已儲存 {n}/{total} 個有效分析分段。",
     "retryingOutput": "正在自動重試",
+    "mergeProgress": "摘要第 {level} 層，{done}/{total} 個節點 · 重用 {reused} 個舊摘要 · 報告模組 {modules}/5",
+    "recentRejection": "最近一次回應遭拒 · {diagnostic}",
     "analysisUsage": "本版本記錄 {requests} 次請求及 {retries} 次自動重試。已儲存 {merges} 個中間彙整。",
     "outputLimit": "AI 回應達到輸出上限，內容遭截斷。",
     "planChanged": "分析計畫已變更。請恢復原模型與設定後繼續。",

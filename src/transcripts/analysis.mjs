@@ -7,29 +7,11 @@ import {requireYouTubeSession, transcriptError} from './store.mjs';
 import {buildSessionAnalysisReport} from '../analytics/ai/report.mjs';
 import {chatKnowledge, fusionCandidates, sections, speechSchema, validateFusion, validateSpeech} from './knowledge.mjs';
 import {structuredResponse} from './response.mjs';
+import {groupByBudget as chunks, legacySummaryInputs, reduceSpeechSummaries, selectSpeechSections} from './reduction.mjs';
 
 const REPORT_SCHEMA = {type: 'object', properties: {summary: {type: 'string'}},
   required: ['summary'], additionalProperties: false};
-const MAX_CHUNKS = 256;
-
-function chunks(records, budget) {
-  const result = [];
-  let items = [];
-  let bytes = 2;
-  for (const record of records) {
-    const size = Buffer.byteLength(JSON.stringify(record)) + 1;
-    if (size > budget - 2) throw transcriptError('TRANSCRIPT_INPUT_LIMIT', 413);
-    if (bytes + size > budget) {
-      result.push(items);
-      items = [];
-      bytes = 2;
-    }
-    items.push(record);
-    bytes += size;
-  }
-  if (items.length) result.push(items);
-  return result;
-}
+const MAX_CHUNKS = 2048;
 
 export function planTranscript(db, sessionId, transcriptId, mode, provider) {
   const row = db.prepare('SELECT cues_json FROM session_transcripts WHERE session_id = ? AND id = ?')
@@ -99,10 +81,12 @@ export class TranscriptAnalysis {
         j.created_at AS createdAt,
         (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= 0 AND p.part < j.total) AS completed,
         (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= j.total) AS intermediates,
+        (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -5) AS rejectionJson,
         (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -4) AS usageJson
       FROM transcript_jobs j WHERE j.session_id = ? ORDER BY j.created_at DESC, j.rowid DESC
-    `).all(sessionId).map(({failureJson, usageJson, ...job}) => ({
+    `).all(sessionId).map(({failureJson, usageJson, rejectionJson, ...job}) => ({
       ...job, failure: JSON.parse(failureJson), usage: JSON.parse(usageJson),
+      recentRejection: JSON.parse(rejectionJson)?.at(-1) ?? null,
       progress: this.running.get(job.id)?.progress ?? null
     }));
   }
@@ -244,29 +228,28 @@ export class TranscriptAnalysis {
         ]
       };
       if (structured) {
-        const allowedCues = new Set(input.captions
-          ? input.captions.map(cue => cue.seq)
-          : input.digests.flatMap(digest => sections.flatMap(section => digest[section].flatMap(item => item.cues))));
-        const validate = value => {
-          const knowledge = validateSpeech(value, allowedCues);
-          if (!final && Buffer.byteLength(JSON.stringify(knowledge)) > digestBytes) {
-            throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
-          }
-          return knowledge;
-        };
+        const allowedCues = new Set(input.captions.map(cue => cue.seq));
+        const validate = value => validateSpeech(value, allowedCues);
         if (cached) {
           try {
             return validate(JSON.parse(cached.digest));
           } catch {
-            // A changed input invalidates downstream reductions, while other
-            // independent caption batches remain reusable.
-            this.save('DELETE FROM transcript_job_parts WHERE job_id = ? AND (part = ? OR part >= ? OR part = -3)',
-              id, key, Math.max(plan.parts.length, key));
+            // Keep the cached value until a replacement passes validation.
           }
         }
         const knowledge = await structuredResponse({provider, request, validate, progress, recordAttempt});
-        this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)',
-          id, key, JSON.stringify(knowledge));
+        this.db.exec('BEGIN IMMEDIATE');
+        try {
+          this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)
+            ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, key, JSON.stringify(knowledge));
+          // Legacy aggregates have positional keys without an input hash.
+          this.save('DELETE FROM transcript_job_parts WHERE job_id = ? AND ((part >= ? AND part < 1000000) OR part = -3)',
+            id, plan.parts.length);
+          this.db.exec('COMMIT');
+        } catch (error) {
+          this.db.exec('ROLLBACK');
+          throw error;
+        }
         return knowledge;
       }
       const answer = await callProvider(provider, request);
@@ -298,7 +281,27 @@ export class TranscriptAnalysis {
         digests.push(await summarize(part, key++, plan.parts.length === 1));
       }
       location.stage = progress.stage = 'merge';
-      while (digests.length > 1) {
+      if (structured && digests.length > 1) {
+        const read = part => this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = ?')
+          .get(id, part)?.digest;
+        const {summaries, reused} = legacySummaryInputs(digests, plan.budget, read);
+        progress.reused = reused;
+        progress.modulesCompleted = 0;
+        const selected = selectSpeechSections(digests, plan.parts.flatMap(part =>
+          part.captions.map(({seq, startMs, endMs}) => ({seq, startMs, endMs}))), progress);
+        const summary = await reduceSpeechSummaries({summaries, budget: plan.budget, provider, locale, location,
+          progress, recordAttempt, read, request: {
+            apiKey: this.store.secret(provider.configId), fetchImpl: this.fetchImpl, signal,
+            responseFormat: provider.supportsStructuredOutputs ? 'json_schema'
+              : provider.providerId === 'deepseek' ? 'json_object' : 'none',
+            sessionId: providerSessionId('transcript-summary', id)
+          }, write: (part, digest) => this.save(`
+            INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)
+            ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, part, digest)});
+        progress.modulesCompleted++;
+        digests = [{summary, ...selected}];
+      }
+      while (!structured && digests.length > 1) {
         const groups = chunks(digests, plan.budget);
         if (groups.length >= digests.length) throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
         const merged = [];
@@ -313,14 +316,25 @@ export class TranscriptAnalysis {
     }
     location.stage = progress.stage = 'merge';
     delete location.part;
+    delete location.level;
     delete progress.part;
+    delete progress.level;
     let fusion = null;
     if (chatResultId) {
       const saved = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -3').get(id);
-      fusion = saved ? JSON.parse(saved.digest)
-        : await this.fuse({id, knowledge, chatResultId, provider, locale, signal, budget: plan.budget, progress, recordAttempt});
-      if (!saved) this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -3, ?)',
-        id, JSON.stringify(fusion));
+      if (saved) {
+        try {
+          const chat = chatKnowledge(this.db, chatResultId);
+          if (chat) fusion = validateFusion(JSON.parse(saved.digest), fusionCandidates(knowledge, chat));
+        } catch {
+          // Replace an invalid cached fusion after a verified response.
+        }
+      }
+      if (!fusion) {
+        fusion = await this.fuse({id, knowledge, chatResultId, provider, locale, signal, budget: plan.budget, progress, recordAttempt});
+        this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -3, ?)
+          ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(fusion));
+      }
     }
     location.stage = progress.stage = 'save';
     const report = structured ? JSON.stringify({format: 'speech-v1', ...knowledge, chatResultId, fusion}) : knowledge;
@@ -378,18 +392,28 @@ export class TranscriptAnalysis {
   attemptRecorder(id, provider, location, progress) {
     const saved = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -4').get(id);
     const stats = saved ? JSON.parse(saved.digest) : {requests: 0, retries: 0, inputTokens: 0, outputTokens: 0};
+    const rejections = JSON.parse(this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -5')
+      .get(id)?.digest ?? '[]');
     return (attempt, response, error) => {
-      stats.requests++;
-      stats.retries += attempt;
-      stats.inputTokens += response.usage?.inputTokens ?? 0;
-      stats.outputTokens += response.usage?.outputTokens ?? 0;
-      progress.retries += attempt;
+      if (response) {
+        stats.inputTokens += response.usage?.inputTokens ?? 0;
+        stats.outputTokens += response.usage?.outputTokens ?? 0;
+      } else {
+        stats.requests++;
+        stats.retries += attempt;
+        progress.retries += attempt;
+      }
       this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)
         ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(stats));
-      if (error) this.logger?.warn({
-        event: 'transcript.attemptRejected', jobId: id, ...location, attempt: attempt + 1,
-        providerId: provider.providerId, code: error.code, ...error.diagnostic
-      });
+      if (error) {
+        const rejection = {...location, at: this.now(), attempt: attempt + 1,
+          providerId: provider.providerId, code: error.code, ...error.diagnostic};
+        rejections.push(rejection);
+        if (rejections.length > 32) rejections.shift();
+        this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -5, ?)
+          ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(rejections));
+        this.logger?.warn({event: 'transcript.attemptRejected', jobId: id, ...rejection});
+      }
     };
   }
 

@@ -2699,6 +2699,8 @@
     "batchStage": "AI segment {n}",
     "savedParts": "{n}/{total} validated analysis segments saved.",
     "retryingOutput": "Retrying automatically",
+    "mergeProgress": "Summary level {level}, {done}/{total} nodes · {reused} prior summaries reused · {modules}/5 report modules",
+    "recentRejection": "Last rejected response · {diagnostic}",
     "analysisUsage": "This version recorded {requests} requests and {retries} automatic retries. {merges} intermediate summaries saved.",
     "outputLimit": "The AI response was cut off at the output limit.",
     "planChanged": "The analysis plan changed. Restore the original model and settings to continue.",

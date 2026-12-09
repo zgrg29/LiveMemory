@@ -2699,6 +2699,8 @@
     "batchStage": "Segment IA {n}",
     "savedParts": "{n}/{total} segments d’analyse validés et enregistrés.",
     "retryingOutput": "Nouvelle tentative automatique en cours",
+    "mergeProgress": "Synthèse de niveau {level}, {done}/{total} nœuds · {reused} synthèses réutilisées · modules du rapport {modules}/5",
+    "recentRejection": "Dernière réponse rejetée · {diagnostic}",
     "analysisUsage": "Cette version a enregistré {requests} requêtes et {retries} nouvelles tentatives automatiques. {merges} résumés intermédiaires sont conservés.",
     "outputLimit": "La réponse IA a été tronquée à la limite de sortie.",
     "planChanged": "Le plan d’analyse a changé. Rétablissez le modèle et les réglages d’origine pour continuer.",

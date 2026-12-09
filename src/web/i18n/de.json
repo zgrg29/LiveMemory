@@ -2699,6 +2699,8 @@
     "batchStage": "KI-Abschnitt {n}",
     "savedParts": "{n}/{total} geprüfte Analysesegmente gespeichert.",
     "retryingOutput": "Automatischer Neuversuch läuft",
+    "mergeProgress": "Zusammenfassungsebene {level}, {done}/{total} Knoten · {reused} frühere Zusammenfassungen wiederverwendet · Berichtsmodule {modules}/5",
+    "recentRejection": "Zuletzt abgelehnte Antwort · {diagnostic}",
     "analysisUsage": "Diese Version hat {requests} Anfragen und {retries} automatische Neuversuche erfasst. {merges} Zwischenzusammenfassungen gespeichert.",
     "outputLimit": "Die KI-Antwort wurde wegen des Ausgabelimits abgeschnitten.",
     "planChanged": "Der Analyseplan hat sich geändert. Verwende das ursprüngliche Modell und die ursprünglichen Einstellungen, um fortzufahren.",

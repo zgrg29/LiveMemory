@@ -9,9 +9,10 @@ const FINISH_REASONS = new Set(['stop', 'length', 'content_filter', 'tool_calls'
 export async function structuredResponse({provider, request, validate, progress, recordAttempt}) {
   const input = request.messages.at(-1);
   let messages = request.messages;
-  let maxTokens = 1800;
+  let maxTokens = request.maxTokens ?? 1800;
   for (let attempt = 0; attempt < 2; attempt++) {
     request.signal.throwIfAborted();
+    recordAttempt(attempt);
     let answer;
     try {
       answer = await callProvider(provider, {...request, messages, maxTokens});
@@ -21,7 +22,7 @@ export async function structuredResponse({provider, request, validate, progress,
       }
       const parsed = extractJsonObject(answer.text);
       if (!parsed) throw transcriptError('AUTO_INVALID_JSON');
-      const result = validate(normalizeSpeech(parsed));
+      const result = validate(request.responseSchema === speechSchema ? normalizeSpeech(parsed) : parsed);
       recordAttempt(attempt, answer);
       progress.retrying = false;
       return result;
@@ -50,16 +51,16 @@ export async function structuredResponse({provider, request, validate, progress,
         await sleepWithSignal(Math.max(750, error.retryAfterMs ?? 0), request.signal);
         continue;
       }
-      if (truncated && (provider.providerId === 'deepseek' || provider.contextLength >= 16000)) maxTokens = 2400;
+      if (request.retryMaxTokens) maxTokens = request.retryMaxTokens;
+      else if (truncated && (provider.providerId === 'deepseek' || provider.contextLength >= 16000)) maxTokens = 2400;
       const issue = error.validation ? ` (${error.validation.code} ${error.validation.path})` : '';
       const instruction = `Correct the previous response: ${truncated ? 'output truncated' : error.code}${issue}. ` +
         'Keep the same evidence and claims that are supported. Remove unsupported claims. ' +
-        'Return only the corrected JSON. Keep entries concise and use [] for sections without relevant evidence.';
-      const exact = `${instruction} JSON schema: ${JSON.stringify(speechSchema)}`;
+        'Return only the corrected JSON and keep the response concise.';
+      const exact = `${instruction} JSON schema: ${JSON.stringify(request.responseSchema)}`;
       const full = [...request.messages, {role: 'assistant', content: answer?.text ?? ''}, {role: 'user', content: exact}];
-      const fits = provider.providerId === 'deepseek' ||
-        Buffer.byteLength(JSON.stringify(full)) + maxTokens + 128 < (provider.contextLength ?? 8192);
-      messages = answer?.text && fits ? full : [
+      const fits = Buffer.byteLength(JSON.stringify(full)) + maxTokens + 128 < (provider.contextLength ?? 8192);
+      messages = !request.compactRepair && answer?.text && fits ? full : [
         {...request.messages[0], content: `${request.messages[0].content} ${instruction}`}, input
       ];
     }

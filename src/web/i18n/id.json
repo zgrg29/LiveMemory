@@ -2699,6 +2699,8 @@
     "batchStage": "Segmen AI {n}",
     "savedParts": "{n}/{total} segmen analisis tervalidasi telah disimpan.",
     "retryingOutput": "Sedang mencoba ulang secara otomatis",
+    "mergeProgress": "Ringkasan tingkat {level}, {done}/{total} simpul · {reused} ringkasan lama digunakan kembali · modul laporan {modules}/5",
+    "recentRejection": "Respons terakhir yang ditolak · {diagnostic}",
     "analysisUsage": "Versi ini mencatat {requests} permintaan dan {retries} percobaan ulang otomatis. {merges} ringkasan sementara tersimpan.",
     "outputLimit": "Respons AI terpotong karena mencapai batas keluaran.",
     "planChanged": "Rencana analisis berubah. Pulihkan model dan pengaturan semula untuk melanjutkan.",

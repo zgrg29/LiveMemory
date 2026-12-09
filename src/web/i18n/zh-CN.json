@@ -2699,6 +2699,8 @@
     "batchStage": "AI 分段 {n}",
     "savedParts": "已保存 {n}/{total} 个有效分析分段。",
     "retryingOutput": "正在自动重试",
+    "mergeProgress": "摘要第 {level} 层，{done}/{total} 个节点 · 复用 {reused} 个旧汇总 · 报告模块 {modules}/5",
+    "recentRejection": "最近一次响应被拒绝 · {diagnostic}",
     "analysisUsage": "本版本记录 {requests} 次请求、{retries} 次自动重试。已保存 {merges} 个中间汇总。",
     "outputLimit": "AI 响应达到输出上限，内容被截断。",
     "planChanged": "分析计划已改变。请恢复原模型和设置后继续。",

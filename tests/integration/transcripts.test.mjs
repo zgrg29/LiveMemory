@@ -259,7 +259,8 @@ test('structured speech repairs a reproduced cue-count violation and resumes aft
     const {messages} = JSON.parse(body);
     const input = JSON.parse(messages[1].content);
     const first = input.captions?.[0].seq;
-    const repair = messages.length > 2;
+    if (input.summaries) return response({summary: 'Merged example'});
+    const repair = messages.length > 2 || messages[0].content.includes('Correct the previous response');
     requests.push({first, repair});
     if (first === 1 && !repair) {
       // Real replay shape with invented text and IDs local to this fixture.
@@ -267,7 +268,7 @@ test('structured speech repairs a reproduced cue-count violation and resumes aft
         {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1, 2, 3, 4, 5]}
       ]});
     }
-    if (first === 1) assert.match(messages.at(-1).content, /SCHEMA_MAX_ITEMS topics\[0\]\.cues/);
+    if (first === 1) assert.match(messages.map(message => message.content).join(' '), /SCHEMA_MAX_ITEMS topics\[0\]\.cues/);
     if (first > 1 && !allowSecond) return response({summary: 'Example', topics: [
       {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1]}
     ]});

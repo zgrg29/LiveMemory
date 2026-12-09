@@ -2699,6 +2699,8 @@
     "batchStage": "Segmento de IA {n}",
     "savedParts": "{n}/{total} segmentos de análisis validados y guardados.",
     "retryingOutput": "Reintentando automáticamente",
+    "mergeProgress": "Resumen de nivel {level}, {done}/{total} nodos · {reused} resúmenes reutilizados · módulos del informe {modules}/5",
+    "recentRejection": "Última respuesta rechazada · {diagnostic}",
     "analysisUsage": "Esta versión registró {requests} solicitudes y {retries} reintentos automáticos. Se guardaron {merges} resúmenes intermedios.",
     "outputLimit": "La respuesta de IA alcanzó el límite de salida y se cortó.",
     "planChanged": "Cambió el plan de análisis. Restaura el modelo y los ajustes originales para continuar.",

@@ -68,6 +68,14 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     progress.textContent = message ? t(message, {n: analysis?.progress?.part}) : '';
     if (analysis) {
       progress.append(' · ', t('transcripts.savedParts', {n: analysis.completed, total: analysis.total}));
+      if (analysis.progress?.level) {
+        const {level, mergeCompleted, mergeTotal, reused, modulesCompleted} = analysis.progress;
+        progress.append(' · ', t('transcripts.mergeProgress', {level, done: mergeCompleted, total: mergeTotal, reused, modules: modulesCompleted}));
+      }
+      if (analysis.usage) {
+        progress.append(' · ', t('transcripts.analysisUsage',
+          {requests: analysis.usage.requests, retries: analysis.usage.retries, merges: analysis.intermediates}));
+      }
       if (analysis.progress?.retrying) progress.append(' · ', t('transcripts.retryingOutput'));
     }
     if (speech?.status === 'running' && speech.total) {
@@ -84,9 +92,8 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       const code = job.failure?.code ?? 'ANALYSIS_FAILED';
       const reason = code === 'TRANSCRIPT_OUTPUT_LIMIT' ? 'transcripts.outputLimit' : `ai.center.reason.${code}`;
       const stage = ANALYSIS_STAGES[job.failure?.stage];
-      const diagnostics = [job.id, job.failure?.code, job.failure?.validation?.code, job.failure?.validation?.path,
-        job.failure?.httpStatus ? `HTTP ${job.failure.httpStatus}` : '', job.failure?.finishReason]
-        .filter(Boolean).join(' · ');
+      const diagnostics = item => [item.code, item.part, item.validation?.code, item.validation?.path,
+        item.httpStatus ? `HTTP ${item.httpStatus}` : '', item.finishReason].filter(Boolean).join(' · ');
       const title = [t(`transcripts.${job.mode}`), formatDateTime(job.createdAt, ctx.locale),
         t(`transcripts.job.${job.status}`)].join(' · ');
       const track = data.tracks.find(item => item.id === job.transcriptId);
@@ -100,7 +107,9 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
               text: t('transcripts.savedParts', {n: job.completed, total: job.total})}) : null,
             job.usage ? el('p', {className: 'small tertiary', text: t('transcripts.analysisUsage',
               {requests: job.usage.requests, retries: job.usage.retries, merges: job.intermediates})}) : null,
-            failed ? el('p', {className: 'small tertiary', text: diagnostics}) : null,
+            failed ? el('p', {className: 'small tertiary', text: [job.id, diagnostics(job.failure ?? {})].join(' · ')}) : null,
+            failed && job.recentRejection ? el('p', {className: 'small tertiary',
+              text: t('transcripts.recentRejection', {diagnostic: diagnostics(job.recentRejection)})}) : null,
             job.mode === 'joint' && job.report ? el('p', {className: 'small tertiary',
               text: t(track?.mediaZeroUtcMs == null ? 'transcripts.alignment' : 'transcripts.verified')}) : null,
             job.status === 'running' ? button('transcripts.cancel', () =>

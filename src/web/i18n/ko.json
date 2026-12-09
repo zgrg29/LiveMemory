@@ -2699,6 +2699,8 @@
     "batchStage": "AI 분석 구간 {n}",
     "savedParts": "검증된 분석 구간 {n}/{total}개를 저장했습니다.",
     "retryingOutput": "자동 재시도 중",
+    "mergeProgress": "요약 {level}단계, 노드 {done}/{total}개 · 기존 요약 {reused}개 재사용 · 보고서 항목 {modules}/5",
+    "recentRejection": "최근 응답 검증 실패 · {diagnostic}",
     "analysisUsage": "이 버전에 요청 {requests}회, 자동 재시도 {retries}회가 기록되었습니다. 중간 요약 {merges}개를 저장했습니다.",
     "outputLimit": "AI 응답이 출력 한도에 도달해 잘렸습니다.",
     "planChanged": "분석 계획이 변경되었습니다. 계속하려면 원래 모델과 설정을 복원하세요.",
