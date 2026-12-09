@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Réanalyser les sources sélectionnées",
+    "sourceHelp": "La sélection détermine le traitement de cette exécution. Le rapport réutilise les résultats enregistrés. Combiner les sources peut entraîner des frais.",
+    "sentimentTitle": "Émotions exprimées et ambiance du direct",
+    "sentimentNote": "L’estimation repose sur les textes du chat et des sous-titres. Elle ne permet pas de déterminer le ton de la voix, le volume ou l’état intérieur.",
+    "clipNotice": "Les suggestions reposent sur le chat, les événements ou les sous-titres. LiveMemory n’a pas visionné la vidéo.",
+    "captionLanguage": "Langue des sous-titres : {locale}",
     "batchStage": "Segment IA {n}",
     "savedParts": "{n} résultats IA enregistrés pour cette tâche.",
     "outputLimit": "La réponse IA a été tronquée à la limite de sortie.",

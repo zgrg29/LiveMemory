@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Reanalisar as fontes selecionadas",
+    "sourceHelp": "A seleção define o que será processado agora. O relatório reutiliza resultados salvos. Combinar fontes pode gerar cobranças.",
+    "sentimentTitle": "Expressão emocional e ambiente da transmissão",
+    "sentimentNote": "A estimativa vem do texto do chat e das legendas. Não permite determinar o tom de voz, o volume ou o estado emocional real.",
+    "clipNotice": "As sugestões se baseiam no chat, nos eventos ou nas legendas. O LiveMemory não assistiu ao vídeo.",
+    "captionLanguage": "Idioma das legendas: {locale}",
     "batchStage": "Segmento de IA {n}",
     "savedParts": "{n} resultados de IA salvos para esta tarefa.",
     "outputLimit": "A resposta da IA foi cortada no limite de saída.",

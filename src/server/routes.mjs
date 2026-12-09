@@ -3,6 +3,7 @@ import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
 import {pipeline} from 'node:stream/promises';
 import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
+import {speechReport} from '../transcripts/knowledge.mjs';
 import {AppError, ERROR_CODES} from '../shared/errors.mjs';
 import {
   AI_OUTPUT_LOCALES,
@@ -2052,6 +2053,7 @@ export function buildRoutes() {
           providers: deps.providerConfigStore?.list() ?? []
         });
         if (!report) throw notFound(ERROR_CODES.SESSION_NOT_FOUND, 'errors.sessionNotFound');
+        if (report.session.platform === 'youtube') report.speech = speechReport(deps.db, params.id);
         sendJson(res, 200, report);
       }
     },

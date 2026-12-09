@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Analisis ulang sumber yang dipilih",
+    "sourceHelp": "Pilihan menentukan sumber yang diproses kali ini. Laporan memakai kembali hasil tersimpan. Penggabungan sumber dapat menimbulkan biaya.",
+    "sentimentTitle": "Ekspresi emosi dan suasana siaran",
+    "sentimentNote": "Perkiraan didasarkan pada teks chat dan subtitel. Teks tidak dapat memastikan nada suara, volume, atau keadaan batin.",
+    "clipNotice": "Saran didasarkan pada chat, peristiwa, atau subtitel. LiveMemory tidak menonton videonya.",
+    "captionLanguage": "Bahasa subtitel: {locale}",
     "batchStage": "Segmen AI {n}",
     "savedParts": "{n} hasil AI untuk tugas ini tersimpan.",
     "outputLimit": "Respons AI terpotong karena mencapai batas keluaran.",

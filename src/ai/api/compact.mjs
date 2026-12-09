@@ -8,7 +8,7 @@
 
 /**
  * Session answers are also assembled locally. The model may return only
- * `session_topics` (and optionally per-session viewer_profiles); task IDs,
+ * `session_topics`; task IDs,
  * protocol and session IDs are never trusted from the model.
  */
 export function buildSessionAnswerSchema(resultSchema) {
@@ -17,8 +17,7 @@ export function buildSessionAnswerSchema(resultSchema) {
     additionalProperties: false,
     required: ['session_topics'],
     properties: {
-      session_topics: resultSchema?.properties?.session_topics,
-      viewer_profiles: resultSchema?.properties?.viewer_profiles
+      session_topics: resultSchema?.properties?.session_topics
     }
   };
 }
@@ -232,7 +231,8 @@ export function buildAggregateFinalEnvelopeSchema(resultSchema, {limits = null} 
   };
 }
 
-export function assembleSessionAnswer({answer, manifest}) {  const topics = answer?.session_topics;
+export function assembleSessionAnswer({answer, manifest}) {
+  const topics = answer?.session_topics;
   if (!topics || typeof topics !== 'object' || Array.isArray(topics)) {
     return {
       ok: false,
@@ -240,7 +240,6 @@ export function assembleSessionAnswer({answer, manifest}) {  const topics = answ
       result: null
     };
   }
-  const profiles = Array.isArray(answer.viewer_profiles) ? answer.viewer_profiles : [];
   return {
     ok: true,
     issues: [],
@@ -257,7 +256,7 @@ export function assembleSessionAnswer({answer, manifest}) {  const topics = answ
       session_id: manifest.session_id,
       locale: manifest.locale,
       session_topics: topics,
-      viewer_profiles: profiles
+      viewer_profiles: []
     }
   };
 }

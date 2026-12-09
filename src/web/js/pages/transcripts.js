@@ -44,6 +44,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   let failure = '';
   let phase = '';
   let afterTransfer = null;
+  let latestReport = null;
 
   const running = () => acting || afterTransfer !== null || data?.transfer.job?.status === 'running'
     || data?.speech.job?.status === 'running' || data?.jobs.some(job => job.status === 'running');
@@ -56,18 +57,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     const analysis = data?.jobs.find(job => job.status === 'running');
     badges.replaceChildren(
       ...(data?.tracks.length ? [chip(t('transcripts.reusable'), 'accent')] : []),
-      ...['subtitle', 'joint'].flatMap(mode => {
-        const job = data?.jobs.find(item => item.mode === mode && item.report);
-        if (!job) return [];
-        return [button(`transcripts.${mode}`, () => {
-          const report = [...reports.querySelectorAll('details')].find(item => item.dataset.job === job.id);
-          if (report) {
-            report.open = true;
-            report.querySelector('summary')?.focus({preventScroll: true});
-            report.scrollIntoView({block: 'nearest'});
-          }
-        })];
-      }));
+      ...(latestReport ? [chip(t('transcripts.voice'), 'accent')] : []));
     const message = failure || phase || (
       analysis ? 'ai.center.running'
         : speech?.status === 'running' ? 'transcripts.recognizing'
@@ -78,7 +68,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       progress.append(` · ${speech.completed}/${speech.total}`);
     }
     progress.hidden = !progress.textContent;
-    onChange();
+    onChange(false);
   }
 
   function renderReports() {
@@ -92,11 +82,11 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
         t(`transcripts.job.${job.status}`)].join(' · ');
       const track = data.tracks.find(item => item.id === job.transcriptId);
       return el('section', {className: 'card'},
-        el('details', {attrs: {'data-job': job.id, open: open.has(String(job.id)) || failed}},
+        el('details', {attrs: {'data-job': job.id, open: open.has(String(job.id))}},
           el('summary', {className: 'card-head speech-report-summary', text: title}),
           el('div', {className: 'card-body'},
-            job.report ? el('div', {className: 'ai-body', text: job.report}) : null,
-            failed ? el('p', {text: [stage && t(stage, {n: job.failure.part}), t(reason)].filter(Boolean).join(' · ')}) : null,
+            job.report ? el('div', {className: 'ai-body', text: reportText(job.report)}) : null,
+            failed ? el('p', {text: [stage && t(stage, {n: job.failure?.part}), t(reason)].filter(Boolean).join(' · ')}) : null,
             !job.report && job.completed > 0 ? el('p', {className: 'small tertiary',
               text: t('transcripts.savedParts', {n: job.completed})}) : null,
             job.mode === 'joint' && job.report ? el('p', {className: 'small tertiary',
@@ -109,6 +99,16 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
               }
             })) : null)));
     }));
+  }
+
+  function reportText(value) {
+    try {
+      const report = JSON.parse(value);
+      if (report.format === 'speech-v1') return report.fusion?.summary ?? report.summary;
+    } catch {
+      // Earlier reports are plain text.
+    }
+    return value;
   }
 
   async function continuePreparation() {
@@ -153,6 +153,11 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     if (stopped) return;
     await continuePreparation();
     if (stopped) return;
+    const complete = data.jobs.find(job => reportText(job.report ?? '') !== (job.report ?? ''));
+    if (complete && complete.id !== latestReport) {
+      latestReport = complete.id;
+      onChange(true);
+    }
     renderReports();
   }
 
@@ -182,12 +187,12 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   void act(async () => {});
   return {
     node, reports, running,
+    hasReport: () => latestReport !== null,
     async start(input) {
       await act(async () => {
         if (!data) await refresh();
         const track = data.tracks[0];
-        const previous = data.jobs.find(job => job.mode === input.mode && job.transcriptId === track?.id);
-        const rerun = previous?.status === 'complete';
+        const rerun = input.rerun === true;
         if (!await confirmSpeech(ctx, Boolean(track), rerun)
             || stopped) return;
         if (track) {

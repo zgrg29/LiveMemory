@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "선택한 소스 다시 분석",
+    "sourceHelp": "선택 항목은 이번 분석 대상을 정합니다. 보고서는 저장된 결과를 재사용하며, 소스를 추가하면 결과를 통합하는 유료 요청이 발생할 수 있습니다.",
+    "sentimentTitle": "감정 표현과 방송 분위기",
+    "sentimentNote": "채팅과 자막의 글을 바탕으로 추정합니다. 목소리의 어조, 음량 또는 내면 상태는 판단할 수 없습니다.",
+    "clipNotice": "추천 구간은 채팅, 이벤트 또는 자막을 바탕으로 합니다. LiveMemory는 영상을 시청하지 않았습니다.",
+    "captionLanguage": "자막 언어: {locale}",
     "batchStage": "AI 분석 구간 {n}",
     "savedParts": "이 작업의 AI 결과 {n}개를 저장했습니다.",
     "outputLimit": "AI 응답이 출력 한도에 도달해 잘렸습니다.",

@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Reanalyse selected sources",
+    "sourceHelp": "Selections control this run. The report reuses saved knowledge. Adding a source may require a paid AI request to combine findings.",
+    "sentimentTitle": "Sentiment and broadcast atmosphere",
+    "sentimentNote": "Estimates come from written chat and captions. They cannot establish vocal tone, loudness, or anyone’s inner state.",
+    "clipNotice": "Suggestions come from chat, events, or captions. LiveMemory did not watch the video.",
+    "captionLanguage": "Caption language: {locale}",
     "batchStage": "AI segment {n}",
     "savedParts": "{n} AI results saved for this task.",
     "outputLimit": "The AI response was cut off at the output limit.",

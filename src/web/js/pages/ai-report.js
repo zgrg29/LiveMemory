@@ -41,6 +41,19 @@ function rangeText(ctx, startAt, endAt) {
   return `${formatDateTime(startAt, ctx.locale)} → ${formatDateTime(endAt, ctx.locale)}`;
 }
 
+function mediaTime(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(value => String(value).padStart(2, '0')).join(':');
+}
+
+function itemTime(ctx, item) {
+  if (Number.isFinite(item.mediaStartMs)) {
+    return `${ctx.t('transcripts.voice')} · ${mediaTime(item.mediaStartMs)} – ${mediaTime(item.mediaEndMs)}`;
+  }
+  return rangeText(ctx, item.startedAt, item.endedAt ?? item.startedAt);
+}
+
 function confidenceChip(t, confidence) {
   if (confidence === null || confidence === undefined) return null;
   if (Number(confidence) < 0.5) {
@@ -61,7 +74,9 @@ function renderEvidence(ctx, refs) {
     return el('div', {className: 'report-evidence-empty', text: t('ai.report.evidenceEmpty')});
   }
   const rows = refs.map((ref) => {
-    const time = ref.occurredAt ? formatTime(ref.occurredAt, ctx.locale, {seconds: true}) : '—';
+    const caption = Number.isFinite(ref.mediaMs);
+    const time = caption ? mediaTime(ref.mediaMs)
+      : ref.occurredAt ? formatTime(ref.occurredAt, ctx.locale, {seconds: true}) : '—';
     let body;
     if (!ref.available) {
       body = el('span', {className: 'report-evidence-unavailable', text: t('ai.report.evidenceUnavailable')});
@@ -75,7 +90,8 @@ function renderEvidence(ctx, refs) {
     }
     return el('div', {className: 'report-evidence-row'},
       el('span', {className: 'report-evidence-time', text: time}),
-      el('span', {className: 'report-evidence-who', text: `${ref.displayName ?? '—'} · b${ref.batchIndex}:${ref.seq}`}),
+      el('span', {className: 'report-evidence-who', text: caption ? `${t('transcripts.voice')} · #${ref.seq}`
+        : `${ref.displayName ?? '—'} · b${ref.batchIndex}:${ref.seq}`}),
       body);
   });
   const wrapper = el('div', {className: 'report-evidence'}, rows);
@@ -113,7 +129,7 @@ function renderTopics(ctx, report) {
     dataset: {topicIndex: String(index)}
   },
     el('div', {className: 'report-topic-head'},
-      el('span', {className: 'report-topic-time', text: rangeText(ctx, topic.startedAt, topic.endedAt)}),
+      el('span', {className: 'report-topic-time', text: itemTime(ctx, topic)}),
       el('span', {className: 'report-topic-title', text: topic.title}),
       confidenceChip(t, topic.confidence),
       evidenceChip(t, topic.evidence)),
@@ -133,14 +149,17 @@ function renderSentiment(ctx, report) {
     return emptyState({title: t('ai.report.sentimentEmpty'), glyph: '·'});
   }
   return el('div', {className: 'report-sentiment'},
-    el('div', {className: 'report-note', text: t('ai.report.sentimentNote')}),
+    el('div', {className: 'report-note', text: t(report.hasSpeech ? 'transcripts.sentimentNote' : 'ai.report.sentimentNote')}),
     report.sentiment.map((entry) => el('div', {className: 'report-sentiment-row'},
-      el('span', {className: 'report-sentiment-time', text: entry.at ? formatTime(entry.at, ctx.locale, {seconds: true}) : '—'}),
-      chip(t(`ai.report.tone.${entry.tone}`), entry.tone === 'negative' ? 'warn' : (entry.tone === 'positive' ? 'accent' : 'neutral')),
+      el('span', {className: 'report-sentiment-time', text: Number.isFinite(entry.mediaStartMs) ? itemTime(ctx, entry)
+        : entry.at ? formatTime(entry.at, ctx.locale, {seconds: true}) : '—'}),
+      Number.isFinite(entry.mediaStartMs) ? confidenceChip(t, entry.confidence)
+        : chip(t(`ai.report.tone.${entry.tone}`), entry.tone === 'negative' ? 'warn' : (entry.tone === 'positive' ? 'accent' : 'neutral')),
       el('span', {className: 'report-sentiment-note', text: entry.note}),
       entry.sampleSize !== null ? chip(t('live.top.messages', {n: formatInteger(entry.sampleSize, ctx.locale)}), 'neutral') : null,
       entry.lowConfidence ? chip(`${t('ai.report.lowConfidence')} · ${percent(entry.confidence)}`, 'warn') : null,
-      entry.evidenceNote ? el('span', {className: 'small tertiary', text: entry.evidenceNote}) : null)));
+      entry.evidenceNote ? el('span', {className: 'small tertiary', text: entry.evidenceNote}) : null,
+      entry.refs?.length ? renderEvidence(ctx, entry.refs) : null)));
 }
 
 function renderDisputes(ctx, report) {
@@ -150,7 +169,7 @@ function renderDisputes(ctx, report) {
   }
   return el('div', {className: 'report-topics'}, report.disputes.map((entry) => el('div', {className: 'report-topic'},
     el('div', {className: 'report-topic-head'},
-      el('span', {className: 'report-topic-time', text: rangeText(ctx, entry.startedAt, entry.endedAt ?? entry.startedAt)}),
+      el('span', {className: 'report-topic-time', text: itemTime(ctx, entry)}),
       el('span', {className: 'report-topic-title', text: entry.title || entry.summary}),
       confidenceChip(t, entry.confidence),
       evidenceChip(t, entry.evidence)),
@@ -160,7 +179,7 @@ function renderDisputes(ctx, report) {
         el('div', {className: 'report-subhead', text: t('ai.report.viewpoints')}),
         el('ul', {className: 'report-list'}, entry.viewpoints.map((view) => el('li', {text: view}))))
       : null,
-    entry.note ? el('div', {className: 'report-note', text: entry.note}) : null,
+    entry.note && entry.note !== entry.summary ? el('div', {className: 'report-note', text: entry.note}) : null,
     evidenceWarnings(ctx, entry.refs),
     renderEvidence(ctx, entry.refs))));
 }
@@ -173,50 +192,21 @@ function renderHighlights(ctx, report) {
   return el('div', {},
     el('div', {className: 'callout callout--neutral report-clip-notice'},
       el('div', {className: 'callout-title', text: t('ai.report.clipNoticeTitle')}),
-      el('div', {text: t('ai.report.clipNotice')})),
+      el('div', {text: t(report.hasSpeech ? 'transcripts.clipNotice' : 'ai.report.clipNotice')})),
     el('div', {className: 'report-highlights'}, report.highlights.map((entry) => el('div', {className: 'report-highlight'},
       el('div', {className: 'report-topic-head'},
-        el('span', {className: 'report-topic-time', text: rangeText(ctx, entry.startedAt, entry.endedAt)}),
+        el('span', {className: 'report-topic-time', text: itemTime(ctx, entry)}),
         el('span', {className: 'report-topic-title', text: entry.title || t('ai.report.clipSuggestion')}),
         confidenceChip(t, entry.confidence),
         evidenceChip(t, entry.evidence)),
       el('div', {className: 'report-highlight-row'},
         el('span', {className: 'report-subhead', text: t('ai.report.why')}),
         el('span', {className: 'report-text', text: entry.reason})),
-      el('div', {className: 'report-highlight-row'},
+      entry.clipSuggestion ? el('div', {className: 'report-highlight-row'},
         el('span', {className: 'report-subhead', text: t('ai.report.clipSuggestion')}),
-        el('span', {className: 'report-text', text: entry.clipSuggestion})),
+        el('span', {className: 'report-text', text: entry.clipSuggestion})) : null,
       evidenceWarnings(ctx, entry.refs),
       renderEvidence(ctx, entry.refs)))));
-}
-
-function renderViewerProfiles(ctx, viewerProfiles) {
-  const t = ctx.t;
-  if (!viewerProfiles || viewerProfiles.count === 0) {
-    return emptyState({
-      title: t('ai.report.viewerProfilesNone'),
-      body: t('ai.report.viewerProfilesNoneBody'),
-      glyph: '·'
-    });
-  }
-  return el('div', {className: 'report-profiles'},
-    el('div', {className: 'report-note', text: t('ai.report.viewerProfilesNote')}),
-    el('div', {className: 'report-note'}, t('ai.report.viewerProfilesCount', {
-      count: formatInteger(viewerProfiles.count, ctx.locale),
-      low: formatInteger(viewerProfiles.lowConfidence, ctx.locale)
-    })),
-    viewerProfiles.items.map((profile) => el('div', {className: 'report-profile'},
-      el('div', {className: 'report-topic-head'},
-        el('span', {className: 'report-topic-title', text: profile.nickname || profile.viewerId}),
-        profile.nickname ? el('span', {className: 'small tertiary mono', text: profile.viewerId}) : null,
-        confidenceChip(t, profile.confidence)),
-      profile.summary ? el('p', {className: 'report-text', text: profile.summary}) : null,
-      profile.interests.length > 0
-        ? el('div', {className: 'report-chips'}, profile.interests.map((interest) => chip(
-          `${interest.topic} · ${t(`ai.report.${interest.evidence}`)}`,
-          interest.strength === 'stable' ? 'accent' : 'neutral'
-        )))
-        : null)));
 }
 
 /**
@@ -317,7 +307,7 @@ function renderReportBody(ctx, report) {
         : el('div', {className: 'small tertiary', text: t('ai.report.summaryEmpty')})
     }),
     sectionCard(t('ai.report.topicsTitle'), {body: renderTopics(ctx, report)}),
-    sectionCard(t('ai.report.sentimentTitle'), {body: renderSentiment(ctx, report)}),
+    sectionCard(t(report.hasSpeech ? 'transcripts.sentimentTitle' : 'ai.report.sentimentTitle'), {body: renderSentiment(ctx, report)}),
     sectionCard(t('ai.report.disputesTitle'), {body: renderDisputes(ctx, report)}),
     sectionCard(t('ai.report.highlightsTitle'), {body: renderHighlights(ctx, report)}));
 }
@@ -570,6 +560,25 @@ export function renderAnalysisReport(ctx, payload, {
 } = {}) {
   const t = ctx.t;
   if (!payload) return null;
+  if (payload.speech) {
+    const speech = payload.speech;
+    return {
+      node: el('section', {className: 'report', id: 'ai-report'},
+        el('div', {className: 'report-head'}, el('div', {},
+          el('h2', {className: 'report-title', text: t('ai.report.title')}),
+          el('div', {className: 'inline'}, chip(t('transcripts.voice'), 'accent'),
+            speech.chatResultId ? chip(t('transcripts.chat'), 'accent') : null),
+          el('p', {className: 'small tertiary', text: [
+            formatDateTime(speech.createdAt, ctx.locale),
+            t('transcripts.captionLanguage', {locale: localeName(t, speech.language)}),
+            t('ai.report.languageSource', {locale: localeName(t, speech.locale)})
+          ].join(' · ')}),
+          speech.chatResultId ? el('p', {className: 'small tertiary', text: t('transcripts.alignment')}) : null)),
+        renderReportBody(ctx, {...speech.report, hasSpeech: true}),
+        sectionCard(t('ai.report.longTermProfilesTitle'), {body: renderLongTermProfiles(ctx, payload.longTermProfiles)})),
+      updateTranslation() {}
+    };
+  }
   const head = el('div', {className: 'report-head'},
     el('div', {},
       el('div', {className: 'report-title-row'},
@@ -666,9 +675,6 @@ export function renderAnalysisReport(ctx, payload, {
 
   if (payload.report) {
     nodes.push(renderReportBody(ctx, payload.report));
-    nodes.push(sectionCard(t('ai.report.viewerProfilesTitle'), {
-      body: renderViewerProfiles(ctx, payload.viewerProfiles)
-    }));
     nodes.push(sectionCard(t('ai.report.longTermProfilesTitle'), {
       body: renderLongTermProfiles(ctx, payload.longTermProfiles)
     }));

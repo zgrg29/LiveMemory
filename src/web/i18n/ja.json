@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "選択した情報源を再分析",
+    "sourceHelp": "選択項目は今回の処理対象です。レポートは保存済みの知見を再利用します。情報源の追加時には有料の統合リクエストが発生する場合があります。",
+    "sentimentTitle": "感情表現と配信の雰囲気",
+    "sentimentNote": "チャットと字幕の文字表現から推定します。声の調子、音量、内心は判断できません。",
+    "clipNotice": "候補はチャット、イベント、字幕に基づきます。LiveMemory は映像を視聴していません。",
+    "captionLanguage": "字幕言語：{locale}",
     "batchStage": "AI 分析の区間 {n}",
     "savedParts": "このタスクの AI 結果を {n} 件保存しました。",
     "outputLimit": "AI の応答が出力上限に達し、途中で切れました。",

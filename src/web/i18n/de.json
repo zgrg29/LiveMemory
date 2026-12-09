@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Ausgewählte Quellen erneut analysieren",
+    "sourceHelp": "Die Auswahl bestimmt, was jetzt verarbeitet wird. Der Bericht verwendet gespeicherte Ergebnisse erneut. Das Zusammenführen von Quellen kann Kosten verursachen.",
+    "sentimentTitle": "Gefühlsausdruck und Stimmung im Stream",
+    "sentimentNote": "Die Schätzung beruht auf Chattext und Untertiteln. Stimmklang, Lautstärke oder innere Verfassung lassen sich daraus nicht ableiten.",
+    "clipNotice": "Vorschläge beruhen auf Chat, Ereignissen oder Untertiteln. LiveMemory hat das Video nicht angesehen.",
+    "captionLanguage": "Untertitelsprache: {locale}",
     "batchStage": "KI-Abschnitt {n}",
     "savedParts": "{n} KI-Teilergebnisse gespeichert.",
     "outputLimit": "Die KI-Antwort wurde wegen des Ausgabelimits abgeschnitten.",

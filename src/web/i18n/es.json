@@ -2690,6 +2690,12 @@
     }
   },
   "transcripts": {
+    "rerunSelected": "Volver a analizar las fuentes seleccionadas",
+    "sourceHelp": "La selección determina qué se procesa ahora. El informe reutiliza los resultados guardados. Combinar fuentes puede generar cargos.",
+    "sentimentTitle": "Expresión emocional y ambiente del directo",
+    "sentimentNote": "La estimación se basa en los textos del chat y los subtítulos. No permite determinar el tono de voz, el volumen ni el estado emocional real.",
+    "clipNotice": "Las sugerencias se basan en el chat, los eventos o los subtítulos. LiveMemory no ha visto el vídeo.",
+    "captionLanguage": "Idioma de los subtítulos: {locale}",
     "batchStage": "Segmento de IA {n}",
     "savedParts": "Se guardaron {n} resultados de IA de esta tarea.",
     "outputLimit": "La respuesta de IA alcanzó el límite de salida y se cortó.",

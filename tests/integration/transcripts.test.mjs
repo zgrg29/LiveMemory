@@ -8,7 +8,10 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {openDatabase, closeDatabase} from '../../src/storage/database/connection.mjs';
 import {migrate} from '../../src/storage/database/migrations/index.mjs';
-import {seedSession, addBroadcaster} from '../helpers/ai-fixtures.mjs';
+import {seedSession, addBroadcaster, readBatchPackage, makeBatchResult} from '../helpers/ai-fixtures.mjs';
+import {createAnalysisJob} from '../../src/ai/export/job.mjs';
+import {importAnalysisResult} from '../../src/ai/import/importer.mjs';
+import {speechReport} from '../../src/transcripts/knowledge.mjs';
 import {createTempDir} from '../helpers/temp-dir.mjs';
 import {createPaths, ensureDirectories} from '../../src/server/paths.mjs';
 import {preservePreMigrationDatabase} from '../../src/server/pre-migration.mjs';
@@ -162,6 +165,79 @@ test('DeepSeek transcript retry resumes the same job and preserves finished segm
   assert.equal(service.start(id, {jobId: job}, 'en'), job);
   assert.deepEqual(service.list(id).map(({status, locale, failure}) => ({status, locale, failure})),
     [{status: 'complete', locale: 'ja', failure: null}]);
+});
+
+test('structured speech survives a failed thematic fusion and reuses source knowledge on retry', async t => {
+  const temp = createTempDir();
+  const db = openDatabase({memory: true});
+  t.after(() => {db.close(); temp.cleanup();});
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID, messageCount: 3});
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text: VTT, language: 'ja'});
+  const memoryState = () => ['viewer_memories', 'memory_jobs'].map(table => db.prepare(`SELECT * FROM ${table}`).all());
+  const before = memoryState();
+  const answer = {summary: '语音中的游戏话题', topics: [
+    {title: '游戏', description: '主播提到游戏', confidence: 0.8, cues: [1]}
+  ], sentiment: [], disputes: [], highlights: []};
+  const requests = [];
+  let truncate = true;
+  const model = {...config, contextLength: 24000};
+  const service = new TranscriptAnalysis({db, store: {...store, getDefault: () => model, get: () => model},
+    fetchImpl: async (_url, options) => {
+      const {messages} = JSON.parse(options.body);
+      const input = JSON.parse(messages.at(-1).content);
+      requests.push(input);
+      if (input.captions) {
+        assert.match(messages[0].content, /zh-CN.*track language is ja/);
+        return response(answer);
+      }
+      if (truncate) return new Response(JSON.stringify({choices: [{finish_reason: 'length', message: {content: ''}}]}));
+      const speechRef = input.topics.find(item => item.source === 'speech').ref;
+      const chatRef = input.topics.find(item => item.source === 'chat').ref;
+      return response({...answer, summary: '主播与观众都谈到了游戏', topics: [
+        {...answer.topics[0], cues: [speechRef, chatRef]}
+      ]});
+    }});
+  const input = {mode: 'subtitle', structured: true, transcriptId};
+  const first = service.start(id, input, 'zh-CN');
+  await service.running.get(first).task;
+  const speech = speechReport(db, id);
+  assert.equal(speech.id, first);
+  assert.equal(speech.language, 'ja');
+  assert.equal(speech.report.topics[0].mediaStartMs, 3600001);
+  assert.match(speech.report.topics[0].refs[0].content, /小明/);
+  assert.deepEqual(memoryState(), before);
+
+  const created = await createAnalysisJob({db, sessionId: id, locale: 'zh-CN', exportsDir: temp.dir});
+  const {manifest, messages, viewers} = readBatchPackage(temp.dir, created.packages[0]);
+  const chat = makeBatchResult(manifest, messages, viewers, {viewer_profiles: []});
+  assert.equal(importAnalysisResult({db, text: JSON.stringify(chat), source: 'paste'}).duplicate, false);
+  const afterChat = memoryState();
+  assert.ok(afterChat[0].every(viewer => viewer.summary === null));
+  const second = service.start(id, input, 'zh-CN');
+  await service.running.get(second).task;
+  assert.deepEqual(service.list(id).find(job => job.id === second).failure,
+    {stage: 'merge', code: 'TRANSCRIPT_OUTPUT_LIMIT'});
+  assert.equal(speechReport(db, id).id, first);
+  assert.deepEqual(memoryState(), afterChat);
+  truncate = false;
+  assert.equal(service.start(id, {jobId: second}, 'en'), second);
+  await service.running.get(second).task;
+  const fused = speechReport(db, id);
+  assert.equal(fused.id, second);
+  assert.equal(fused.locale, 'zh-CN');
+  assert.ok(fused.chatResultId);
+  assert.ok(fused.report.topics[0].refs.some(ref => ref.mediaMs === 3600001));
+  assert.ok(fused.report.topics[0].refs.some(ref => ref.occurredAt > 0));
+  assert.equal(requests.filter(item => item.captions).length, 1);
+  assert.deepEqual(memoryState(), afterChat);
+  const rerun = service.start(id, {...input, rerun: true}, 'zh-CN');
+  await service.running.get(rerun).task;
+  assert.equal(speechReport(db, id).id, rerun);
+  assert.equal(speechReport(db, id).chatResultId, fused.chatResultId);
+  assert.equal(requests.filter(item => item.captions).length, 2);
+  assert.deepEqual(memoryState(), afterChat);
 });
 
 test('window budgets and verified anchors are independent of recording time', () => {

@@ -263,6 +263,7 @@ export const aiPage = {
     const chat = el('input', {type: 'checkbox', checked: true});
     chat.checked = true;
     const speech = el('input', {type: 'checkbox'});
+    const rerunSources = el('input', {type: 'checkbox'});
     const speechStatus = el('div');
     const savedChat = chip(t('ai.center.saved.session'), 'accent');
     savedChat.hidden = true;
@@ -271,6 +272,8 @@ export const aiPage = {
       el('div', {className: 'inline'},
         el('label', {className: 'checkbox-row'}, chat, t('transcripts.chat')),
         el('label', {className: 'checkbox-row'}, speech, t('transcripts.voice'))),
+      el('label', {className: 'checkbox-row'}, rerunSources, t('transcripts.rerunSelected')),
+      el('p', {className: 'small tertiary', text: t('transcripts.sourceHelp')}),
       el('div', {className: 'inline'}, savedChat, speechStatus));
     const chatSettings = el('div', {className: 'field'},
       field(t('ai.center.scopeLabel'), scopeSelect), scopeHint,
@@ -278,6 +281,7 @@ export const aiPage = {
       el('div', {className: 'small tertiary', text: t('ai.center.scaleTitle')}),
       scaleSummary, identityWarning);
     const speechSessions = new Map();
+    const pendingSpeech = new Map();
     let speechAnalysis = null;
 
     const setupCard = el('section', {className: 'card'},
@@ -396,7 +400,9 @@ export const aiPage = {
       errorDetails);
 
     const reportHost = el('div', {className: 'report-host'});
-    const speechReports = el('div', {className: 'report-host'});
+    const speechHistory = el('div');
+    const speechReports = el('details', {className: 'report-host', hidden: true},
+      el('summary', {text: t('nav.history')}), speechHistory);
     container.append(setupCard, el('div', {style: {marginTop: '16px'}}, statusCard), reportHost, speechReports);
 
     function mountContentOptions() {
@@ -404,18 +410,24 @@ export const aiPage = {
       savedChat.hidden = true;
       chat.checked = true;
       speech.checked = false;
+      rerunSources.checked = false;
       const session = selectedSession();
       contentOptions.hidden = session?.platform !== 'youtube' || session.simulated || session.status === 'live';
       speechStatus.replaceChildren();
-      speechReports.replaceChildren();
+      speechHistory.replaceChildren();
+      speechReports.hidden = contentOptions.hidden;
+      speechReports.open = false;
       if (!contentOptions.hidden) {
         speechAnalysis = speechSessions.get(session.id);
         if (!speechAnalysis) {
-          speechAnalysis = buildSpeechAnalysis(ctx, session, syncStartGate);
+          speechAnalysis = buildSpeechAnalysis(ctx, session, reportChanged => {
+            syncStartGate();
+            if (reportChanged && selectedId === session.id) void refreshReport();
+          });
           speechSessions.set(session.id, speechAnalysis);
         }
         speechStatus.append(speechAnalysis.node);
-        speechReports.append(speechAnalysis.reports);
+        speechHistory.append(speechAnalysis.reports);
       }
       syncStartGate();
     }
@@ -512,12 +524,13 @@ export const aiPage = {
     function syncStartGate() {
       const config = selectedConfig();
       const state = providerConfigState(config);
-      const withSpeech = !contentOptions.hidden && speech.checked;
-      chatSettings.hidden = withSpeech || (!contentOptions.hidden && !chat.checked);
+      chatSettings.hidden = !contentOptions.hidden && !chat.checked;
       startButton.disabled = Boolean(busy)
         || status?.status === 'running'
         || Boolean(speechAnalysis?.running())
         || (!contentOptions.hidden && !chat.checked && !speech.checked)
+        || (!contentOptions.hidden && chat.checked && !speech.checked && !savedChat.hidden
+          && !rerunSources.checked && runScope !== 'memory')
         || !state.usable;
     }
 
@@ -1231,12 +1244,20 @@ export const aiPage = {
           timer = window.setTimeout(refreshStatus, 1500);
         } else if (TERMINAL.has(current.status)) {
           await refreshReport();
+          await continueSpeech(sessionId, current);
         }
       } catch {
         if (requestId !== statusEpoch || sessionId !== selectedId) return;
         statusText.textContent = t('ai.v13.run.pollFailed');
         if (status?.running) timer = window.setTimeout(refreshStatus, 2500);
       }
+    }
+
+    async function continueSpeech(sessionId, current) {
+      const next = pendingSpeech.get(sessionId);
+      if (!next) return;
+      pendingSpeech.delete(sessionId);
+      if (current.sessionReportDone && selectedId === sessionId) await speechAnalysis?.start(next);
     }
 
     async function refreshReport() {
@@ -1261,6 +1282,7 @@ export const aiPage = {
       clear(reportHost);
       reportController = null;
       savedChat.hidden = !report?.report;
+      syncStartGate();
       if (!report) return;
       if (reportLocale === null) {
         reportLocale = report.displayLocale ?? report.reportLocale ?? null;
@@ -1356,11 +1378,16 @@ export const aiPage = {
         ctx.toast(t('ai.center.configNotUsable'), {tone: 'error'});
         return;
       }
-      if (!contentOptions.hidden && speech.checked) {
-        await speechAnalysis.start({mode: chat.checked ? 'joint' : 'subtitle', configId: config.id, locale});
+      const speechEnabled = !contentOptions.hidden;
+      const speechInput = {mode: 'subtitle', structured: true, configId: config.id, locale,
+        rerun: speech.checked && rerunSources.checked};
+      const reuseChat = speechEnabled && !savedChat.hidden && !rerunSources.checked && runScope !== 'memory';
+      if (speechEnabled && speech.checked && (!chat.checked || reuseChat)) {
+        await speechAnalysis.start(speechInput);
         return;
       }
       if (!contentOptions.hidden && !chat.checked) return;
+      if (reuseChat) return;
       if (runScope !== 'session' && !memoryAllowed(config)) {
         ctx.toast(t('ai.v13.run.locked'), {tone: 'error'});
         return;
@@ -1385,6 +1412,10 @@ export const aiPage = {
         requestStats: null
       });
       try {
+        const sessionId = selectedId;
+        if (speechEnabled && runScope !== 'memory' && (speech.checked || speechAnalysis.hasReport())) {
+          pendingSpeech.set(sessionId, speechInput);
+        }
         const current = await api.post('/api/ai/analyze/run', {
           sessionId: selectedId,
           locale,
@@ -1395,6 +1426,7 @@ export const aiPage = {
         statusEpoch += 1;
         renderStatus(current);
         if (current.running) timer = window.setTimeout(refreshStatus, 800);
+        else await continueSpeech(sessionId, current);
         ctx.toast(t('ai.center.started'), {tone: 'info'});
       } catch (error) {
         renderStatus({
@@ -1448,6 +1480,7 @@ export const aiPage = {
     startButton.addEventListener('click', startAnalysis);
     chat.addEventListener('change', syncStartGate);
     speech.addEventListener('change', syncStartGate);
+    rerunSources.addEventListener('change', syncStartGate);
     cancelButton.addEventListener('click', cancelAnalysis);
     pauseButton.addEventListener('click', pauseOrResume);
     recoveryPrimary.addEventListener('click', activateRecovery);
