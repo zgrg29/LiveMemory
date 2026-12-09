@@ -182,6 +182,7 @@ test('structured speech survives a failed thematic fusion and reuses source know
   ], sentiment: [], disputes: [], highlights: []};
   const requests = [];
   let truncate = true;
+  let cancelFusion = false;
   const model = {...config, contextLength: 24000};
   const service = new TranscriptAnalysis({db, store: {...store, getDefault: () => model, get: () => model},
     fetchImpl: async (_url, options) => {
@@ -191,6 +192,10 @@ test('structured speech survives a failed thematic fusion and reuses source know
       if (input.captions) {
         assert.match(messages[0].content, /zh-CN.*track language is ja/);
         return response(answer);
+      }
+      if (cancelFusion) {
+        await new Promise((resolve, reject) => options.signal.addEventListener('abort',
+          () => reject(options.signal.reason), {once: true}));
       }
       if (truncate) return new Response(JSON.stringify({choices: [{finish_reason: 'length', message: {content: ''}}]}));
       const speechRef = input.topics.find(item => item.source === 'speech').ref;
@@ -228,6 +233,14 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(speechReport(db, id).id, first);
   assert.deepEqual(memoryState(), afterChat);
   truncate = false;
+  cancelFusion = true;
+  assert.equal(service.start(id, input, 'zh-CN'), second);
+  await new Promise(resolve => setImmediate(resolve));
+  service.cancel(id, second);
+  await service.running.get(second).task;
+  assert.equal(service.list(id).find(job => job.id === second).status, 'cancelled');
+  assert.equal(speechReport(db, id).id, first);
+  cancelFusion = false;
   const restarted = new TranscriptAnalysis({db, store: service.store, fetchImpl: service.fetchImpl});
   assert.equal(restarted.start(id, input, 'en'), second);
   await restarted.running.get(second).task;

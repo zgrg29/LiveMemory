@@ -81,10 +81,10 @@ export function validateFusion(value, candidates) {
   return value;
 }
 
-function currentSpeechReport(db, sessionId) {
+export function currentSpeechRevision(db, sessionId) {
   return db.prepare(`
     SELECT j.id, j.locale, j.report, j.created_at AS createdAt, t.id AS transcriptId,
-      t.language, t.cues_json AS cues
+      t.language
     FROM transcript_jobs j JOIN session_transcripts t ON t.id = j.transcript_id
     WHERE j.session_id = ? AND j.status = 'complete'
       AND CASE WHEN json_valid(j.report) THEN json_extract(j.report, '$.format') = 'speech-v1' ELSE 0 END
@@ -117,7 +117,7 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
     speechSource = {id: original.id, transcriptId: row.transcriptId, locale: original.locale};
     break;
   }
-  const current = currentSpeechReport(db, sessionId);
+  const current = currentSpeechRevision(db, sessionId);
   const published = current && JSON.parse(current.report);
   const analyzeChat = Boolean(chat && (rerunChat || !chatResultId));
   const analyzeSpeech = Boolean(speech && (rerunSpeech || !speechSource));
@@ -133,9 +133,10 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
 }
 
 export function speechReport(db, sessionId) {
-  const row = currentSpeechReport(db, sessionId);
+  const row = currentSpeechRevision(db, sessionId);
   if (!row) return null;
-  const cues = JSON.parse(row.cues);
+  const cues = JSON.parse(db.prepare('SELECT cues_json FROM session_transcripts WHERE id = ?')
+    .get(row.transcriptId).cues_json);
   const {summary, fusion, chatResultId, speechSourceId, updatedAt, ...knowledge} = JSON.parse(row.report);
   const report = {summary};
   for (const section of sections) {

@@ -943,7 +943,7 @@ export class AnalysisRunner {
       estimatedRemainingMs,
       startedAt: entry.startedAt ?? null,
       sessionReportDone,
-      speechPreparation: !entry.unifiedSpeech?.transcriptId && entry.unifiedSpeech &&
+      speechPreparation: entry.unifiedSpeech && ['complete', 'partial'].includes(entry.status) &&
         (sessionReportDone || (entry.mode === ANALYSIS_MODE.MEMORY && entry.status === 'complete'))
         ? {...entry.unifiedSpeech, locale: entry.locale} : null,
       memoryDone,

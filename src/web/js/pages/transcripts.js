@@ -175,9 +175,8 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     if (stopped) return;
     await continuePreparation();
     if (stopped) return;
-    const complete = data.jobs.find(job => reportText(job.report ?? '') !== (job.report ?? ''));
-    if (complete && complete.id !== latestReport) {
-      latestReport = complete.id;
+    if (data.currentReportId !== latestReport) {
+      latestReport = data.currentReportId;
       onChange(true);
     }
     renderReports();

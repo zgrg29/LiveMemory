@@ -3,7 +3,7 @@ import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
 import {pipeline} from 'node:stream/promises';
 import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
-import {sourcePlan, speechReport} from '../transcripts/knowledge.mjs';
+import {currentSpeechRevision, sourcePlan, speechReport} from '../transcripts/knowledge.mjs';
 import {AppError, ERROR_CODES} from '../shared/errors.mjs';
 import {
   AI_OUTPUT_LOCALES,
@@ -752,7 +752,8 @@ export function buildRoutes() {
           tracks: listTranscripts(deps.db, params.id),
           speech: deps.speechJobs.state(params.id),
           transfer: deps.archiveTransfers.state(params.id),
-          jobs: deps.transcriptAnalysis.list(params.id)
+          jobs: deps.transcriptAnalysis.list(params.id),
+          currentReportId: currentSpeechRevision(deps.db, params.id)?.id ?? null
         });
       }
     },
