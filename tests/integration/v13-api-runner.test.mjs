@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createTempDir} from '../helpers/temp-dir.mjs';
 import {startServer} from '../../src/server/index.mjs';
 import {addBroadcaster, seedSession, T0} from '../helpers/ai-fixtures.mjs';
+import {saveLocalSubtitles} from '../../src/transcripts/store.mjs';
 
 function sessionAnswer() {
   return JSON.stringify({
@@ -15,6 +16,79 @@ function sessionAnswer() {
     }
   });
 }
+
+test('the HTTP analysis flow produces the current joint report in all three source orders', async (t) => {
+  const temp = createTempDir();
+  const calls = [];
+  const knowledge = {summary: 'Combined account', topics: [], sentiment: [], disputes: [], highlights: []};
+  const server = await startServer({auth: false, dataDir: temp.dir, port: 0, systemLocale: 'en',
+    auto: {fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      const prompt = body.messages[0].content;
+      const stage = prompt.includes('Synthesize both sources') ? 'fusion'
+        : prompt.includes('Subtitle track language') ? 'speech' : 'chat';
+      calls.push(stage);
+      return Response.json({choices: [{message: {
+        content: stage === 'chat' ? sessionAnswer() : JSON.stringify(knowledge)
+      }, finish_reason: 'stop'}]});
+    }}
+  });
+  t.after(async () => {await server.close(); temp.cleanup();});
+  addBroadcaster(server.db);
+  const config = server.providerConfigStore.create({
+    providerId: 'custom', regionId: 'custom', baseUrl: 'https://example.com/v1',
+    modelId: 'fixture', apiKey: 'test-key', contextLength: 24000
+  });
+  server.providerConfigStore.recordTest(config.id, {status: 'passed', capabilities: {
+    network: true, auth: true, text: true, json: true, session: true
+  }});
+  const get = path => fetch(new URL(path, server.url)).then(async response => {
+    assert.equal(response.status, 200);
+    return response.json();
+  });
+  const post = async (path, payload) => {
+    const response = await fetch(new URL(path, server.url), {method: 'POST',
+      headers: {'content-type': 'application/json'}, body: JSON.stringify(payload)});
+    const body = await response.json();
+    assert.equal(response.status, 202, JSON.stringify(body));
+  };
+  const memory = () => [
+    server.db.prepare('SELECT * FROM viewer_memories').all(),
+    server.db.prepare('SELECT * FROM memory_jobs').all()
+  ];
+  const initialMemory = memory();
+  for (const [index, [actions, expected]] of [
+    [[[1, 0], [0, 1]], ['chat', 'speech', 'fusion']],
+    [[[0, 1], [1, 0]], ['speech', 'chat', 'fusion']],
+    [[[1, 1]], ['chat', 'speech', 'fusion']]
+  ].entries()) {
+    const {id} = seedSession(server.db, {id: `ses_source_order_${index}`, messageCount: 4, viewerCount: 2,
+      roomId: 'abcdefghijk', simulated: false});
+    saveLocalSubtitles(server.db, id, {text: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nA speaker', language: 'en'});
+    const transcripts = `api/sessions/${id}/transcripts`;
+    const report = () => get(`api/ai/sessions/${id}/report`);
+    calls.length = 0;
+    for (const [chat, speech] of actions) {
+      const plan = await get(`${transcripts}/plan?chat=${chat}&speech=${speech}`);
+      if (plan.analyzeChat) {
+        await post('api/ai/analyze/run', {sessionId: id, configId: config.id, locale: 'en',
+          mode: 'session', consent: true, unifiedSpeech: plan.update ? {} : null});
+        await server.analysisRunner.active.get(id)?.promise;
+      } else if (plan.update) {
+        await post(`${transcripts}/analyze`, {mode: 'subtitle', structured: true,
+          transcriptId: plan.transcriptId, configId: config.id, locale: 'en'});
+      }
+      await Promise.all([...server.transcriptAnalysis.running.values()].map(job => job.task));
+    }
+    assert.deepEqual(calls, expected);
+    const current = await report();
+    assert.ok(current.speech.chatResultId);
+    assert.equal(current.speech.chatResultId, current.result.id);
+    assert.equal((await get(transcripts)).currentReportId, current.speech.id);
+    assert.equal((await get(`${transcripts}/plan?chat=1&speech=1`)).update, false);
+    assert.deepEqual(memory(), initialMemory);
+  }
+});
 
 test('paid verified runner can update memory without replacing the session report', async (t) => {
   const temp = createTempDir();

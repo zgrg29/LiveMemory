@@ -82,7 +82,8 @@ test('the AI centre defaults to the AI output preference, not the UI language', 
   assert.doesNotMatch(page, /let locale = ctx\.locale;/);
   // The per-task language is still sent explicitly with the run request, and the
   // saved task language is shown read-only.
-  assert.match(page, /api\.post\('\/api\/ai\/analyze\/run', \{\s*\n\s*sessionId: selectedId,\s*\n\s*locale,/);
+  assert.match(page, /const sessionId = selectedId;\s*\n\s*const speechEnabled/);
+  assert.match(page, /api\.post\('\/api\/ai\/analyze\/run', \{\s*\n\s*sessionId,\s*\n\s*locale,/);
   assert.match(page, /ai\.center\.taskLocale/);
 });
 

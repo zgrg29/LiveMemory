@@ -313,6 +313,14 @@ test('source planning preserves chat knowledge after retention and combines it o
   assert.deepEqual(memory(), before);
   assert.equal(sourcePlan(db, id, {chat: true, speech: true}).update, false);
   assert.equal(sourcePlan(db, id, {chat: true, rerunChat: true}).fuse, true);
+  db.prepare('UPDATE transcript_job_parts SET digest = ? WHERE job_id = ? AND part = -2')
+    .run(JSON.stringify({...result, topics: [{title: 'Bad reference', description: 'Out of range',
+      confidence: 0.5, cues: [1000]}]}), jobId);
+  const incompatible = sourcePlan(db, id, {chat: false, speech: true});
+  assert.equal(incompatible.speechSource, null);
+  assert.equal(incompatible.analyzeSpeech, true);
+  assert.equal(incompatible.chatResultId, chatOnly.chatResultId);
+  assert.equal(speechReport(db, id).id, jobId);
 });
 
 test('structured speech repairs a reproduced cue-count violation and resumes after repeated invalid evidence', async t => {
