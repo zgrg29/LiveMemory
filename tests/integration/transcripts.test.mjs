@@ -63,7 +63,7 @@ test('schema 16 backup retains data and migration preserves the historical sessi
   t.after(() => {closeDatabase(db); temp.cleanup();});
   migrate(db);
   // Recreate a v16 layout in the isolated fixture.
-  db.exec('DROP TABLE transcript_alignment; DROP TABLE session_archive_observations; DROP TABLE session_speech_parts; DROP TABLE transcript_job_parts; DROP TABLE transcript_jobs; DROP TABLE session_transcripts; DELETE FROM schema_migrations WHERE version = 17');
+  db.exec('DROP TABLE transcript_alignment; DROP TABLE session_archive_observations; DROP TABLE session_speech_parts; DROP TABLE transcript_job_parts; DROP TABLE transcript_jobs; DROP TABLE session_transcripts; DELETE FROM schema_migrations WHERE version >= 17');
   addBroadcaster(db);
   const id = seedSession(db, {simulated: false, roomId: VIDEO_ID}).id;
   preservePreMigrationDatabase(db, paths);
@@ -75,7 +75,7 @@ test('schema 16 backup retains data and migration preserves the historical sessi
   } finally {
     copy.close();
   }
-  assert.deepEqual(migrate(db).applied, [17]);
+  assert.deepEqual(migrate(db).applied, [17, 18]);
   assert.ok(db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(id));
   assert.equal(db.prepare('SELECT count(*) AS n FROM events WHERE session_id = ?').get(id).n, 25);
 });
@@ -103,17 +103,65 @@ test('caption/joint jobs keep versions append-only and reject profile output', a
     return response(calls.length === 3 ? {summary: 'Invalid', viewers: [{}]} : {summary: 'Topic'});
   }});
   for (const mode of ['subtitle', 'joint', 'subtitle']) {
-    const jobId = service.start(id, {mode, transcriptId}, 'ja');
+    const jobId = service.start(id, {mode, transcriptId, rerun: calls.length === 2}, 'ja');
     await service.running.get(jobId).task;
   }
   const jobs = service.list(id);
   assert.equal(jobs.filter(job => job.status === 'complete').length, 2);
   assert.equal(jobs.filter(job => job.status === 'failed').length, 1);
+  assert.deepEqual(jobs.find(job => job.status === 'failed').failure,
+    {stage: 'batch', part: 1, code: 'AUTO_SCHEMA_INVALID'});
   assert.equal(calls[0].chat.length, 0);
   assert.equal(calls[1].chat.length, 2);
   assert.deepEqual(db.prepare('SELECT * FROM viewer_memories').all(), before.viewers);
   assert.deepEqual(db.prepare('SELECT * FROM memory_jobs').all(), before.jobs);
   assert.deepEqual(db.prepare('SELECT * FROM sessions WHERE id = ?').get(id), before.session);
+});
+
+test('DeepSeek transcript retry resumes the same job and preserves finished segments', async t => {
+  const db = openDatabase({memory: true});
+  t.after(() => db.close());
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID});
+  const text = Array.from({length: 40}, (_, i) =>
+    `00:00:${String(i).padStart(2, '0')}.000 --> 00:00:59.000\n${'日'.repeat(28)} ${i}`
+  ).join('\n\n');
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text, language: 'ja'});
+  const model = {...config, providerId: 'deepseek', modelId: 'deepseek-flash',
+    baseUrl: 'https://api.deepseek.com', supportsStructuredOutputs: false};
+  const requests = [];
+  const service = new TranscriptAnalysis({
+    db,
+    store: {...store, getDefault: () => model, get: () => model},
+    fetchImpl: async (_url, {body}) => {
+      const request = JSON.parse(body);
+      assert.deepEqual(request.response_format, {type: 'json_object'});
+      requests.push(request.messages.at(-1).content);
+      if (JSON.parse(requests.at(-1)).digests) {
+        assert.match(request.messages[0].content, /at most|under|Summarize/);
+        assert.ok(request.max_tokens >= 1000);
+      }
+      if (requests.length === 2) {
+        return new Response(JSON.stringify({choices: [{finish_reason: 'length', message: {content: ''}}]}));
+      }
+      return new Response(JSON.stringify({choices: [{finish_reason: 'stop',
+        message: {content: '```json\n{"summary":"Topic"}\n```'}}]}));
+    }
+  });
+  const input = {mode: 'subtitle', transcriptId};
+  const job = service.start(id, input, 'ja');
+  assert.equal(service.start(id, input, 'ja'), job);
+  await service.running.get(job).task;
+  assert.equal(service.list(id)[0].completed, 1);
+  assert.deepEqual(service.list(id)[0].failure, {stage: 'batch', part: 2, code: 'TRANSCRIPT_OUTPUT_LIMIT'});
+  assert.equal(service.start(id, input, 'ja'), job);
+  await service.running.get(job).task;
+  assert.equal(requests[1], requests[2]);
+  assert.equal(requests.filter(text => text === requests[0]).length, 1);
+  assert.equal(service.start(id, {jobId: job}, 'en'), job);
+  assert.deepEqual(service.list(id).map(({status, locale, failure}) => ({status, locale, failure})),
+    [{status: 'complete', locale: 'ja', failure: null}]);
 });
 
 test('window budgets and verified anchors are independent of recording time', () => {

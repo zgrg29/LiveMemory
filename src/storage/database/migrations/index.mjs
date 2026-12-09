@@ -1082,6 +1082,13 @@ export const MIGRATIONS = Object.freeze([
         );
       `);
     }
+  },
+  {
+    version: 18,
+    name: 'transcript_job_diagnostics',
+    up(db) {
+      db.exec('ALTER TABLE transcript_jobs ADD COLUMN failure_json TEXT CHECK (json_valid(failure_json))');
+    }
   }
 ]);
 

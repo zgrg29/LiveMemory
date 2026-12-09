@@ -2690,6 +2690,10 @@
     }
   },
   "transcripts": {
+    "batchStage": "Segment IA {n}",
+    "savedParts": "{n} résultats IA enregistrés pour cette tâche.",
+    "outputLimit": "La réponse IA a été tronquée à la limite de sortie.",
+    "planChanged": "Le plan d’analyse a changé. Rétablissez le modèle et les réglages d’origine pour continuer.",
     "verified": "Repère temporel vérifié par l’utilisateur",
     "noEngine": "Cette version ne contient aucun moteur de reconnaissance local.",
     "alignment": "Les chronologies de la vidéo et du chat sont à vérifier. Les rapports conjoints rapprochent les thèmes.",

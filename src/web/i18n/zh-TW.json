@@ -2690,6 +2690,10 @@
     }
   },
   "transcripts": {
+    "batchStage": "AI 分段 {n}",
+    "savedParts": "本任務已儲存 {n} 個 AI 處理結果。",
+    "outputLimit": "AI 回應達到輸出上限，內容遭截斷。",
+    "planChanged": "分析計畫已變更。請恢復原模型與設定後繼續。",
     "verified": "使用者已核實媒體時間錨",
     "noEngine": "此組建沒有本機辨識引擎。",
     "alignment": "媒體與留言時間軸尚未校準。聯合報告按主題關聯。",

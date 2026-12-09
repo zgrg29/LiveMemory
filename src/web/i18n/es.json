@@ -2690,6 +2690,10 @@
     }
   },
   "transcripts": {
+    "batchStage": "Segmento de IA {n}",
+    "savedParts": "Se guardaron {n} resultados de IA de esta tarea.",
+    "outputLimit": "La respuesta de IA alcanzó el límite de salida y se cortó.",
+    "planChanged": "Cambió el plan de análisis. Restaura el modelo y los ajustes originales para continuar.",
     "verified": "Referencia temporal verificada por el usuario",
     "noEngine": "Esta compilación no incluye un motor de reconocimiento local.",
     "alignment": "La sincronización del vídeo y del chat está sin verificar. Los informes conjuntos relacionan temas.",

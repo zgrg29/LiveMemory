@@ -2690,6 +2690,10 @@
     }
   },
   "transcripts": {
+    "batchStage": "AI 分段 {n}",
+    "savedParts": "本任务已保存 {n} 个 AI 处理结果。",
+    "outputLimit": "AI 响应达到输出上限，内容被截断。",
+    "planChanged": "分析计划已改变。请恢复原模型和设置后继续。",
     "verified": "用户已核实媒体时间锚",
     "noEngine": "此构建没有本地识别引擎。",
     "alignment": "媒体与弹幕时间轴尚未校准。联合报告按主题关联。",

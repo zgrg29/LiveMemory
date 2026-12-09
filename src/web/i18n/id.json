@@ -2690,6 +2690,10 @@
     }
   },
   "transcripts": {
+    "batchStage": "Segmen AI {n}",
+    "savedParts": "{n} hasil AI untuk tugas ini tersimpan.",
+    "outputLimit": "Respons AI terpotong karena mencapai batas keluaran.",
+    "planChanged": "Rencana analisis berubah. Pulihkan model dan pengaturan semula untuk melanjutkan.",
     "verified": "Titik waktu media diverifikasi pengguna",
     "noEngine": "Build ini tidak menyertakan mesin pengenal lokal.",
     "alignment": "Lini masa video dan obrolan belum terverifikasi. Laporan gabungan mengaitkan tema.",

@@ -4,7 +4,7 @@
  */
 export const APP_NAME = 'LiveMemory';
 export const APP_ID = 'livememory';
-export const APP_VERSION = '0.21.0-dev.2';
+export const APP_VERSION = '0.21.0-dev.3';
 export const APP_TAGLINE = 'Local-first livestream memory';
 export const APP_HOMEPAGE = 'https://github.com/zgrg29/LiveMemory';
 

@@ -5,6 +5,12 @@ import {prepareSpeechWave} from './speech-wave.js';
 
 const FAILED = new Set(['failed', 'cancelled']);
 const ARCHIVE_STATES = new Set(['processing', 'live', 'temporary', 'rateLimited', 'restricted', 'unavailable']);
+const ANALYSIS_ERRORS = {
+  TRANSCRIPT_BUSY: 'ai.center.running',
+  TRANSCRIPT_PROVIDER: 'ai.center.reason.AI_PROVIDER_CONFIG_REQUIRED',
+  TRANSCRIPT_INPUT_LIMIT: 'ai.center.reason.ANALYSIS_CONTEXT_TOO_SMALL',
+  TRANSCRIPT_CHANGED: 'transcripts.planChanged'
+};
 
 function confirmSpeech(ctx, hasTrack, rerun) {
   const {t} = ctx;
@@ -78,19 +84,26 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   function renderReports() {
     const open = new Set([...reports.querySelectorAll('details[open]')].map(item => item.dataset.job));
     reports.replaceChildren(...(data?.jobs ?? []).map(job => {
+      const failed = FAILED.has(job.status);
+      const code = job.failure?.code ?? 'ANALYSIS_FAILED';
+      const reason = code === 'TRANSCRIPT_OUTPUT_LIMIT' ? 'transcripts.outputLimit' : `ai.center.reason.${code}`;
+      const stage = {batch: 'transcripts.batchStage', merge: 'ai.center.progressAggregate', save: 'settings.saving'}[job.failure?.stage];
       const title = [t(`transcripts.${job.mode}`), formatDateTime(job.createdAt, ctx.locale),
         t(`transcripts.job.${job.status}`)].join(' · ');
       const track = data.tracks.find(item => item.id === job.transcriptId);
       return el('section', {className: 'card'},
-        el('details', {attrs: {'data-job': job.id, open: open.has(String(job.id))}},
+        el('details', {attrs: {'data-job': job.id, open: open.has(String(job.id)) || failed}},
           el('summary', {className: 'card-head speech-report-summary', text: title}),
           el('div', {className: 'card-body'},
             job.report ? el('div', {className: 'ai-body', text: job.report}) : null,
+            failed ? el('p', {text: [stage && t(stage, {n: job.failure.part}), t(reason)].filter(Boolean).join(' · ')}) : null,
+            !job.report && job.completed > 0 ? el('p', {className: 'small tertiary',
+              text: t('transcripts.savedParts', {n: job.completed})}) : null,
             job.mode === 'joint' && job.report ? el('p', {className: 'small tertiary',
               text: t(track?.mediaZeroUtcMs == null ? 'transcripts.alignment' : 'transcripts.verified')}) : null,
             job.status === 'running' ? button('transcripts.cancel', () =>
               act(() => api.post(`${path}/cancel`, {jobId: job.id}))) : null,
-            FAILED.has(job.status) ? button('transcripts.retry', () => act(async () => {
+            failed ? button(job.completed ? 'transcripts.retry' : 'common.retry', () => act(async () => {
               if (await confirmSpeech(ctx, true, false) && !stopped) {
                 await api.post(`${path}/analyze`, {jobId: job.id});
               }
@@ -155,7 +168,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     } catch (error) {
       afterTransfer = null;
       failure = error?.code === 'TRANSCRIPT_RATE_LIMITED' ? 'transcripts.state.rateLimited'
-        : 'transcripts.prepareFailed';
+        : ANALYSIS_ERRORS[error?.code] ?? 'transcripts.prepareFailed';
     } finally {
       acting = false;
       phase = '';
@@ -173,10 +186,12 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       await act(async () => {
         if (!data) await refresh();
         const track = data.tracks[0];
-        if (!await confirmSpeech(ctx, Boolean(track), data.jobs.some(job => job.mode === input.mode && job.report))
+        const previous = data.jobs.find(job => job.mode === input.mode && job.transcriptId === track?.id);
+        const rerun = previous?.status === 'complete';
+        if (!await confirmSpeech(ctx, Boolean(track), rerun)
             || stopped) return;
         if (track) {
-          await api.post(`${path}/analyze`, {...input, transcriptId: track.id});
+          await api.post(`${path}/analyze`, {...input, transcriptId: track.id, rerun});
           return;
         }
         if (!data.transfer.enabled) {

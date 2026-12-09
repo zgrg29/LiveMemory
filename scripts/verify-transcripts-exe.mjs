@@ -23,7 +23,8 @@ const exe = prepareTestExe({source: resolve(shippingExe), target: join(root, 'Li
 if (companionExe) copyFileSync(companionExe, join(root, 'yt-dlp.exe'));
 const db = openDatabase({file: join(data, 'database', 'livememory.db')});
 db.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)');
-for (const migration of MIGRATIONS.filter(step => step.version < 17)) {
+const targetSchema = MIGRATIONS.at(-1).version;
+for (const migration of MIGRATIONS.filter(step => step.version < targetSchema)) {
   db.exec('BEGIN');
   migration.up(db);
   db.prepare('INSERT INTO schema_migrations VALUES (?, ?, ?)').run(migration.version, migration.name, Date.now());
@@ -77,7 +78,7 @@ try {
   const before = await call('', undefined, 'GET');
   assert.equal(before.tracks.length, 0);
   assert.equal(before.speech.engines.length, 1);
-  assert.equal(readdirSync(join(data, 'backups')).filter(name => /^before-schema-17-/.test(name)).length, 1);
+  assert.equal(readdirSync(join(data, 'backups')).filter(name => name.startsWith(`before-schema-${targetSchema}-`)).length, 1);
   const fixture = {text: '1\n00:00:01,000 --> 00:00:02,500\nAuthorized synthetic cue', language: 'en'};
   const imported = await call('', fixture);
   assert.equal(imported.tracks[0].cueCount, 1);

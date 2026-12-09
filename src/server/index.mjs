@@ -330,7 +330,7 @@ export async function startServer({
       credentialStore: providerCredentialStore
     });
     providerConfigStore.load();
-    const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl, now});
+    const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl, logger, now});
     const archiveChecks = new ArchiveChecks({now});
     const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache});
     const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: [new WhisperSpeechProvider()]});
