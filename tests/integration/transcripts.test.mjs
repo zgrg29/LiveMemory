@@ -186,7 +186,7 @@ test('structured speech survives a failed thematic fusion and reuses source know
   const service = new TranscriptAnalysis({db, store: {...store, getDefault: () => model, get: () => model},
     fetchImpl: async (_url, options) => {
       const {messages} = JSON.parse(options.body);
-      const input = JSON.parse(messages.at(-1).content);
+      const input = JSON.parse(messages[1].content);
       requests.push(input);
       if (input.captions) {
         assert.match(messages[0].content, /zh-CN.*track language is ja/);
@@ -217,8 +217,11 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.ok(afterChat[0].every(viewer => viewer.summary === null));
   const second = service.start(id, input, 'zh-CN');
   await service.running.get(second).task;
-  assert.deepEqual(service.list(id).find(job => job.id === second).failure,
-    {stage: 'merge', code: 'TRANSCRIPT_OUTPUT_LIMIT'});
+  const failure = service.list(id).find(job => job.id === second).failure;
+  assert.equal(failure.stage, 'merge');
+  assert.equal(failure.code, 'TRANSCRIPT_OUTPUT_LIMIT');
+  assert.equal(failure.finishReason, 'length');
+  assert.equal(service.list(id).find(job => job.id === second).usage.retries, 1);
   assert.equal(speechReport(db, id).id, first);
   assert.deepEqual(memoryState(), afterChat);
   truncate = false;
@@ -238,6 +241,66 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(speechReport(db, id).chatResultId, fused.chatResultId);
   assert.equal(requests.filter(item => item.captions).length, 2);
   assert.deepEqual(memoryState(), afterChat);
+});
+
+test('structured speech repairs a reproduced cue-count violation and resumes after repeated invalid evidence', async t => {
+  const db = openDatabase({memory: true});
+  t.after(() => db.close());
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID});
+  const captions = Array.from({length: 30}, (_, i) =>
+    `00:00:${String(i).padStart(2, '0')}.000 --> 00:00:59.000\n${'日'.repeat(30)} ${i}`).join('\n\n');
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text: captions, language: 'ja'});
+  const model = {...config, providerId: 'deepseek', modelId: 'deepseek-flash', baseUrl: 'https://api.deepseek.com'};
+  const requests = [];
+  let allowSecond = false;
+  const fetchImpl = async (_url, {body}) => {
+    const {messages} = JSON.parse(body);
+    const input = JSON.parse(messages[1].content);
+    const first = input.captions?.[0].seq;
+    const repair = messages.length > 2;
+    requests.push({first, repair});
+    if (first === 1 && !repair) {
+      // Real replay shape with invented text and IDs local to this fixture.
+      return response({summary: 'Example', topics: [
+        {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1, 2, 3, 4, 5]}
+      ]});
+    }
+    if (first === 1) assert.match(messages.at(-1).content, /SCHEMA_MAX_ITEMS topics\[0\]\.cues/);
+    if (first > 1 && !allowSecond) return response({summary: 'Example', topics: [
+      {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1]}
+    ]});
+    return response({summary: 'Example', disputes: null});
+  };
+  const create = () => new TranscriptAnalysis({db, store: {...store, getDefault: () => model, get: () => model}, fetchImpl});
+  const input = {mode: 'subtitle', structured: true, transcriptId};
+  let service = create();
+  const job = service.start(id, input, 'zh-CN');
+  assert.equal(service.start(id, input, 'zh-CN'), job);
+  await service.running.get(job).task;
+  const first = service.list(id)[0];
+  assert.equal(first.completed, 1);
+  assert.equal(first.usage.retries, 2);
+  assert.equal(first.failure.validation.code, 'EVIDENCE_OUTSIDE_INPUT');
+  assert.equal(first.failure.validation.path, 'topics[0].cues[0]');
+  assert.equal(service.start(id, input, 'zh-CN'), job);
+  await service.running.get(job).task;
+  assert.equal(service.list(id)[0].completed, 1);
+  assert.equal(service.list(id)[0].usage.retries, 3);
+  allowSecond = true;
+  service = create();
+  assert.equal(service.start(id, {jobId: job}, 'en'), job);
+  await service.running.get(job).task;
+  const done = service.list(id)[0];
+  assert.equal(done.status, 'complete');
+  assert.equal(done.completed, done.total);
+  assert.ok(done.intermediates > 0);
+  assert.equal(requests.filter(row => row.first === 1).length, 2);
+  const report = speechReport(db, id);
+  assert.equal(report.locale, 'zh-CN');
+  assert.deepEqual(report.report.disputes, []);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM memory_jobs').get().n, 0);
 });
 
 test('window budgets and verified anchors are independent of recording time', () => {

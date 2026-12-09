@@ -19,10 +19,35 @@ export const speechSchema = object({
   ...Object.fromEntries(sections.map(section => [section, {type: 'array', maxItems: 2, items: entry}]))
 });
 
+const diagnosticPath = /^(?:summary|(?:topics|sentiment|disputes|highlights)(?:\[\d{1,3}\](?:\.(?:title|description|confidence|cues)(?:\[\d{1,3}\])?)?)?)$/;
+
+function invalidKnowledge(code, path = '') {
+  const error = transcriptError('AUTO_SCHEMA_INVALID');
+  error.validation = {code, path: diagnosticPath.test(path) ? path : ''};
+  return error;
+}
+
+export function normalizeSpeech(value) {
+  const normalized = {...value};
+  for (const section of sections) {
+    if (normalized[section] == null) normalized[section] = [];
+  }
+  return normalized;
+}
+
 export function validateSpeech(value, allowedCues) {
-  if (!value || validateAgainstSchema(speechSchema, value).length ||
-      sections.some(section => value[section].some(item => item.cues.some(cue => !allowedCues.has(cue))))) {
-    throw transcriptError('AUTO_SCHEMA_INVALID');
+  const [issue] = validateAgainstSchema(speechSchema, value);
+  if (issue) throw invalidKnowledge(issue.code, issue.path);
+  if (!value.summary.trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', 'summary');
+  for (const section of sections) {
+    for (const [index, item] of value[section].entries()) {
+      const path = `${section}[${index}]`;
+      for (const field of ['title', 'description']) {
+        if (!item[field].trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', `${path}.${field}`);
+      }
+      const badCue = item.cues.findIndex(cue => !allowedCues.has(cue));
+      if (badCue >= 0) throw invalidKnowledge('EVIDENCE_OUTSIDE_INPUT', `${path}.cues[${badCue}]`);
+    }
   }
   return value;
 }
@@ -46,9 +71,9 @@ export function validateFusion(value, candidates) {
   for (const section of sections) {
     const used = new Set();
     const valid = new Set(candidates[section].map(item => item.id));
-    for (const item of value[section]) {
+    for (const [index, item] of value[section].entries()) {
       for (const id of item.cues) {
-        if (!valid.has(id) || used.has(id)) throw transcriptError('AUTO_SCHEMA_INVALID');
+        if (!valid.has(id) || used.has(id)) throw invalidKnowledge('FUSION_REFERENCE', `${section}[${index}].cues`);
         used.add(id);
       }
     }

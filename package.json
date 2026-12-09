@@ -1,6 +1,6 @@
 {
   "name": "livememory",
-  "version": "0.21.0-dev.4",
+  "version": "0.21.0-dev.5",
   "private": true,
   "description": "LiveMemory — local-first livestream memory system for Bilibili Live and YouTube Live.",
   "license": "MIT",

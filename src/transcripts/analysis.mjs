@@ -6,6 +6,7 @@ import {providerSessionId} from '../ai/providers/session.mjs';
 import {requireYouTubeSession, transcriptError} from './store.mjs';
 import {buildSessionAnalysisReport} from '../analytics/ai/report.mjs';
 import {chatKnowledge, fusionCandidates, sections, speechSchema, validateFusion, validateSpeech} from './knowledge.mjs';
+import {structuredResponse} from './response.mjs';
 
 const REPORT_SCHEMA = {type: 'object', properties: {summary: {type: 'string'}},
   required: ['summary'], additionalProperties: false};
@@ -96,9 +97,14 @@ export class TranscriptAnalysis {
       SELECT j.id, j.transcript_id AS transcriptId, j.mode, j.locale, j.status, j.total, j.report,
         j.failure_json AS failureJson,
         j.created_at AS createdAt,
-        (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= 0) AS completed
+        (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= 0 AND p.part < j.total) AS completed,
+        (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= j.total) AS intermediates,
+        (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -4) AS usageJson
       FROM transcript_jobs j WHERE j.session_id = ? ORDER BY j.created_at DESC, j.rowid DESC
-    `).all(sessionId).map(({failureJson, ...job}) => ({...job, failure: JSON.parse(failureJson)}));
+    `).all(sessionId).map(({failureJson, usageJson, ...job}) => ({
+      ...job, failure: JSON.parse(failureJson), usage: JSON.parse(usageJson),
+      progress: this.running.get(job.id)?.progress ?? null
+    }));
   }
 
   start(sessionId, input, locale) {
@@ -169,12 +175,13 @@ export class TranscriptAnalysis {
     }
     const controller = new AbortController();
     const location = {};
+    const progress = {stage: 'batch', retries: 0, retrying: false};
     const task = Promise.resolve().then(() => this.run({
       id, mode, locale: previous?.locale ?? locale, provider, plan, signal: controller.signal, location,
-      structured, language, chatResultId
+      structured, language, chatResultId, progress
     })).catch(error => {
       const cancelled = controller.signal.aborted;
-      const failure = {...location, code: 'ANALYSIS_FAILED'};
+      const failure = {...location, ...error.diagnostic, code: 'ANALYSIS_FAILED'};
       if (cancelled) {
         failure.code = 'ANALYSIS_CANCELED';
       } else if (error.finishReason === 'length') {
@@ -189,16 +196,18 @@ export class TranscriptAnalysis {
         .run(cancelled ? 'cancelled' : 'failed', JSON.stringify(failure), id);
       this.logger?.warn({event: 'transcript.analysisStopped', jobId: id, ...failure});
     }).finally(() => this.running.delete(id));
-    this.running.set(id, {sessionId, controller, task});
+    this.running.set(id, {sessionId, controller, task, progress});
     return id;
   }
 
-  async run({id, mode, locale, provider, plan, signal, location, structured, language, chatResultId}) {
+  async run({id, mode, locale, provider, plan, signal, location, structured, language, chatResultId, progress}) {
+    const recordAttempt = this.attemptRecorder(id, provider, location, progress);
     const system = structured ? [
       `Write analysis in ${locale}. Subtitle track language is ${language}; report language is independent.`,
       'Return JSON with summary and arrays topics, sentiment, disputes, highlights.',
-      'Each array has at most two objects with title, description, confidence (0 to 1), cues (one to four integer evidence IDs).',
+      'Each array has at most two objects with title, description, confidence (0 to 1), cues (one to four integer evidence IDs). Select at most four specific IDs per item, even if many captions support it. Do not list an entire sequence of captions.',
       'Keep the summary under 400 characters and each title and description under 220 characters.',
+      'Use short descriptions. Every category, including sentiment, is an array, even for one item. Return [] when there is no evidence. Do not add fields or timestamps.',
       'Use only cue seq IDs from the supplied captions or cue IDs retained in supplied digests.',
       'Describe the speaker’s textual expression only. Do not infer acoustics, visual events, or viewer traits.',
       'Distinguish discussion and opposing views from ordinary topics. Omit unsupported claims.',
@@ -215,12 +224,13 @@ export class TranscriptAnalysis {
     ].join(' ');
     const summarize = async (input, key, final) => {
       location.part = key + 1;
+      progress.part = key + 1;
       const digestBytes = Math.floor(plan.budget * 0.4);
       signal.throwIfAborted();
       const cached = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = ?')
         .get(id, key);
-      if (cached) return structured ? JSON.parse(cached.digest) : cached.digest;
-      const answer = await callProvider(provider, {
+      if (cached && !structured) return cached.digest;
+      const request = {
         apiKey: this.store.secret(provider.configId),
         fetchImpl: this.fetchImpl,
         maxTokens: structured ? 1800 : final ? 1800 : 1000,
@@ -232,23 +242,38 @@ export class TranscriptAnalysis {
           {role: 'system', content: structured || final ? system : `${system} Keep the interim summary under ${Math.floor(digestBytes / 5)} characters. Select the most important topics.`},
           {role: 'user', content: JSON.stringify(input)}
         ]
-      });
-      signal.throwIfAborted();
-      if (answer.finishReason === 'length') throw new ProviderHttpError(PROVIDER_ERROR.FORMAT, {finishReason: 'length'});
-      const parsed = extractJsonObject(answer.text);
-      if (!parsed) throw transcriptError('AUTO_INVALID_JSON');
+      };
       if (structured) {
         const allowedCues = new Set(input.captions
           ? input.captions.map(cue => cue.seq)
           : input.digests.flatMap(digest => sections.flatMap(section => digest[section].flatMap(item => item.cues))));
-        const knowledge = validateSpeech(parsed, allowedCues);
-        const serialized = JSON.stringify(knowledge);
-        if (!final && Buffer.byteLength(serialized) > digestBytes) {
-          throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
+        const validate = value => {
+          const knowledge = validateSpeech(value, allowedCues);
+          if (!final && Buffer.byteLength(JSON.stringify(knowledge)) > digestBytes) {
+            throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
+          }
+          return knowledge;
+        };
+        if (cached) {
+          try {
+            return validate(JSON.parse(cached.digest));
+          } catch {
+            // A changed input invalidates downstream reductions, while other
+            // independent caption batches remain reusable.
+            this.save('DELETE FROM transcript_job_parts WHERE job_id = ? AND (part = ? OR part >= ? OR part = -3)',
+              id, key, Math.max(plan.parts.length, key));
+          }
         }
-        this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)', id, key, serialized);
+        const knowledge = await structuredResponse({provider, request, validate, progress, recordAttempt});
+        this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)',
+          id, key, JSON.stringify(knowledge));
         return knowledge;
       }
+      const answer = await callProvider(provider, request);
+      signal.throwIfAborted();
+      if (answer.finishReason === 'length') throw new ProviderHttpError(PROVIDER_ERROR.FORMAT, {finishReason: 'length'});
+      const parsed = extractJsonObject(answer.text);
+      if (!parsed) throw transcriptError('AUTO_INVALID_JSON');
       const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '';
       if (!summary || (final ? summary.length > 6500 : Buffer.byteLength(JSON.stringify(summary)) > digestBytes) ||
           Object.keys(parsed).length !== 1) throw transcriptError('AUTO_SCHEMA_INVALID');
@@ -258,15 +283,21 @@ export class TranscriptAnalysis {
     const source = structured && this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -2').get(id);
     let knowledge;
     if (source) {
-      knowledge = JSON.parse(source.digest);
-    } else {
+      try {
+        knowledge = validateSpeech(JSON.parse(source.digest),
+          new Set(plan.parts.flatMap(part => part.captions.map(cue => cue.seq))));
+      } catch {
+        this.save('DELETE FROM transcript_job_parts WHERE job_id = ? AND part IN (-2, -3)', id);
+      }
+    }
+    if (!knowledge) {
       let key = 0;
       let digests = [];
       location.stage = 'batch';
       for (const part of plan.parts) {
         digests.push(await summarize(part, key++, plan.parts.length === 1));
       }
-      location.stage = 'merge';
+      location.stage = progress.stage = 'merge';
       while (digests.length > 1) {
         const groups = chunks(digests, plan.budget);
         if (groups.length >= digests.length) throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
@@ -280,22 +311,23 @@ export class TranscriptAnalysis {
       if (structured) this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -2, ?)',
         id, JSON.stringify(knowledge));
     }
-    location.stage = 'merge';
+    location.stage = progress.stage = 'merge';
     delete location.part;
+    delete progress.part;
     let fusion = null;
     if (chatResultId) {
       const saved = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -3').get(id);
       fusion = saved ? JSON.parse(saved.digest)
-        : await this.fuse({id, knowledge, chatResultId, provider, locale, signal, budget: plan.budget});
+        : await this.fuse({id, knowledge, chatResultId, provider, locale, signal, budget: plan.budget, progress, recordAttempt});
       if (!saved) this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -3, ?)',
         id, JSON.stringify(fusion));
     }
-    location.stage = 'save';
+    location.stage = progress.stage = 'save';
     const report = structured ? JSON.stringify({format: 'speech-v1', ...knowledge, chatResultId, fusion}) : knowledge;
     this.save("UPDATE transcript_jobs SET status = 'complete', report = ? WHERE id = ?", report, id);
   }
 
-  async fuse({id, knowledge, chatResultId, provider, locale, signal, budget}) {
+  async fuse({id, knowledge, chatResultId, provider, locale, signal, budget, progress, recordAttempt}) {
     const chat = chatKnowledge(this.db, chatResultId);
     if (!chat) throw transcriptError('TRANSCRIPT_CHANGED', 409);
     const candidates = fusionCandidates(knowledge, chat);
@@ -318,7 +350,7 @@ export class TranscriptAnalysis {
       serialized = pack(size);
     }
     if (Buffer.byteLength(serialized) > budget) throw transcriptError('TRANSCRIPT_INPUT_LIMIT', 413);
-    const answer = await callProvider(provider, {
+    const request = {
       apiKey: this.store.secret(provider.configId), fetchImpl: this.fetchImpl,
       maxTokens: 1800, responseSchema: speechSchema,
       responseFormat: provider.supportsStructuredOutputs ? 'json_schema'
@@ -336,14 +368,29 @@ export class TranscriptAnalysis {
         ].join(' ')},
         {role: 'user', content: serialized}
       ]
-    });
-    signal.throwIfAborted();
-    if (answer.finishReason === 'length') throw new ProviderHttpError(PROVIDER_ERROR.FORMAT, {finishReason: 'length'});
-    const result = extractJsonObject(answer.text);
-    if (!result) throw transcriptError('AUTO_INVALID_JSON');
+    };
     const sentIds = new Set(sections.flatMap(section => input[section].map(item => item.ref)));
-    return validateFusion(result, Object.fromEntries(sections.map(section =>
-      [section, candidates[section].filter(item => sentIds.has(item.id))])));
+    const allowed = Object.fromEntries(sections.map(section =>
+      [section, candidates[section].filter(item => sentIds.has(item.id))]));
+    return structuredResponse({provider, request, validate: result => validateFusion(result, allowed), progress, recordAttempt});
+  }
+
+  attemptRecorder(id, provider, location, progress) {
+    const saved = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -4').get(id);
+    const stats = saved ? JSON.parse(saved.digest) : {requests: 0, retries: 0, inputTokens: 0, outputTokens: 0};
+    return (attempt, response, error) => {
+      stats.requests++;
+      stats.retries += attempt;
+      stats.inputTokens += response.usage?.inputTokens ?? 0;
+      stats.outputTokens += response.usage?.outputTokens ?? 0;
+      progress.retries += attempt;
+      this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)
+        ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(stats));
+      if (error) this.logger?.warn({
+        event: 'transcript.attemptRejected', jobId: id, ...location, attempt: attempt + 1,
+        providerId: provider.providerId, code: error.code, ...error.diagnostic
+      });
+    };
   }
 
   save(sql, ...parameters) {
