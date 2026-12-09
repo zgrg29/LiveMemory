@@ -1,5 +1,9 @@
 # YouTube 直播语音分析开发版
 
+[0.21.0-dev.5 Windows EXE](../dist/LiveMemory-0.21.0-dev.5.exe) 与 [yt-dlp 伴随组件](../dist/yt-dlp.exe) 同目录。Build `96273c00ae6f`，源码 `56c0f66`，Manifest `requireAdministrator`，包含本地 Whisper。SHA-256 为 `2e9321bb8db0e2a8251b71ffbe50cb8f71ec1e0c1af50d3a06a58420fd73146c`。
+
+dev.5 的分段及融合纠错各节点最多请求一次补救。继续时保留字幕和通过复核的分段。历史卡片显示总分段、已验证分段、本版请求次数、自动重试次数及汇总数。失败详情可查看错误类型、字段、适用的 HTTP 状态和结束原因。真实 DeepSeek 的现场与验收数据见 [测试计划](TEST_PLAN.md)。
+
 [0.21.0-dev.4 Windows EXE](../dist/LiveMemory-0.21.0-dev.4.exe) 与 [yt-dlp 伴随组件](../dist/yt-dlp.exe) 同目录。Build `0ab4b15a735c`，源码 `01fab7c`，SHA-256 `15ec813fb520bf63e77d91b3857091c1bb9919da8b436bf7b308f96009f78090`，Manifest `requireAdministrator`。
 
 0.21.0-dev.4 使用当前统一报告显示已分析来源，语音只引用保存的原始字幕，不分析声学或视频画面。旧版摘要成功记录可以在历史中查看。
