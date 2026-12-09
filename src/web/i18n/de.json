@@ -838,7 +838,7 @@
       "languageHint": "Sprache für KI-Zusammenfassungen, Themen, Stimmung und den Text der Langzeitprofile. Sie ist unabhängig von der Oberflächensprache und der Sprache des Chats; technische Felder, JSON-Schlüssel und IDs bleiben unverändert.",
       "taskLocale": "Ausgabesprache dieses Auftrags: {locale} (mit dem Auftrag gespeichert)",
       "configLabel": "API-Konfiguration",
-      "scopeLabel": "Analyseumfang",
+      "scopeLabel": "Aufgabenumfang",
       "openSettings": "API-Einstellungen öffnen",
       "noConfig": "Es ist kein KI-Dienst konfiguriert. Fügen Sie in den Einstellungen einen KI-Anbieter, eine Region, ein Modell und einen API-Schlüssel hinzu.",
       "noConfigShort": "Kein KI-Dienst konfiguriert",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "Erweiterte Optionen",
+    "analyzeSource": "{source} analysieren",
+    "reuseSource": "{source} wiederverwenden",
+    "updateReport": "Einheitlichen Livestream-Bericht aktualisieren",
+    "upToDate": "Der aktuelle Bericht ist auf dem neuesten Stand",
     "rerunSelected": "Ausgewählte Quellen erneut analysieren",
     "sourceHelp": "Die Auswahl bestimmt, was jetzt verarbeitet wird. Der Bericht verwendet gespeicherte Ergebnisse erneut. Das Zusammenführen von Quellen kann Kosten verursachen.",
     "sentimentTitle": "Gefühlsausdruck und Stimmung im Stream",
@@ -2728,7 +2733,7 @@
       "cancelled": "Abgebrochen",
       "complete": "Abgeschlossen"
     },
-    "content": "Inhalte für die Analyse",
+    "content": "Analysequellen",
     "chat": "Zuschauerchat",
     "voice": "Gesprochenes im Stream",
     "reusable": "Gespeicherte Untertitel verfügbar",

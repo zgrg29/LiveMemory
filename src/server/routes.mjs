@@ -3,7 +3,7 @@ import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
 import {pipeline} from 'node:stream/promises';
 import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
-import {speechReport} from '../transcripts/knowledge.mjs';
+import {sourcePlan, speechReport} from '../transcripts/knowledge.mjs';
 import {AppError, ERROR_CODES} from '../shared/errors.mjs';
 import {
   AI_OUTPUT_LOCALES,
@@ -790,11 +790,26 @@ export function buildRoutes() {
       }
     },
     {
+      method: 'GET',
+      path: '/api/sessions/:id/transcripts/plan',
+      handler: ({res, params, url, deps}) => {
+        requireYouTubeSession(deps.db, params.id);
+        const selected = key => url.searchParams.get(key) === '1';
+        sendJson(res, 200, sourcePlan(deps.db, params.id, {
+          chat: selected('chat'), speech: selected('speech'),
+          rerunChat: selected('rerunChat'), rerunSpeech: selected('rerunSpeech')
+        }));
+      }
+    },
+    {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/analyze',
       handler: async ({req, res, params, deps}) => {
         const body = await readJsonBody(req);
         const jobId = deps.transcriptAnalysis.start(params.id, body, newTaskAiLocale(deps, body.locale));
+        if (body.structured === true && deps.analysisRunner?.state.get(params.id)?.unifiedSpeech) {
+          deps.analysisRunner.state.set(params.id, {unifiedSpeech: null});
+        }
         sendJson(res, 202, {jobId});
       }
     },
@@ -1924,6 +1939,16 @@ export function buildRoutes() {
         // row by the runner, so later preference/UI changes cannot alter it.
         const locale = newTaskAiLocale(deps, body.locale);
         try {
+          let unifiedSpeech = null;
+          if (body.unifiedSpeech && body.consent === true) {
+            requireYouTubeSession(deps.db, sessionId);
+            const plan = sourcePlan(deps.db, sessionId, {chat: false, speech: false});
+            unifiedSpeech = {
+              transcriptId: plan.transcriptId, mode: 'subtitle', structured: true,
+              configId: typeof body.configId === 'string' ? body.configId : null,
+              rerun: body.unifiedSpeech.rerun === true
+            };
+          }
           const status = await deps.analysisRunner.start({
             sessionId,
             locale,
@@ -1933,7 +1958,9 @@ export function buildRoutes() {
                 ? ANALYSIS_MODE.COMBINED
                 : ANALYSIS_MODE.SESSION),
             configId: typeof body.configId === 'string' ? body.configId : null,
-            consent: body.consent === true
+            consent: body.consent === true,
+            rerun: body.rerun === true,
+            unifiedSpeech
           });
           deps.logger?.info?.({
             event: 'ai.analysis.accepted',

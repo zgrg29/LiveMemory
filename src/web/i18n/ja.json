@@ -838,7 +838,7 @@
       "languageHint": "AI が要約・話題・感情・長期プロフィール本文を生成する言語です。UI 言語やチャット原文の言語とは独立しており、技術フィールド・JSON キー・番号は変わりません。",
       "taskLocale": "このタスクの出力言語：{locale}（タスクと一緒に保存済み）",
       "configLabel": "API 設定",
-      "scopeLabel": "分析内容",
+      "scopeLabel": "タスクの範囲",
       "openSettings": "API 設定を開く",
       "noConfig": "AI サービスが未設定です。設定でプロバイダー・リージョン・モデル・API キーを追加してください。",
       "noConfigShort": "AI サービスが未設定です",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "詳細オプション",
+    "analyzeSource": "{source}を分析",
+    "reuseSource": "{source}を再利用",
+    "updateReport": "統合ライブ配信レポートを更新",
+    "upToDate": "現在のレポートは最新です",
     "rerunSelected": "選択した情報源を再分析",
     "sourceHelp": "選択項目は今回の処理対象です。レポートは保存済みの知見を再利用します。情報源の追加時には有料の統合リクエストが発生する場合があります。",
     "sentimentTitle": "感情表現と配信の雰囲気",
@@ -2728,7 +2733,7 @@
       "cancelled": "キャンセル済み",
       "complete": "完了"
     },
-    "content": "分析する内容",
+    "content": "分析ソース",
     "chat": "視聴者のチャット",
     "voice": "配信中の発話",
     "reusable": "保存済みの字幕を利用できます",

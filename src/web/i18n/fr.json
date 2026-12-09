@@ -838,7 +838,7 @@
       "languageHint": "Langue utilisée pour les résumés, les sujets, le sentiment et le texte des profils à long terme générés par l'IA. Elle est indépendante de la langue de l'interface et de celle du chat ; les champs techniques, les clés JSON et les identifiants ne changent pas.",
       "taskLocale": "Langue de sortie de cette tâche : {locale} (enregistrée avec la tâche)",
       "configLabel": "Configuration API",
-      "scopeLabel": "Portée de l'analyse",
+      "scopeLabel": "Périmètre de la tâche",
       "openSettings": "Ouvrir les paramètres API",
       "noConfig": "Aucun service IA n'est configuré. Ajoutez un fournisseur, une région, un modèle et une clé d'API dans les paramètres.",
       "noConfigShort": "Aucun service IA configuré",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "Options avancées",
+    "analyzeSource": "Analyser {source}",
+    "reuseSource": "Réutiliser {source}",
+    "updateReport": "Actualiser le rapport unifié du direct",
+    "upToDate": "Le rapport actuel est à jour",
     "rerunSelected": "Réanalyser les sources sélectionnées",
     "sourceHelp": "La sélection détermine le traitement de cette exécution. Le rapport réutilise les résultats enregistrés. Combiner les sources peut entraîner des frais.",
     "sentimentTitle": "Émotions exprimées et ambiance du direct",
@@ -2728,7 +2733,7 @@
       "cancelled": "Annulé",
       "complete": "Terminé"
     },
-    "content": "Contenu à analyser",
+    "content": "Sources d’analyse",
     "chat": "Chat des spectateurs",
     "voice": "Paroles du direct",
     "reusable": "Sous-titres enregistrés disponibles",

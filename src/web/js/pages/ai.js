@@ -59,12 +59,16 @@ function localeLabel(t, locale) {
   return descriptor ? descriptor.nativeName : (locale ?? '—');
 }
 
-function consentDialog(ctx) {
+function consentDialog(ctx, {speech = false, archive = false, rerun = false} = {}) {
   return new Promise((resolve) => {
     const modal = createModal({title: ctx.t('ai.center.consentTitle'), t: ctx.t});
     modal.body.append(
       el('p', {className: 'modal-desc', text: ctx.t('ai.center.consentBody')}),
-      el('p', {className: 'small tertiary', text: ctx.t('ai.center.consentHint')}));
+      el('p', {className: 'small tertiary', text: ctx.t('ai.center.consentHint')}),
+      ...(speech ? [el('p', {className: 'small tertiary', text: ctx.t('transcripts.aiConsent')})] : []),
+      ...(archive ? [el('p', {className: 'small tertiary', text: ctx.t('transcripts.archiveConsent')})] : []),
+      ...(rerun ? [el('p', {className: 'small tertiary', text: ctx.t('transcripts.rerun')})] : []));
+    modal.dialog.addEventListener('close', () => resolve(false), {once: true});
     const cancel = el('button', {
       className: 'button button--ghost',
       type: 'button',
@@ -249,6 +253,7 @@ export const aiPage = {
     const configSummary = el('div', {className: 'small tertiary'});
     const pricingSummary = el('div', {className: 'small tertiary'});
     const scaleSummary = el('div', {className: 'def-list'});
+    const requestEstimate = el('span', {className: 'def-value'});
     const identityWarning = el('div', {className: 'callout callout--warn', hidden: true, style: {marginTop: '12px'}});
     const scopeHint = el('div', {className: 'callout callout--neutral', hidden: true});
     const configWarning = el('div', {className: 'callout callout--warn', hidden: true});
@@ -264,6 +269,7 @@ export const aiPage = {
     chat.checked = true;
     const speech = el('input', {type: 'checkbox'});
     const rerunSources = el('input', {type: 'checkbox'});
+    const sourcePreview = el('p', {className: 'small tertiary', attrs: {role: 'status'}});
     const speechStatus = el('div');
     const savedChat = chip(t('ai.center.saved.session'), 'accent');
     savedChat.hidden = true;
@@ -272,8 +278,10 @@ export const aiPage = {
       el('div', {className: 'inline'},
         el('label', {className: 'checkbox-row'}, chat, t('transcripts.chat')),
         el('label', {className: 'checkbox-row'}, speech, t('transcripts.voice'))),
-      el('label', {className: 'checkbox-row'}, rerunSources, t('transcripts.rerunSelected')),
       el('p', {className: 'small tertiary', text: t('transcripts.sourceHelp')}),
+      sourcePreview,
+      el('details', {}, el('summary', {text: t('transcripts.advanced')}),
+        el('label', {className: 'checkbox-row'}, rerunSources, t('transcripts.rerunSelected'))),
       el('div', {className: 'inline'}, savedChat, speechStatus));
     const chatSettings = el('div', {className: 'field'},
       field(t('ai.center.scopeLabel'), scopeSelect), scopeHint,
@@ -281,8 +289,10 @@ export const aiPage = {
       el('div', {className: 'small tertiary', text: t('ai.center.scaleTitle')}),
       scaleSummary, identityWarning);
     const speechSessions = new Map();
-    const pendingSpeech = new Map();
+    const attemptedPreparation = new Set();
     let speechAnalysis = null;
+    let planKey = null;
+    let plannedSources = null;
 
     const setupCard = el('section', {className: 'card'},
       el('div', {className: 'card-head'},
@@ -407,6 +417,8 @@ export const aiPage = {
 
     function mountContentOptions() {
       speechAnalysis = null;
+      planKey = null;
+      plannedSources = null;
       savedChat.hidden = true;
       chat.checked = true;
       speech.checked = false;
@@ -422,7 +434,10 @@ export const aiPage = {
         if (!speechAnalysis) {
           speechAnalysis = buildSpeechAnalysis(ctx, session, reportChanged => {
             syncStartGate();
-            if (reportChanged && selectedId === session.id) void refreshReport();
+            if (reportChanged && selectedId === session.id) {
+              planKey = null;
+              void refreshReport();
+            }
           });
           speechSessions.set(session.id, speechAnalysis);
         }
@@ -494,7 +509,6 @@ export const aiPage = {
       const messages = Number(session?.messageCount ?? 0);
       const viewers = Number(session?.uniqueViewerCount ?? 0);
       const unidentified = Number(session?.unidentifiedMessageCount ?? 0);
-      const requests = estimatedRequests(config, runScope, session);
       scaleSummary.replaceChildren(
         el('div', {className: 'def-row'},
           el('span', {className: 'def-key', text: t('ai.center.scaleMessages')}),
@@ -507,9 +521,7 @@ export const aiPage = {
           el('span', {className: 'def-value', text: formatInteger(unidentified, ctx.locale)})),
         el('div', {className: 'def-row'},
           el('span', {className: 'def-key', text: t('ai.center.scaleRequests')}),
-          el('span', {className: 'def-value', text: requests === null
-            ? t('ai.center.scaleRequestsAuto')
-            : formatInteger(requests, ctx.locale)})));
+          requestEstimate));
       identityWarning.hidden = unidentified <= 0;
       identityWarning.textContent = unidentified > 0
         ? t('ai.center.identityWarning', {
@@ -524,14 +536,55 @@ export const aiPage = {
     function syncStartGate() {
       const config = selectedConfig();
       const state = providerConfigState(config);
-      chatSettings.hidden = !contentOptions.hidden && !chat.checked;
+      chat.disabled = speech.disabled = rerunSources.disabled = runScope === 'memory';
+      const useSources = !contentOptions.hidden && runScope !== 'memory';
+      sourcePreview.hidden = !useSources;
+      if (useSources) {
+        const url = sourcePlanUrl();
+        if (planKey !== url) {
+          planKey = url;
+          plannedSources = null;
+          sourcePreview.textContent = '';
+          void api.get(url).then(plan => {
+            if (planKey !== url) return;
+            plannedSources = plan;
+            syncStartGate();
+          }).catch(() => {});
+        }
+        if (plannedSources) {
+          const plan = plannedSources;
+          const actions = [
+            plan.analyzeChat ? t('transcripts.analyzeSource', {source: t('transcripts.chat')})
+              : plan.chatResultId ? t('transcripts.reuseSource', {source: t('transcripts.chat')}) : '',
+            plan.analyzeSpeech ? t('transcripts.analyzeSource', {source: t('transcripts.voice')})
+              : plan.speechSource ? t('transcripts.reuseSource', {source: t('transcripts.voice')}) : '',
+            plan.update ? t('transcripts.updateReport') : !plan.analyzeChat ? t('transcripts.upToDate') : ''
+          ].filter(Boolean);
+          sourcePreview.textContent = actions.join(' · ');
+        }
+      }
       startButton.disabled = Boolean(busy)
         || status?.status === 'running'
         || Boolean(speechAnalysis?.running())
-        || (!contentOptions.hidden && !chat.checked && !speech.checked)
-        || (!contentOptions.hidden && chat.checked && !speech.checked && !savedChat.hidden
-          && !rerunSources.checked && runScope !== 'memory')
+        || (useSources && !chat.checked && !speech.checked)
+        || (useSources && runScope === 'session' && plannedSources &&
+          !plannedSources.analyzeChat && !plannedSources.update)
         || !state.usable;
+      const plan = useSources ? plannedSources : null;
+      const requests = plan && !plan.analyzeChat && !plan.analyzeSpeech
+        ? (runScope === 'both' ? estimatedRequests(config, 'memory', selectedSession()) : 0)
+        : useSources ? null : estimatedRequests(config, runScope, selectedSession());
+      requestEstimate.textContent = requests === null ? t('ai.center.scaleRequestsAuto')
+        : formatInteger(requests + Number(Boolean(plan?.fuse)), ctx.locale);
+    }
+
+    function sourcePlanUrl() {
+      const query = new URLSearchParams({
+        chat: Number(chat.checked), speech: Number(speech.checked),
+        rerunChat: Number(chat.checked && rerunSources.checked),
+        rerunSpeech: Number(speech.checked && rerunSources.checked)
+      });
+      return `/api/sessions/${encodeURIComponent(selectedId)}/transcripts/plan?${query}`;
     }
 
     function stageLabel(current) {
@@ -1243,8 +1296,10 @@ export const aiPage = {
         if (current.running) {
           timer = window.setTimeout(refreshStatus, 1500);
         } else if (TERMINAL.has(current.status)) {
+          planKey = null;
           await refreshReport();
           await continueSpeech(sessionId, current);
+          if (sessionId === selectedId) await speechAnalysis?.refresh();
         }
       } catch {
         if (requestId !== statusEpoch || sessionId !== selectedId) return;
@@ -1254,10 +1309,10 @@ export const aiPage = {
     }
 
     async function continueSpeech(sessionId, current) {
-      const next = pendingSpeech.get(sessionId);
-      if (!next) return;
-      pendingSpeech.delete(sessionId);
-      if (current.sessionReportDone && selectedId === sessionId) await speechAnalysis?.start(next);
+      const next = current.speechPreparation;
+      if (!next || selectedId !== sessionId || attemptedPreparation.has(sessionId) || speechAnalysis?.running()) return;
+      attemptedPreparation.add(sessionId);
+      await speechAnalysis?.start(next, {preauthorized: true});
     }
 
     async function refreshReport() {
@@ -1378,57 +1433,53 @@ export const aiPage = {
         ctx.toast(t('ai.center.configNotUsable'), {tone: 'error'});
         return;
       }
-      const speechEnabled = !contentOptions.hidden;
+      const sessionId = selectedId;
+      const speechEnabled = !contentOptions.hidden && runScope !== 'memory';
       const speechInput = {mode: 'subtitle', structured: true, configId: config.id, locale,
         rerun: speech.checked && rerunSources.checked};
-      const reuseChat = speechEnabled && !savedChat.hidden && !rerunSources.checked && runScope !== 'memory';
-      if (speechEnabled && speech.checked && (!chat.checked || reuseChat)) {
-        await speechAnalysis.start(speechInput);
-        return;
-      }
-      if (!contentOptions.hidden && !chat.checked) return;
-      if (reuseChat) return;
       if (runScope !== 'session' && !memoryAllowed(config)) {
         ctx.toast(t('ai.v13.run.locked'), {tone: 'error'});
         return;
       }
-      if (!consentGranted()) {
-        if (!await consentDialog(ctx)) return;
-        rememberConsent();
-      }
       busy = true;
       syncStartGate();
       startButton.textContent = t('ai.center.starting');
-      statusEpoch += 1;
-      reportEpoch += 1;
-      renderStatus({
-        status: 'running',
-        stage: 'preparing',
-        mode: runScope === 'both' ? 'combined' : runScope,
-        batchIndex: 0,
-        batchTotal: 0,
-        sessionReportDone: false,
-        memoryDone: false,
-        requestStats: null
-      });
       try {
-        const sessionId = selectedId;
-        if (speechEnabled && runScope !== 'memory' && (speech.checked || speechAnalysis.hasReport())) {
-          pendingSpeech.set(sessionId, speechInput);
+        const plan = speechEnabled ? await api.get(sourcePlanUrl()) : null;
+        if (sessionId !== selectedId) return;
+        const scope = runScope === 'both' && plan && !plan.analyzeChat ? 'memory' : runScope;
+        if (plan && !plan.analyzeChat && scope === 'session') {
+          if (plan.update) await speechAnalysis.start({...speechInput, transcriptId: plan.transcriptId});
+          return;
         }
+        const forceChat = Boolean(plan?.analyzeChat && chat.checked && rerunSources.checked);
+        if (!consentGranted() || plan?.update || forceChat) {
+          if (!await consentDialog(ctx, {speech: plan?.update, archive: plan?.update && !plan.transcriptId,
+            rerun: forceChat || speechInput.rerun})) return;
+          rememberConsent();
+        }
+        if (sessionId !== selectedId) return;
+        const runSpeech = Boolean(plan?.update);
+        attemptedPreparation.delete(sessionId);
+        statusEpoch += 1;
+        reportEpoch += 1;
         const current = await api.post('/api/ai/analyze/run', {
-          sessionId: selectedId,
+          sessionId,
           locale,
-          mode: runScope,
+          mode: scope,
           configId: config.id,
-          consent: true
+          consent: true,
+          rerun: forceChat,
+          unifiedSpeech: runSpeech ? {rerun: speechInput.rerun} : null
         });
+        if (sessionId !== selectedId) return;
         statusEpoch += 1;
         renderStatus(current);
         if (current.running) timer = window.setTimeout(refreshStatus, 800);
         else await continueSpeech(sessionId, current);
         ctx.toast(t('ai.center.started'), {tone: 'info'});
       } catch (error) {
+        if (sessionId !== selectedId) return;
         renderStatus({
           status: 'failed',
           stage: 'failed',

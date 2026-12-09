@@ -5,7 +5,8 @@ import {prepareSpeechWave} from './speech-wave.js';
 
 const FAILED = new Set(['failed', 'cancelled']);
 const ARCHIVE_STATES = new Set(['processing', 'live', 'temporary', 'rateLimited', 'restricted', 'unavailable']);
-const ANALYSIS_STAGES = {batch: 'transcripts.batchStage', merge: 'ai.center.recovery.aggregate', save: 'settings.saving'};
+const ANALYSIS_STAGES = {batch: 'transcripts.batchStage', merge: 'ai.center.recovery.aggregate',
+  fusion: 'transcripts.updateReport', save: 'settings.saving'};
 const ANALYSIS_ERRORS = {
   TRANSCRIPT_BUSY: 'ai.center.running',
   TRANSCRIPT_PROVIDER: 'ai.center.reason.AI_PROVIDER_CONFIG_REQUIRED',
@@ -208,13 +209,13 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   void act(async () => {});
   return {
     node, reports, running,
-    hasReport: () => latestReport !== null,
-    async start(input) {
+    refresh: () => act(async () => {}),
+    async start(input, {preauthorized = false} = {}) {
       await act(async () => {
         if (!data) await refresh();
-        const track = data.tracks[0];
+        const track = data.tracks.find(item => item.id === input.transcriptId) ?? data.tracks[0];
         const rerun = input.rerun === true;
-        if (!await confirmSpeech(ctx, Boolean(track), rerun)
+        if ((!preauthorized && !await confirmSpeech(ctx, Boolean(track), rerun))
             || stopped) return;
         if (track) {
           await api.post(`${path}/analyze`, {...input, transcriptId: track.id, rerun});

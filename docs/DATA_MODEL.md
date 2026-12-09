@@ -872,3 +872,7 @@ ai_job_memory_viewers
 ## 开发版 Schema 17
 
 迁移增加 `session_transcripts`、`session_archive_observations`、`transcript_alignment`、`session_speech_parts`、`transcript_jobs` 与 `transcript_job_parts`。均以 Session 外键或其字幕修订外键级联删除。原表照常读写。字幕哈希用于同场、同来源和语言去重；原语种、来源、媒体时间、UTC 获取时间及字幕修订保留。确认过的连续媒体零点和误差范围按字幕修订独立保存；观看页开播/结束时间只作候选证据。启动迁移前对已版本化旧库做 `VACUUM INTO` 并验证快照，迁移失败维持事务回滚。
+
+## 双来源报告修订
+
+Schema 18 无新增表。弹幕知识引用 ai_results.id。结构化语音任务保存独立来源知识和已验证融合结果。新修订另保存 speechSourceId、chatResultId 和 updatedAt。旧修订可继续读取，旧复制知识通过同字幕轨道和一致的已校验正文识别。任务完成与报告正文在同一行更新，未完成更新不会覆盖上一份有效报告。

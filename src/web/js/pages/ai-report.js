@@ -49,7 +49,8 @@ function mediaTime(ms) {
 
 function itemTime(ctx, item) {
   if (Number.isFinite(item.mediaStartMs)) {
-    return `${ctx.t('transcripts.voice')} · ${mediaTime(item.mediaStartMs)} – ${mediaTime(item.mediaEndMs)}`;
+    const media = `${ctx.t('transcripts.voice')} · ${mediaTime(item.mediaStartMs)} – ${mediaTime(item.mediaEndMs)}`;
+    return item.startedAt ? `${media} · ${ctx.t('transcripts.chat')} · ${rangeText(ctx, item.startedAt, item.endedAt ?? item.startedAt)}` : media;
   }
   return rangeText(ctx, item.startedAt, item.endedAt ?? item.startedAt);
 }
@@ -583,6 +584,7 @@ export function renderAnalysisReport(ctx, payload, {
     el('div', {},
       el('div', {className: 'report-title-row'},
         el('h2', {className: 'report-title', text: t('ai.report.title')}),
+        payload.report && payload.session.platform === 'youtube' ? chip(t('transcripts.chat'), 'accent') : null,
         chip(t('ai.report.aiBadge'), 'accent'),
         payload.complete ? chip(t('ai.job.status.complete'), 'accent') : chip(t('ai.job.status.partial'), 'warn')),
       el('p', {className: 'report-subtitle', text: payload.report

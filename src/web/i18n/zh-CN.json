@@ -838,7 +838,7 @@
       "languageHint": "AI 生成摘要、话题、情绪与长期画像正文时使用的语言。它与界面语言、弹幕/聊天原文语言无关；技术字段、JSON 键名与编号不会改变。",
       "taskLocale": "本次任务输出语言：{locale}（已随任务保存）",
       "configLabel": "API 配置",
-      "scopeLabel": "分析内容",
+      "scopeLabel": "任务范围",
       "openSettings": "打开 API 设置",
       "noConfig": "尚未配置 AI 服务。请前往设置添加 Provider、区域、模型与 API Key。",
       "noConfigShort": "尚未配置 AI 服务",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "高级操作",
+    "analyzeSource": "分析{source}",
+    "reuseSource": "复用{source}",
+    "updateReport": "更新统一直播报告",
+    "upToDate": "当前报告已是最新",
     "rerunSelected": "重新分析所选来源",
     "sourceHelp": "勾选项决定本次处理的来源。报告会复用已保存的知识，补充来源时可能产生融合请求及费用。",
     "sentimentTitle": "情绪与直播氛围",
@@ -2728,7 +2733,7 @@
       "cancelled": "已取消",
       "complete": "完成"
     },
-    "content": "分析内容",
+    "content": "分析来源",
     "chat": "观众弹幕",
     "voice": "直播语音内容",
     "reusable": "可复用已保存的字幕",

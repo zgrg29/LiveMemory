@@ -11,7 +11,7 @@ import {migrate} from '../../src/storage/database/migrations/index.mjs';
 import {seedSession, addBroadcaster, readBatchPackage, makeBatchResult} from '../helpers/ai-fixtures.mjs';
 import {createAnalysisJob} from '../../src/ai/export/job.mjs';
 import {importAnalysisResult} from '../../src/ai/import/importer.mjs';
-import {speechReport} from '../../src/transcripts/knowledge.mjs';
+import {sourcePlan, speechReport} from '../../src/transcripts/knowledge.mjs';
 import {createTempDir} from '../helpers/temp-dir.mjs';
 import {createPaths, ensureDirectories} from '../../src/server/paths.mjs';
 import {preservePreMigrationDatabase} from '../../src/server/pre-migration.mjs';
@@ -203,6 +203,8 @@ test('structured speech survives a failed thematic fusion and reuses source know
   const first = service.start(id, input, 'zh-CN');
   await service.running.get(first).task;
   const speech = speechReport(db, id);
+  assert.equal(sourcePlan(db, id, {chat: true}).analyzeChat, true);
+  assert.equal(sourcePlan(db, id, {chat: true, speech: true}).analyzeSpeech, false);
   assert.equal(speech.id, first);
   assert.equal(speech.language, 'ja');
   assert.equal(speech.report.topics[0].mediaStartMs, 3600001);
@@ -216,17 +218,19 @@ test('structured speech survives a failed thematic fusion and reuses source know
   const afterChat = memoryState();
   assert.ok(afterChat[0].every(viewer => viewer.summary === null));
   const second = service.start(id, input, 'zh-CN');
+  assert.equal(service.start(id, input, 'en'), second);
   await service.running.get(second).task;
   const failure = service.list(id).find(job => job.id === second).failure;
-  assert.equal(failure.stage, 'merge');
+  assert.equal(failure.stage, 'fusion');
   assert.equal(failure.code, 'TRANSCRIPT_OUTPUT_LIMIT');
   assert.equal(failure.finishReason, 'length');
   assert.equal(service.list(id).find(job => job.id === second).usage.retries, 1);
   assert.equal(speechReport(db, id).id, first);
   assert.deepEqual(memoryState(), afterChat);
   truncate = false;
-  assert.equal(service.start(id, {jobId: second}, 'en'), second);
-  await service.running.get(second).task;
+  const restarted = new TranscriptAnalysis({db, store: service.store, fetchImpl: service.fetchImpl});
+  assert.equal(restarted.start(id, input, 'en'), second);
+  await restarted.running.get(second).task;
   const fused = speechReport(db, id);
   assert.equal(fused.id, second);
   assert.equal(fused.locale, 'zh-CN');
@@ -234,6 +238,8 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.ok(fused.report.topics[0].refs.some(ref => ref.mediaMs === 3600001));
   assert.ok(fused.report.topics[0].refs.some(ref => ref.occurredAt > 0));
   assert.equal(requests.filter(item => item.captions).length, 1);
+  assert.equal(restarted.start(id, input, 'ja'), second);
+  assert.equal(restarted.running.size, 0);
   assert.deepEqual(memoryState(), afterChat);
   const rerun = service.start(id, {...input, rerun: true}, 'zh-CN');
   await service.running.get(rerun).task;
@@ -241,6 +247,59 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(speechReport(db, id).chatResultId, fused.chatResultId);
   assert.equal(requests.filter(item => item.captions).length, 2);
   assert.deepEqual(memoryState(), afterChat);
+});
+
+test('source planning preserves chat knowledge after retention and combines it on the first speech run', async t => {
+  const temp = createTempDir();
+  const db = openDatabase({memory: true});
+  t.after(() => {db.close(); temp.cleanup();});
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID, messageCount: 3});
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text: VTT, language: 'ja'});
+  for (const [chat, speech] of [[true, false], [false, true], [true, true]]) {
+    const planned = sourcePlan(db, id, {chat, speech});
+    assert.equal(planned.analyzeChat, chat);
+    assert.equal(planned.analyzeSpeech, speech);
+    assert.equal(planned.fuse, chat && speech);
+  }
+  const batch = await createAnalysisJob({db, sessionId: id, locale: 'en', exportsDir: temp.dir});
+  const {manifest, messages, viewers} = readBatchPackage(temp.dir, batch.packages[0]);
+  importAnalysisResult({db, text: JSON.stringify(makeBatchResult(manifest, messages, viewers, {viewer_profiles: []})),
+    source: 'paste'});
+  db.prepare("UPDATE events SET content = NULL WHERE session_id = ? AND event_type = 'chat'").run(id);
+  const chatOnly = sourcePlan(db, id, {chat: true});
+  assert.equal(chatOnly.analyzeChat, false);
+  assert.equal(chatOnly.update, false);
+  for (const chat of [false, true]) {
+    const combined = sourcePlan(db, id, {chat, speech: true});
+    assert.equal(combined.analyzeChat, false);
+    assert.equal(combined.analyzeSpeech, true);
+    assert.equal(combined.fuse, true);
+  }
+  const memory = () => db.prepare('SELECT * FROM viewer_memories').all();
+  const before = memory();
+  const requests = [];
+  const result = {summary: 'A title', topics: [], sentiment: [], disputes: [], highlights: []};
+  const model = {...config, contextLength: 12000, providerId: 'deepseek'};
+  const service = new TranscriptAnalysis({db, store: {getDefault: () => model, secret: () => 'fixture'},
+    fetchImpl: async (_url, options) => {
+      const {messages: prompt, response_format: format} = JSON.parse(options.body);
+      const source = JSON.parse(prompt[1].content);
+      requests.push(source);
+      assert.equal(format.type, 'json_object');
+      assert.match(prompt[0].content, /JSON/);
+      return response(result);
+    }});
+  const jobId = service.start(id, {mode: 'subtitle', transcriptId, structured: true}, 'ja');
+  await service.running.get(jobId).task;
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].captions.length);
+  assert.ok(requests[1].chat);
+  assert.equal(speechReport(db, id).chatResultId, chatOnly.chatResultId);
+  assert.deepEqual(memory(), before);
+  assert.equal(sourcePlan(db, id, {chat: true, speech: true}).update, false);
+  assert.equal(sourcePlan(db, id, {chat: true, rerunChat: true}).fuse, true);
 });
 
 test('structured speech repairs a reproduced cue-count violation and resumes after repeated invalid evidence', async t => {

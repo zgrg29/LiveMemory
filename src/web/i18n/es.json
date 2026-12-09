@@ -838,7 +838,7 @@
       "languageHint": "Idioma que se usa para los resúmenes, los temas, el sentimiento y el texto de los perfiles a largo plazo generados por la IA. Es independiente del idioma de la interfaz y del idioma del chat; los campos técnicos, las claves JSON y los identificadores no cambian.",
       "taskLocale": "Idioma de salida de esta tarea: {locale} (se guarda con la tarea)",
       "configLabel": "Configuración de API",
-      "scopeLabel": "Alcance del análisis",
+      "scopeLabel": "Alcance de la tarea",
       "openSettings": "Abrir la configuración de API",
       "noConfig": "No hay ningún servicio de IA configurado. Añade un proveedor, una región, un modelo y una clave de API en Ajustes.",
       "noConfigShort": "Ningún servicio de IA configurado",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "Opciones avanzadas",
+    "analyzeSource": "Analizar {source}",
+    "reuseSource": "Reutilizar {source}",
+    "updateReport": "Actualizar el informe unificado de la transmisión",
+    "upToDate": "El informe actual está al día",
     "rerunSelected": "Volver a analizar las fuentes seleccionadas",
     "sourceHelp": "La selección determina qué se procesa ahora. El informe reutiliza los resultados guardados. Combinar fuentes puede generar cargos.",
     "sentimentTitle": "Expresión emocional y ambiente del directo",
@@ -2728,7 +2733,7 @@
       "cancelled": "Cancelado",
       "complete": "Completado"
     },
-    "content": "Contenido que se analizará",
+    "content": "Fuentes de análisis",
     "chat": "Chat de espectadores",
     "voice": "Voz de la emisión",
     "reusable": "Subtítulos guardados disponibles",

@@ -838,7 +838,7 @@
       "languageHint": "Bahasa yang dipakai untuk ringkasan AI, topik, sentimen, dan teks profil jangka panjang. Bahasa ini tidak bergantung pada bahasa antarmuka maupun bahasa chat; kolom teknis, kunci JSON, dan ID tidak berubah.",
       "taskLocale": "Bahasa keluaran tugas ini: {locale} (disimpan bersama tugas)",
       "configLabel": "Konfigurasi API",
-      "scopeLabel": "Cakupan analisis",
+      "scopeLabel": "Cakupan tugas",
       "openSettings": "Buka pengaturan API",
       "noConfig": "Belum ada layanan AI yang dikonfigurasi. Tambahkan penyedia, wilayah, model, dan kunci API di Pengaturan.",
       "noConfigShort": "Layanan AI belum dikonfigurasi",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "Opsi lanjutan",
+    "analyzeSource": "Analisis {source}",
+    "reuseSource": "Gunakan kembali {source}",
+    "updateReport": "Perbarui laporan siaran langsung terpadu",
+    "upToDate": "Laporan saat ini sudah mutakhir",
     "rerunSelected": "Analisis ulang sumber yang dipilih",
     "sourceHelp": "Pilihan menentukan sumber yang diproses kali ini. Laporan memakai kembali hasil tersimpan. Penggabungan sumber dapat menimbulkan biaya.",
     "sentimentTitle": "Ekspresi emosi dan suasana siaran",
@@ -2728,7 +2733,7 @@
       "cancelled": "Dibatalkan",
       "complete": "Selesai"
     },
-    "content": "Konten yang dianalisis",
+    "content": "Sumber analisis",
     "chat": "Chat penonton",
     "voice": "Ucapan dalam siaran",
     "reusable": "Takarir tersimpan tersedia",

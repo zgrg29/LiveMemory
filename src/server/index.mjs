@@ -342,6 +342,8 @@ export async function startServer({
       now,
       ...(auto ?? {})
     });
+    analysisRunner.onSessionReady = (sessionId, input, locale) =>
+      transcriptAnalysis.start(sessionId, input, locale);
     const translationService = new ReportTranslationService({
       db,
       configStore: providerConfigStore,
@@ -388,8 +390,8 @@ export async function startServer({
     try {
       await instance.archiveTransfers?.shutdown();
       await instance.speechJobs?.shutdown();
-      await instance.transcriptAnalysis?.shutdown();
       await instance.analysisRunner?.shutdown();
+      await instance.transcriptAnalysis?.shutdown();
     } catch (error) {
       logger?.error({event: 'shutdown.analysis.failed', code: error?.code ?? 'unknown'});
     }

@@ -616,7 +616,9 @@ export class AnalysisRunner {
     locale = 'en',
     mode = ANALYSIS_MODE.SESSION,
     configId = null,
-    consent = false
+    consent = false,
+    rerun = false,
+    unifiedSpeech = null
   } = {}) {
     if (this.active.has(sessionId)) throw new AnalysisPermissionError('ALREADY_RUNNING');
     // The console exposes the user-facing value `both`; the database and the
@@ -638,7 +640,7 @@ export class AnalysisRunner {
       && state.providerId === checked.provider.providerId
       && (state.regionId ?? checked.provider.regionId) === checked.provider.regionId
       && state.modelId === checked.provider.modelId;
-    const resumable = sameConfiguration
+    const resumable = !rerun && sameConfiguration
       && state.configId === configId
       && state.mode === mode
       && state.status !== 'complete'
@@ -651,7 +653,8 @@ export class AnalysisRunner {
         providerConfigId: configId,
         providerId: checked.provider.providerId,
         modelId: checked.provider.modelId,
-        pricingStatus: checked.provider.pricingStatus
+        pricingStatus: checked.provider.pricingStatus,
+        unifiedSpeech: unifiedSpeech ?? state.unifiedSpeech ?? null
       });
       return this.launch({sessionId, provider: checked.provider, mode, resume: true});
     }
@@ -667,6 +670,7 @@ export class AnalysisRunner {
       regionId: checked.provider.regionId,
       modelId: checked.provider.modelId,
       pricingStatus: checked.provider.pricingStatus,
+      unifiedSpeech,
       sessionReportDone: false,
       memoryDone: mode === ANALYSIS_MODE.SESSION,
       memorySkipped: false,
@@ -729,6 +733,17 @@ export class AnalysisRunner {
     };
     const promise = this.run(context, {resume})
       .catch((error) => this.fail(context, error))
+      .then(() => {
+        const entry = this.state.get(sessionId);
+        if (!entry?.unifiedSpeech?.transcriptId || controller.signal.aborted ||
+            !(entry.sessionReportDone || (mode === ANALYSIS_MODE.MEMORY && entry.status === 'complete'))) return;
+        try {
+          this.onSessionReady?.(sessionId, entry.unifiedSpeech, entry.locale);
+          this.state.set(sessionId, {unifiedSpeech: null});
+        } catch (error) {
+          this.logger?.warn({event: 'ai.analysis.fusionStartFailed', sessionId, code: error.code ?? 'ANALYSIS_FAILED'});
+        }
+      })
       .finally(() => {
         this.active.delete(sessionId);
       });
@@ -928,6 +943,9 @@ export class AnalysisRunner {
       estimatedRemainingMs,
       startedAt: entry.startedAt ?? null,
       sessionReportDone,
+      speechPreparation: !entry.unifiedSpeech?.transcriptId && entry.unifiedSpeech &&
+        (sessionReportDone || (entry.mode === ANALYSIS_MODE.MEMORY && entry.status === 'complete'))
+        ? {...entry.unifiedSpeech, locale: entry.locale} : null,
       memoryDone,
       memorySkipped: entry.memorySkipped === true,
       memorySkipReason: entry.memorySkipReason ?? null,

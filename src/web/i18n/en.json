@@ -838,7 +838,7 @@
       "languageHint": "Language used for AI summaries, topics, sentiment and long-term profile text. It is independent of the UI language and the language of the chat; technical fields, JSON keys and ids do not change.",
       "taskLocale": "This task's output language: {locale} (saved with the task)",
       "configLabel": "API config",
-      "scopeLabel": "Analysis scope",
+      "scopeLabel": "Task scope",
       "openSettings": "Open API settings",
       "noConfig": "No AI service is configured. Add a provider, region, model and API key in Settings.",
       "noConfigShort": "No AI service configured",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "Advanced options",
+    "analyzeSource": "Analyze {source}",
+    "reuseSource": "Reuse {source}",
+    "updateReport": "Update unified livestream report",
+    "upToDate": "The current report is up to date",
     "rerunSelected": "Reanalyse selected sources",
     "sourceHelp": "Selections control this run. The report reuses saved knowledge. Adding a source may require a paid AI request to combine findings.",
     "sentimentTitle": "Sentiment and broadcast atmosphere",
@@ -2728,7 +2733,7 @@
       "cancelled": "Cancelled",
       "complete": "Complete"
     },
-    "content": "Content to analyse",
+    "content": "Analysis sources",
     "chat": "Viewer chat",
     "voice": "Broadcast speech",
     "reusable": "Saved captions available",

@@ -838,7 +838,7 @@
       "languageHint": "AI가 요약, 주제, 감정 및 장기 프로필 본문을 작성할 때 사용하는 언어입니다. 인터페이스 언어 및 채팅 원문 언어와 무관하며, 기술 필드, JSON 키 이름 및 식별자는 변경되지 않습니다.",
       "taskLocale": "이 작업의 출력 언어: {locale}(작업과 함께 저장됨)",
       "configLabel": "API 구성",
-      "scopeLabel": "분석 범위",
+      "scopeLabel": "작업 범위",
       "openSettings": "API 설정 열기",
       "noConfig": "AI 서비스가 구성되어 있지 않습니다. 설정에서 제공자, 리전, 모델 및 API 키를 추가하십시오.",
       "noConfigShort": "AI 서비스 미구성",
@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "advanced": "고급 옵션",
+    "analyzeSource": "{source} 분석",
+    "reuseSource": "{source} 재사용",
+    "updateReport": "통합 라이브 보고서 업데이트",
+    "upToDate": "현재 보고서가 최신입니다",
     "rerunSelected": "선택한 소스 다시 분석",
     "sourceHelp": "선택 항목은 이번 분석 대상을 정합니다. 보고서는 저장된 결과를 재사용하며, 소스를 추가하면 결과를 통합하는 유료 요청이 발생할 수 있습니다.",
     "sentimentTitle": "감정 표현과 방송 분위기",
@@ -2728,7 +2733,7 @@
       "cancelled": "취소됨",
       "complete": "완료"
     },
-    "content": "분석할 콘텐츠",
+    "content": "분석 소스",
     "chat": "시청자 채팅",
     "voice": "방송 음성",
     "reusable": "저장된 자막 사용 가능",

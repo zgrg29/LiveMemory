@@ -1,7 +1,7 @@
 import {validateAgainstSchema} from '../ai/import/schema-validator.mjs';
 import {transcriptError} from './store.mjs';
 import {getResult, listEvidence} from '../storage/repositories/ai-results.mjs';
-import {__internal as analysisReport} from '../analytics/ai/report.mjs';
+import {buildSessionAnalysisReport, __internal as analysisReport} from '../analytics/ai/report.mjs';
 
 const text = {type: 'string', minLength: 1, maxLength: 220};
 const object = properties => ({
@@ -81,18 +81,62 @@ export function validateFusion(value, candidates) {
   return value;
 }
 
-export function speechReport(db, sessionId) {
-  const row = db.prepare(`
+function currentSpeechReport(db, sessionId) {
+  return db.prepare(`
     SELECT j.id, j.locale, j.report, j.created_at AS createdAt, t.id AS transcriptId,
       t.language, t.cues_json AS cues
     FROM transcript_jobs j JOIN session_transcripts t ON t.id = j.transcript_id
     WHERE j.session_id = ? AND j.status = 'complete'
       AND CASE WHEN json_valid(j.report) THEN json_extract(j.report, '$.format') = 'speech-v1' ELSE 0 END
-    ORDER BY j.created_at DESC, j.rowid DESC LIMIT 1
+    ORDER BY coalesce(json_extract(j.report, '$.updatedAt'), j.created_at) DESC, j.rowid DESC LIMIT 1
   `).get(sessionId);
+}
+
+export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, rerunSpeech = false}) {
+  const chatResultId = buildSessionAnalysisReport(db, sessionId, {translationInputOnly: true})?.result?.id ?? null;
+  const rows = db.prepare(`
+    SELECT j.id, j.locale, j.transcript_id AS transcriptId, p.digest, t.cues_json AS cues,
+      json_extract(m.digest, '$.speechSourceId') AS sourceId
+    FROM transcript_jobs j
+    JOIN transcript_job_parts m ON m.job_id = j.id AND m.part = -1
+    JOIN transcript_job_parts p ON p.job_id = j.id AND p.part = -2
+    JOIN session_transcripts t ON t.id = j.transcript_id AND t.session_id = j.session_id
+    WHERE j.session_id = ? AND j.mode = 'subtitle'
+    ORDER BY j.created_at DESC, j.rowid DESC
+  `).all(sessionId);
+  let speechSource = null;
+  for (const row of rows) {
+    try {
+      const cues = JSON.parse(row.cues);
+      validateSpeech(JSON.parse(row.digest), new Set(cues.map((_, index) => index + 1)));
+    } catch {
+      continue;
+    }
+    const original = rows.find(item => item.id === row.sourceId) ??
+      rows.findLast(item => item.transcriptId === row.transcriptId && item.digest === row.digest);
+    speechSource = {id: original.id, transcriptId: row.transcriptId, locale: original.locale};
+    break;
+  }
+  const current = currentSpeechReport(db, sessionId);
+  const published = current && JSON.parse(current.report);
+  const analyzeChat = Boolean(chat && (rerunChat || !chatResultId));
+  const analyzeSpeech = Boolean(speech && (rerunSpeech || !speechSource));
+  const hasSpeech = Boolean(speechSource || analyzeSpeech);
+  const hasChat = Boolean(chatResultId || analyzeChat);
+  const update = hasSpeech && (analyzeSpeech || !published || analyzeChat ||
+    (published.speechSourceId ?? current.id) !== speechSource?.id ||
+    (published.fusion ? published.chatResultId : null) !== chatResultId);
+  return {chatResultId, speechSource, currentId: current?.id ?? null, analyzeChat, analyzeSpeech, update, fuse: update && hasChat,
+    transcriptId: speechSource?.transcriptId ?? db.prepare(`
+      SELECT id FROM session_transcripts WHERE session_id = ? ORDER BY id DESC LIMIT 1
+    `).get(sessionId)?.id ?? null};
+}
+
+export function speechReport(db, sessionId) {
+  const row = currentSpeechReport(db, sessionId);
   if (!row) return null;
   const cues = JSON.parse(row.cues);
-  const {summary, fusion, chatResultId, ...knowledge} = JSON.parse(row.report);
+  const {summary, fusion, chatResultId, speechSourceId, updatedAt, ...knowledge} = JSON.parse(row.report);
   const report = {summary};
   for (const section of sections) {
     report[section] = knowledge[section].map(item => {
@@ -116,20 +160,25 @@ export function speechReport(db, sessionId) {
     const candidates = fusionCandidates(report, chat);
     for (const section of sections) {
       const used = new Set(fusion[section].flatMap(item => item.cues));
-      const byId = new Map(candidates[section].map(item => [item.id, item.item]));
+      const byId = new Map(candidates[section].map(item => [item.id, item]));
       report[section] = [
         ...fusion[section].map(item => {
           const sources = item.cues.map(id => byId.get(id));
-          const timed = sources.find(source => source.mediaStartMs !== undefined) ?? sources[0];
-          return {...timed, title: item.title, summary: item.description, note: item.description,
+          const chatTime = sources.find(source => source.source === 'chat' && source.item.startedAt);
+          const mediaTime = sources.find(source => source.source === 'speech');
+          return {...(mediaTime ?? sources[0]).item,
+            startedAt: chatTime?.item.startedAt, endedAt: chatTime?.item.endedAt,
+            sourceTypes: [...new Set(sources.map(source => source.source))],
+            title: item.title, summary: item.description, note: item.description,
             reason: item.description, confidence: item.confidence, evidence: 'inferred',
-            refs: sources.flatMap(source => source.refs ?? [])};
+            refs: sources.flatMap(source => source.item.refs ?? [])};
         }),
         ...candidates[section].filter(item => !used.has(item.id)).map(item => item.item)
       ];
     }
     report.summary = fusion.summary;
   }
-  return {id: row.id, transcriptId: row.transcriptId, locale: row.locale, createdAt: row.createdAt, language: row.language,
+  return {id: row.id, speechSourceId: speechSourceId ?? row.id, transcriptId: row.transcriptId,
+    locale: row.locale, createdAt: updatedAt ?? row.createdAt, language: row.language,
     chatResultId: chat ? chatResultId : null, report};
 }
