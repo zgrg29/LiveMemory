@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#download-and-install)
 [![UI languages](https://img.shields.io/badge/UI%20languages-10-6f42c1)](#faq)
 
-> **LiveMemory v0.20.0** adds five AI providers and searchable model discovery. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
+> **LiveMemory v0.21.0** adds speech analysis for recorded YouTube livestreams and combines it with audience chat. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
 
 ---
 
@@ -45,6 +45,12 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 - **Local data, backup and migration.** Create a single `.livememory` backup, restore it on the same or another Windows PC, or move the data folder from Settings.
 
 ![AI analysis report with evidence](docs/screenshots/ai-report-complete-v080-light.png)
+
+### YouTube livestream speech analysis
+
+In the AI analysis center, analyze chat, speech, or both. Add a source later and reuse completed work. Switch among saved chat, speech, and combined views without an AI request. Translations are cached per report revision. The app shows token usage and estimated fees when rates are available.
+
+For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. For online retrieval, place the [matching yt-dlp executable](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) beside LiveMemory. Long recordings are processed in segments and summarized in stages, with bounded automatic retries and resume from saved progress. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
 
 ### Platform support
 
@@ -248,6 +254,12 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 ![AI 分析报告与证据](docs/screenshots/ai-report-complete-v080-light.png)
 
+### YouTube 直播语音分析
+
+在 AI 分析中心可以分别处理弹幕、语音，或生成综合报告。稍后追加来源会复用已完成的知识。切换三种已保存的报告视角无需调用 AI。译文按报告修订缓存，有可用费率时显示 Token 用量和费用估算。
+
+对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。需要在线获取时，将[匹配版本的 yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) 放在 EXE 同目录。长直播分段处理、多级汇总，支持有限自动重试和断点恢复。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
+
 ### 平台支持
 
 | 平台 | 状态 | 连接方式 | 实时聊天 | 自动监听 | 说明 |
@@ -447,6 +459,12 @@ LiveMemory は、**配信者のためのローカル優先 Windows アプリ**�
 
 ![AI 分析レポートと根拠](docs/screenshots/ai-report-complete-v080-light.png)
 
+### YouTube ライブ配信の音声分析
+
+AI 分析センターでチャット、音声、または両方を分析できます。後から情報源を追加すると、完了済みの分析を再利用します。保存したチャット・音声・統合の各レポートは追加の AI リクエストなしで切り替えられます。翻訳はレポートの版ごとに保存され、利用トークン数と、単価がある場合は概算費用を確認できます。
+
+処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。オンライン取得には[対応する yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) を EXE と同じフォルダーに置いてください。長時間の配信は分割して段階的に要約し、回数制限付きの自動再試行と保存地点からの再開に対応します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
+
 ### 対応プラットフォーム
 
 | プラットフォーム | 状態 | 接続方法 | リアルタイムチャット | 自動監視 | 備考 |
@@ -607,7 +625,3 @@ node scripts/build-windows.mjs
 LiveMemory 自身のソースコードは **MIT** ライセンスです（[LICENSE](LICENSE) を参照）。
 
 Windows バイナリには `src/platforms/douyin/vendor/` にある **AGPL-3.0** の Douyin 署名コンポーネントが含まれます。このコンポーネントを含むバイナリを配布する場合は、対応するソースの提供とライセンス表示を含む AGPL-3.0 の義務を満たす必要があります。詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) と [docs/LICENSE_AGPL_DOUYIN.md](docs/LICENSE_AGPL_DOUYIN.md) を参照してください。プロジェクト自身の `LICENSE` は変更されていません。
-
-## YouTube 字幕开发版
-
-YouTube 历史直播可在 AI 分析中心选择观众弹幕、直播语音内容或两者。程序复用已保存的弹幕报告和原语字幕，追加分析时更新该场次的统一报告。报告可追溯到原始证据，语音只分析字幕文字。开发版用途、独立数据目录、授权和操作步骤见 [YouTube 字幕使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。正式下载仍以发布页为准。
