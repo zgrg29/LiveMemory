@@ -55,7 +55,7 @@ for (const size of [60, 136, 300, 600, 1000]) {
   });
 }
 
-test('legacy summaries require child evidence and report modules cover both halves', () => {
+test('legacy summaries require child evidence and report assembly retains distinct topics across the session', () => {
   const leaf = (cue, confidence) => ({summary: `片段 ${cue}`, topics: [
     {title: `話題 ${cue}`, description: `説明 ${cue}`, confidence, cues: [cue]}
   ], sentiment: [], disputes: [], highlights: []});
@@ -65,7 +65,8 @@ test('legacy summaries require child evidence and report modules cover both halv
   assert.equal(legacySummaryInputs(leaves, 2000, read(leaf(5, 1))).reused, 0);
   assert.equal(legacySummaryInputs(leaves, 2000, read(leaf(4, 1))).reused, 1);
   const progress = {modulesCompleted: 0};
-  const modules = selectSpeechSections(leaves, captions, progress);
-  assert.deepEqual(modules.topics.map(item => item.cues), [[2], [4]]);
+  const duplicate = {...leaves[1], topics: [{...leaves[1].topics[0], cues: [1], confidence: 0.4}]};
+  const modules = selectSpeechSections([...leaves, duplicate], captions, progress);
+  assert.deepEqual(modules.topics.map(item => item.cues), [[1], [2], [3], [4]]);
   assert.equal(progress.modulesCompleted, 4);
 });

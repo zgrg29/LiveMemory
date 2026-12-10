@@ -59,6 +59,7 @@ function resolveEvidence(db, rows, cache, budget) {
       contentAvailable: Boolean(event && event.content !== null && event.content !== undefined),
       purged: Boolean(event?.content_purged_at),
       occurredAt: event?.occurred_at ?? null,
+      receivedAt: event?.received_at ?? null,
       displayName: event?.display_name ?? null,
       eventType: event?.event_type ?? null,
       content: event?.content ?? null

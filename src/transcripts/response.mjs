@@ -1,6 +1,6 @@
 import {callProvider, ProviderHttpError, PROVIDER_ERROR} from '../ai/providers/adapters.mjs';
 import {extractJsonObject, sleepWithSignal} from '../ai/runtime/json.mjs';
-import {normalizeSpeech, speechSchema} from './knowledge.mjs';
+import {normalizeSpeech, speechExtractionSchema, speechSchema} from './knowledge.mjs';
 import {retryDelayMs} from '../ai/runtime/scheduler.mjs';
 import {ERROR_KIND} from '../ai/runtime/attempt.mjs';
 import {transcriptError} from './store.mjs';
@@ -29,13 +29,17 @@ export async function structuredResponse({provider, request, validate, progress,
       }
       const parsed = extractJsonObject(answer.text);
       if (!parsed) throw transcriptError('AUTO_INVALID_JSON');
-      const result = validate(request.responseSchema === speechSchema ? normalizeSpeech(parsed) : parsed);
+      const speech = request.responseSchema === speechSchema || request.responseSchema === speechExtractionSchema;
+      const result = validate(speech ? normalizeSpeech(parsed) : parsed);
       recordAttempt(attempt, answer);
       progress.retrying = false;
       progress.retry = null;
       return result;
     } catch (error) {
-      request.signal.throwIfAborted();
+      if (request.signal.aborted) {
+        recordAttempt(attempt, answer ?? error);
+        request.signal.throwIfAborted();
+      }
       const finishReason = answer?.finishReason ?? error.finishReason;
       const truncated = finishReason === 'length';
       const format = ['AUTO_INVALID_JSON', 'AUTO_SCHEMA_INVALID', 'ANALYSIS_AGGREGATE_TOO_LARGE',

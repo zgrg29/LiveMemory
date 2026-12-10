@@ -59,7 +59,7 @@ function pushItem(items, {
   });
 }
 
-function collectReportItems(items, report, {resultId, sourceLocale}) {
+function collectReportItems(items, report, {resultId, sourceLocale, speechView}) {
   if (!report || !resultId) return;
   const kind = 'session_result';
   const add = (path, text, apply) => pushItem(items, {
@@ -83,6 +83,9 @@ function collectReportItems(items, report, {resultId, sourceLocale}) {
     });
   });
   (report.sentiment ?? []).forEach((entry, index) => {
+    if (speechView) add(`sentiment.${index}.title`, entry.title, (payload, text) => {
+      report.sentiment[index].title = text;
+    });
     add(`sentiment.${index}.note`, entry.note, (payload, text) => {
       report.sentiment[index].note = text;
     });
@@ -131,7 +134,8 @@ export function collectTranslatableItems(payload, {includeMemory = false} = {}) 
 
   collectReportItems(items, payload?.report, {
     resultId: payload?.result?.id ?? null,
-    sourceLocale
+    sourceLocale,
+    speechView: payload?.speechView
   });
   for (const entry of payload?.perBatch ?? []) {
     collectReportItems(items, entry?.report, {

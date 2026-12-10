@@ -153,13 +153,13 @@ export function getTranslationRun(db, runId) {
   return mapRun(db.prepare('SELECT * FROM ai_translation_runs WHERE id = ?').get(String(runId)));
 }
 
-export function latestTranslationRun(db, {sessionId, targetLocale}) {
+export function latestTranslationRun(db, {sessionId, targetLocale, translatorVersion = null}) {
   return mapRun(db.prepare(`
     SELECT * FROM ai_translation_runs
-     WHERE session_id = ? AND target_locale = ?
+     WHERE session_id = ? AND target_locale = ? AND (? IS NULL OR translator_version = ?)
      ORDER BY started_at DESC, rowid DESC
      LIMIT 1
-  `).get(String(sessionId), String(targetLocale)));
+  `).get(String(sessionId), String(targetLocale), translatorVersion, translatorVersion));
 }
 
 /**

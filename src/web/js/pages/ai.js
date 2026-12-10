@@ -1,5 +1,5 @@
 import {api} from '../api.js';
-import {buildSpeechAnalysis} from './transcripts.js';
+import {buildSpeechAnalysis, renderSessionUsage} from './transcripts.js';
 import {createModal} from '../dialog.js';
 import {
   chip,
@@ -425,8 +425,9 @@ export const aiPage = {
     let readingMode = null;
     const chatHistory = el('div', {className: 'field'});
     const speechHistory = el('div');
+    const usageHistory = el('div');
     const taskHistory = el('details', {className: 'card card-body', hidden: true},
-      el('summary', {text: t('ai.jobs.title')}), chatHistory, speechHistory);
+      el('summary', {text: t('ai.jobs.title')}), usageHistory, chatHistory, speechHistory);
     const speechCard = el('section', {className: 'card', hidden: true},
       el('div', {className: 'card-head'},
         el('div', {className: 'card-title', text: t('transcripts.voice')})),
@@ -447,14 +448,16 @@ export const aiPage = {
       speechStatus.replaceChildren();
       speechHistory.replaceChildren();
       chatHistory.replaceChildren();
+      usageHistory.replaceChildren();
       taskHistory.hidden = contentOptions.hidden;
       taskHistory.open = false;
       speechCard.hidden = contentOptions.hidden;
       if (!contentOptions.hidden) {
         speechAnalysis = speechSessions.get(session.id);
         if (!speechAnalysis) {
-          speechAnalysis = buildSpeechAnalysis(ctx, session, reportChanged => {
+          speechAnalysis = buildSpeechAnalysis(ctx, session, (reportChanged, usage) => {
             syncStartGate();
+            if (usage && selectedId === session.id) renderUsageHistory(usage);
             if (reportChanged && selectedId === session.id) {
               planKey = null;
               void refreshReport();
@@ -466,6 +469,11 @@ export const aiPage = {
         speechHistory.append(speechAnalysis.reports);
       }
       syncStartGate();
+    }
+
+    function renderUsageHistory(usage) {
+      const node = renderSessionUsage(ctx, usage);
+      usageHistory.replaceChildren(...(node ? [node] : []));
     }
 
     function selectedSession() {
@@ -1360,7 +1368,9 @@ export const aiPage = {
       syncStartGate();
       readingReport = report;
       if (!report) return;
-      taskHistory.hidden = contentOptions.hidden && !report.jobs.length;
+      taskHistory.hidden = contentOptions.hidden && !report.jobs.length &&
+        !report.sessionUsage?.total.requests && !report.sessionUsage?.total.missingRecords;
+      renderUsageHistory(report.sessionUsage);
       chatHistory.replaceChildren(...report.jobs.map(job => el('div', {className: 'inline'},
         chip(t(`ai.job.status.${job.status}`), job.complete ? 'accent' : 'neutral'),
         el('span', {className: 'small tertiary', text: formatDateTime(job.createdAt, ctx.locale)}),
@@ -1368,7 +1378,8 @@ export const aiPage = {
           done: formatInteger(job.batchesImported, ctx.locale), total: formatInteger(job.batchTotal, ctx.locale)
         })}))));
       if (reportLocale === null) {
-        reportLocale = report.displayLocale ?? report.reportLocale ?? null;
+        reportLocale = report.displayLocale ?? report.reportLocale
+          ?? report.readingSources?.voice?.locale ?? null;
       }
       renderReadingReport();
     }
@@ -1380,7 +1391,11 @@ export const aiPage = {
       if (readingMode === 'combined') readingChoice = other;
       else if (readingMode !== key) readingChoice = sources.combined ? 'combined' : key;
       else return;
+      stopTranslationPoll();
+      translationError = null;
       renderReadingReport();
+      if (readingReport.readingSources?.[readingMode]?.translation?.status === 'running' ||
+          (readingMode === 'chat' && readingReport.translation?.status === 'running')) pollTranslation();
     }
 
     function renderReadingReport() {
@@ -1411,6 +1426,7 @@ export const aiPage = {
           refreshReport();
         },
         onTranslate: translateReport,
+        onCancelTranslation: cancelTranslation,
         onOpenSettings: () => ctx.navigate('/settings'),
         translationError
       });
@@ -1429,9 +1445,10 @@ export const aiPage = {
       const requestId = reportEpoch;
       const sessionId = selectedId;
       const locale = reportLocale;
+      const view = readingMode;
       try {
-        const current = await api.get(`/api/ai/sessions/${encodeURIComponent(sessionId)}/translation?locale=${encodeURIComponent(locale)}`);
-        if (requestId !== reportEpoch || sessionId !== selectedId || locale !== reportLocale) return;
+        const current = await api.get(`/api/ai/sessions/${encodeURIComponent(sessionId)}/translation?locale=${encodeURIComponent(locale)}&view=${encodeURIComponent(view)}`);
+        if (requestId !== reportEpoch || sessionId !== selectedId || locale !== reportLocale || view !== readingMode) return;
         reportController?.updateTranslation?.(current);
         if (current?.translation?.status === 'running') {
           translationTimer = window.setTimeout(pollTranslation, 1500);
@@ -1439,7 +1456,7 @@ export const aiPage = {
           await refreshReport();
         }
       } catch (error) {
-        if (requestId !== reportEpoch || sessionId !== selectedId) return;
+        if (requestId !== reportEpoch || sessionId !== selectedId || view !== readingMode) return;
         translationError = ctx.describeError(error);
         ctx.toast(translationError, {tone: 'error'});
         await refreshReport();
@@ -1450,21 +1467,40 @@ export const aiPage = {
       if (!selectedId || !reportLocale) return;
       const sessionId = selectedId;
       const locale = reportLocale;
+      const view = readingMode;
+      const revision = readingReport.readingSources?.[view]?.id ?? null;
       stopTranslationPoll();
       translationError = null;
       try {
         const current = await api.post(
           `/api/ai/sessions/${encodeURIComponent(sessionId)}/translation`,
-          {locale, configId, consent}
+          {locale, configId, consent, view, revision}
         );
-        if (sessionId !== selectedId || locale !== reportLocale) return;
+        if (sessionId !== selectedId || locale !== reportLocale || view !== readingMode) return;
         reportController?.updateTranslation?.(current);
         translationTimer = window.setTimeout(pollTranslation, 800);
       } catch (error) {
-        if (sessionId !== selectedId) return;
+        if (sessionId !== selectedId || view !== readingMode) return;
         translationError = ctx.describeError(error);
         ctx.toast(translationError, {tone: 'error'});
         await refreshReport();
+      }
+    }
+
+    async function cancelTranslation() {
+      const sessionId = selectedId;
+      const view = readingMode;
+      const locale = reportLocale;
+      const revision = readingReport?.readingSources?.[view]?.id ?? null;
+      if (!sessionId || !locale) return;
+      try {
+        await api.post(`/api/ai/sessions/${encodeURIComponent(sessionId)}/translation/cancel`, {locale, view, revision});
+        if (sessionId === selectedId && view === readingMode && locale === reportLocale) {
+          stopTranslationPoll();
+          await pollTranslation();
+        }
+      } catch (error) {
+        if (sessionId === selectedId && view === readingMode) ctx.toast(ctx.describeError(error), {tone: 'error'});
       }
     }
 

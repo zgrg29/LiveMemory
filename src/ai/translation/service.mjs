@@ -16,7 +16,7 @@ import {
   updateTranslationRun,
   upsertTranslationItem
 } from '../../storage/repositories/ai-translations.mjs';
-import {buildSessionAnalysisReport} from '../../analytics/ai/report.mjs';
+import {readTranslationSource} from './source.mjs';
 import {
   applyReportTranslation,
   translationSourceLocale
@@ -25,6 +25,7 @@ import {
   collectTranslatableItems,
   sanitizeTranslatedText,
   summarizeTranslation,
+  translationRowKey,
   TRANSLATION_VERSION
 } from './fields.mjs';
 import {SUPPORTED_LOCALES} from '../constants.mjs';
@@ -151,11 +152,11 @@ export class ReportTranslationService {
    * Cached translations are applied to the returned report payload only for the
    * caller that needs it; this method itself never writes.
    */
-  async getStatus(sessionId, targetLocale) {
+  async getStatus(sessionId, targetLocale, view = 'chat') {
     if (!SUPPORTED_LOCALES.includes(targetLocale)) {
       throw new TranslationError(ERROR_CODES.LOCALE_INVALID, {locale: targetLocale});
     }
-    const report = buildSessionAnalysisReport(this.db, sessionId, {translationInputOnly: true});
+    const report = readTranslationSource(this.db, sessionId, view);
     if (!report) throw new TranslationError(ERROR_CODES.SESSION_NOT_FOUND, {sessionId});
     const {translation} = applyReportTranslation(this.db, report, {
       locale: targetLocale,
@@ -172,7 +173,7 @@ export class ReportTranslationService {
    * Start (or resume) translation of missing and previously failed items.
    * Successful items are never re-requested: they are already cached.
    */
-  async start({sessionId, targetLocale, configId = null, consent = false} = {}) {
+  async start({sessionId, targetLocale, configId = null, consent = false, view = 'chat', revision = null} = {}) {
     if (typeof sessionId !== 'string' || !sessionId.trim()
       || (configId != null && typeof configId !== 'string')) {
       throw new TranslationError('TRANSLATION_REQUEST_INVALID');
@@ -181,8 +182,12 @@ export class ReportTranslationService {
       throw new TranslationError(ERROR_CODES.LOCALE_INVALID, {locale: targetLocale});
     }
     if (consent !== true) throw new TranslationError(ERROR_CODES.CONSENT_REQUIRED);
-    const session = buildSessionAnalysisReport(this.db, sessionId, {translationInputOnly: true});
+    const session = readTranslationSource(this.db, sessionId, view);
     if (!session) throw new TranslationError(ERROR_CODES.SESSION_NOT_FOUND, {sessionId});
+    if (session.speechView && session.result.id !== `${view}:${revision}`) {
+      throw new TranslationError('TRANSLATION_REQUEST_INVALID');
+    }
+    const translatorVersion = session.translatorVersion ?? TRANSLATION_VERSION;
     const sourceLocale = translationSourceLocale(session);
     if (sourceLocale && targetLocale === sourceLocale) {
       throw new TranslationError(ERROR_CODES.NOT_NEEDED, {locale: targetLocale});
@@ -205,21 +210,18 @@ export class ReportTranslationService {
     const cached = listTranslationItems(this.db, {
       sessionId,
       targetLocale,
-      translatorVersion: TRANSLATION_VERSION, items
+      translatorVersion, items
     });
     const state = summarizeTranslation(items, cached, {
       targetLocale,
       sourceLocale,
-      run: latestTranslationRun(this.db, {sessionId, targetLocale}),
+      run: latestTranslationRun(this.db, {sessionId, targetLocale, translatorVersion}),
       providers: this.providers()
     });
+    const byKey = new Map(cached.map(row =>
+      [translationRowKey(row.targetKind, row.targetId, row.itemPath, row.sourceHash), row]));
     const pending = items.filter((item) => {
-      const row = cached.find((entry) => (
-        entry.targetKind === item.kind
-        && entry.targetId === item.targetId
-        && entry.itemPath === item.path
-        && entry.sourceHash === item.hash
-      ));
+      const row = byKey.get(translationRowKey(item.kind, item.targetId, item.path, item.hash));
       return !row || row.status !== 'ok' || !sanitizeTranslatedText(row.translatedText);
     });
     if (pending.length === 0) {
@@ -242,7 +244,7 @@ export class ReportTranslationService {
       providerConfigId: config.id,
       providerId: config.providerId,
       modelId: config.modelId,
-      translatorVersion: TRANSLATION_VERSION,
+      translatorVersion,
       totalItems: items.length,
       translatedItems: state.translated,
       failedItems: state.failed,
@@ -274,7 +276,7 @@ export class ReportTranslationService {
       this.active.delete(this.#key(sessionId, targetLocale));
     });
     this.active.set(this.#key(sessionId, targetLocale), {controller, promise, runId: run.id, progress});
-    const status = await this.getStatus(sessionId, targetLocale);
+    const status = await this.getStatus(sessionId, targetLocale, view);
     return {sessionId, translation: status.translation};
   }
 
@@ -353,6 +355,15 @@ export class ReportTranslationService {
       const outputBudget = translationOutputBudget(chunk);
       for (let attempt = 0; attempt <= this.maxRetries + 1; attempt += 1) {
         let usageRecorded = false;
+        let dispatched = false;
+        const previousUsage = usage;
+        const saveAttempt = (actual) => {
+          usage = this.#addUsage(previousUsage, actual, provider.pricing);
+          usage.retries = (previousUsage?.retries ?? 0) + Number(attempt > 0);
+          usage.retryTokens = (previousUsage?.retryTokens ?? 0) +
+            (attempt > 0 ? (actual?.inputTokens ?? 0) + (actual?.outputTokens ?? 0) : 0);
+          updateTranslationRun(this.db, run.id, {usage, updatedAt: this.now()});
+        };
         let responseShape = null;
         let responseMetadata = Promise.resolve(null);
         try {
@@ -364,6 +375,8 @@ export class ReportTranslationService {
             maxTokens: outputBudget,
             ...responseOptions,
             fetchImpl: async (...args) => {
+              saveAttempt(null);
+              dispatched = true;
               const response = await this.fetchImpl(...args);
               if (response.ok) {
                 responseMetadata = response.clone().json().then(providerResponseShape,
@@ -379,7 +392,7 @@ export class ReportTranslationService {
             sessionId: providerSession
           });
           responseShape = await responseMetadata;
-          usage = this.#addUsage(usage, result.usage, provider.pricing);
+          if (dispatched) saveAttempt(result.usage);
           usageRecorded = true;
           const parsed = parseTranslationAnswer(result.text, ids, result);
           const diagnostics = {...responseShape, ...parsed.diagnostics,
@@ -416,15 +429,12 @@ export class ReportTranslationService {
             finishReason: ['stop', 'length', 'max_tokens', 'end_turn'].includes(error.finishReason) ? error.finishReason : null};
           lastError = error;
           failureDetails = error.diagnostics;
+          if (dispatched && !usageRecorded && error?.usage) saveAttempt(error.usage);
           if (signal.aborted || isCanceledError(error)) {
             const canceled = Object.assign(new Error('translation canceled'), {code: 'ANALYSIS_CANCELED'});
             canceled.kind = ERROR_KIND.CANCELED;
             throw canceled;
           }
-          // A failed attempt can still be billable (for example an empty answer
-          // that the provider charged for). Only a user cancel is excluded.
-          // Requests without a usage block are counted as unknown, never zero.
-          if (!usageRecorded) usage = this.#addUsage(usage, error?.usage ?? null, provider.pricing);
           if (!formatFallbackUsed && responseOptions.responseFormat !== 'none' && isTranslationFormatRejection(error)) {
             // A narrowly identified 400/422 rejected the optional output hint.
             // Keep the same ids/contract, and remember prompt-only for this run.
@@ -451,6 +461,7 @@ export class ReportTranslationService {
         failureCode = code;
         progress.phase = 'saving';
         const failedCounts = this.#saveChunk(sessionId, chunk, ids, null, {
+          translatorVersion: run.translatorVersion,
           targetLocale, sourceLocale, config, errorCode: code
         });
         failed += failedCounts.failed;
@@ -468,6 +479,7 @@ export class ReportTranslationService {
       // otherwise valid answer are recorded as failed so only those are retried.
       progress.phase = 'saving';
       const counts = this.#saveChunk(sessionId, chunk, ids, answer, {
+        translatorVersion: run.translatorVersion,
         targetLocale, sourceLocale, config, errorCode: chunkFailure
       });
       translated += counts.ok;
@@ -493,7 +505,7 @@ export class ReportTranslationService {
     const rows = listTranslationItems(this.db, {
       sessionId,
       targetLocale,
-      translatorVersion: TRANSLATION_VERSION, items
+      translatorVersion: run.translatorVersion, items
     });
     const summary = summarizeTranslation(items, rows, {
       targetLocale,
@@ -539,7 +551,7 @@ export class ReportTranslationService {
    * Already-successful items from an earlier run are never overwritten with a
    * failure because only `pending` items reach this method.
    */
-  #saveChunk(sessionId, chunk, ids, answer, {targetLocale, sourceLocale, config, errorCode = null}) {
+  #saveChunk(sessionId, chunk, ids, answer, {targetLocale, sourceLocale, config, translatorVersion, errorCode = null}) {
     let ok = 0;
     let failed = 0;
     withTransaction(this.db, () => {
@@ -560,7 +572,7 @@ export class ReportTranslationService {
             providerConfigId: config.id,
             providerId: config.providerId,
             modelId: config.modelId,
-            translatorVersion: TRANSLATION_VERSION,
+            translatorVersion,
             now: this.now()
           });
           ok += 1;
@@ -579,7 +591,7 @@ export class ReportTranslationService {
             providerConfigId: config.id,
             providerId: config.providerId,
             modelId: config.modelId,
-            translatorVersion: TRANSLATION_VERSION,
+            translatorVersion,
             now: this.now()
           });
           failed += 1;
@@ -592,7 +604,7 @@ export class ReportTranslationService {
   #updateRunProgress(runId, {usage}, progress, items) {
     const run = getTranslationRun(this.db, runId);
     const rows = listTranslationItems(this.db, {sessionId: run.sessionId, targetLocale: run.targetLocale,
-      translatorVersion: TRANSLATION_VERSION, items});
+      translatorVersion: run.translatorVersion, items});
     const state = summarizeTranslation(items, rows, {targetLocale: run.targetLocale});
     const translated = state.translated;
     const failed = state.failed;
@@ -633,6 +645,14 @@ export class ReportTranslationService {
         })
       ]);
     }
+  }
+
+  cancel({sessionId, targetLocale, view = 'chat', revision = null}) {
+    const active = this.active.get(this.#key(sessionId, targetLocale));
+    const run = active && getTranslationRun(this.db, active.runId);
+    const version = view === 'chat' ? TRANSLATION_VERSION : `${TRANSLATION_VERSION}:${view}:${revision}`;
+    if (!run || run.translatorVersion !== version) throw new TranslationError('TRANSLATION_REQUEST_INVALID');
+    active.controller.abort();
   }
 }
 

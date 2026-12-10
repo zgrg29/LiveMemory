@@ -40,6 +40,7 @@ export function applyReportTranslation(db, payload, {locale = null, providers = 
   const targetLocale = normalizeReportLocale(locale) ?? sourceLocale;
   const items = collectTranslatableItems(payload);
   const sessionId = payload?.session?.id;
+  const translatorVersion = payload?.translatorVersion ?? TRANSLATION_VERSION;
   if (!targetLocale || !sessionId) {
     return {
       items,
@@ -54,25 +55,21 @@ export function applyReportTranslation(db, payload, {locale = null, providers = 
   const rows = listTranslationItems(db, {
     sessionId,
     targetLocale,
-    translatorVersion: TRANSLATION_VERSION,
+    translatorVersion,
     items: collectTranslatableItems(payload, {includeMemory: true})
   });
-  const run = latestTranslationRun(db, {sessionId, targetLocale});
+  const run = latestTranslationRun(db, {sessionId, targetLocale, translatorVersion});
+  const translation = summarizeTranslation(items, rows, {targetLocale, sourceLocale, run, providers});
   // The stored text *is* the original when the requested language matches the
   // report language. Never overwrite it from a cache row, even if one exists.
-  if (!sourceLocale || targetLocale !== sourceLocale) {
+  if ((!sourceLocale || targetLocale !== sourceLocale) && (!payload.speechView || translation.status === 'complete')) {
     // Legacy profile translations remain readable, but live memory never enters
     // the report queue or completion condition.
     applyCachedTranslations(payload, collectTranslatableItems(payload, {includeMemory: true}), rows);
   }
   return {
     items,
-    translation: summarizeTranslation(items, rows, {
-      targetLocale,
-      sourceLocale,
-      run,
-      providers
-    })
+    translation
   };
 }
 

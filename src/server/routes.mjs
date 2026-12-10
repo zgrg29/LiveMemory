@@ -4,6 +4,10 @@ import {sendJson, sendText, readJsonBody} from './http.mjs';
 import {pipeline} from 'node:stream/promises';
 import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
 import {currentSpeechRevision, savedSpeechSource, sourcePlan, speechReport} from '../transcripts/knowledge.mjs';
+import {applyReportTranslation} from '../ai/translation/apply.mjs';
+import {speechTranslationPayload} from '../ai/translation/source.mjs';
+import {projectReportTimeline, reportTimeline} from '../transcripts/timeline.mjs';
+import {sessionAnalysisUsage} from '../analytics/ai/session-usage.mjs';
 import {AppError, ERROR_CODES} from '../shared/errors.mjs';
 import {
   AI_OUTPUT_LOCALES,
@@ -754,7 +758,9 @@ export function buildRoutes() {
           transfer: deps.archiveTransfers.state(params.id),
           jobs: deps.transcriptAnalysis.list(params.id),
           currentReportId: currentSpeechRevision(deps.db, params.id)?.id ?? null,
-          speechSourceId: savedSpeechSource(deps.db, params.id)?.id ?? null
+          speechSourceId: savedSpeechSource(deps.db, params.id)?.id ?? null,
+          canRebuildReport: deps.transcriptAnalysis.canRebuild(params.id),
+          usage: sessionAnalysisUsage(deps.db, params.id)
         });
       }
     },
@@ -813,6 +819,14 @@ export function buildRoutes() {
           deps.analysisRunner.state.set(params.id, {unifiedSpeech: null});
         }
         sendJson(res, 202, {jobId});
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/sessions/:id/transcripts/rebuild-report',
+      handler: ({res, params, deps}) => {
+        const jobId = deps.transcriptAnalysis.rebuild(params.id);
+        sendJson(res, 200, {jobId});
       }
     },
     {
@@ -2082,12 +2096,30 @@ export function buildRoutes() {
           providers: deps.providerConfigStore?.list() ?? []
         });
         if (!report) throw notFound(ERROR_CODES.SESSION_NOT_FOUND, 'errors.sessionNotFound');
+        report.sessionUsage = sessionAnalysisUsage(deps.db, params.id);
         if (report.session.platform === 'youtube') {
           const current = speechReport(deps.db, params.id);
           const speechSource = savedSpeechSource(deps.db, params.id);
           const voice = speechSource ? speechReport(deps.db, params.id, {sourceId: speechSource.id})
             : current?.chatResultId ? speechReport(deps.db, params.id, {voiceOnly: true}) : current;
-          const combined = current?.chatResultId ? current : null;
+          const combined = current?.chatResultId ? current : speechReport(deps.db, params.id, {combinedOnly: true});
+          if (report.report) {
+            const trackId = voice?.transcriptId ?? deps.db.prepare(`
+              SELECT id FROM session_transcripts WHERE session_id = ? ORDER BY id DESC LIMIT 1
+            `).get(params.id)?.id;
+            const mediaEnd = trackId == null ? 0 : deps.db.prepare(`
+              SELECT max(json_extract(cue.value, '$.endMs')) AS end
+              FROM session_transcripts t, json_each(t.cues_json) cue WHERE t.id = ?
+            `).get(trackId).end;
+            projectReportTimeline(report.report, trackId == null ? null : reportTimeline(deps.db, params.id, trackId), mediaEnd);
+          }
+          for (const [view, speech] of Object.entries({voice, combined})) {
+            if (!speech) continue;
+            const payload = speechTranslationPayload(params.id, view, speech);
+            speech.translation = applyReportTranslation(deps.db, payload, {
+              locale, providers: deps.providerConfigStore?.list() ?? []
+            }).translation;
+          }
           report.speech = current;
           report.readingSources = {
             chat: Boolean(report.report && report.complete),
@@ -2120,7 +2152,7 @@ export function buildRoutes() {
           });
         }
         try {
-          sendJson(res, 200, await deps.translationService.getStatus(params.id, locale));
+          sendJson(res, 200, await deps.translationService.getStatus(params.id, locale, url.searchParams.get('view') ?? 'chat'));
         } catch (error) {
           throw translationError(error);
         }
@@ -2149,6 +2181,8 @@ export function buildRoutes() {
           const status = await deps.translationService.start({
             sessionId: params.id,
             targetLocale: locale,
+            view: body.view ?? 'chat',
+            revision: body.revision ?? null,
             configId: typeof body.configId === 'string' ? body.configId : null,
             consent: body.consent === true
           });
@@ -2162,6 +2196,20 @@ export function buildRoutes() {
         } catch (error) {
           throw translationError(error);
         }
+      }
+    },
+    {
+      method: 'POST',
+      path: '/api/ai/sessions/:id/translation/cancel',
+      handler: async ({req, res, params, deps}) => {
+        const body = await readJsonBody(req);
+        try {
+          deps.translationService.cancel({sessionId: params.id, targetLocale: normalizeLocale(body.locale),
+            view: body.view ?? 'chat', revision: body.revision ?? null});
+        } catch (error) {
+          throw translationError(error);
+        }
+        sendJson(res, 202, {sessionId: params.id});
       }
     },
     {

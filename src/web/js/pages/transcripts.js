@@ -1,6 +1,6 @@
 import {api} from '../api.js';
 import {createModal} from '../dialog.js';
-import {chip, el, formatDateTime} from '../ui.js';
+import {chip, el, formatDateTime, formatInteger} from '../ui.js';
 import {prepareSpeechWave} from './speech-wave.js';
 
 const FAILED = new Set(['failed', 'cancelled']);
@@ -13,6 +13,39 @@ const ANALYSIS_ERRORS = {
   TRANSCRIPT_INPUT_LIMIT: 'ai.center.reason.ANALYSIS_CONTEXT_TOO_SMALL',
   TRANSCRIPT_CHANGED: 'transcripts.planChanged'
 };
+
+function usageDetails(ctx, usage) {
+  const t = ctx.t;
+  if (!usage) return t('common.unknown');
+  const number = value => value == null ? '—' : formatInteger(value, ctx.locale);
+  const unknown = usage.unknownUsageRequests ?? usage.requests;
+  const known = usage.requests - unknown;
+  const lines = [t('ai.center.stats.usageSourceValue', {known: number(known), unknown: number(unknown)})];
+  if (known || usage.inputTokens || usage.outputTokens) {
+    lines.push(`${t('ai.center.stats.tokens')} · ↓ ${number(usage.inputTokens)} / ↑ ${number(usage.outputTokens)} · Σ ${number((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0))}`);
+  }
+  if (usage.cachedInputTokens != null) lines.push(`${t('ai.center.stats.cachedTokens')} · ${number(usage.cachedInputTokens)}`);
+  if (usage.retryTokens != null) lines.push(`${t('ai.center.stats.retryCost')} · ${number(usage.retryTokens)}`);
+  for (const [currency, amount] of Object.entries(usage.estimatedCost ?? {})) {
+    lines.push(t('ai.report.translationCost', {currency,
+      amount: new Intl.NumberFormat(ctx.locale, {maximumSignificantDigits: 5}).format(amount)}));
+  }
+  if ((usage.pricedRequests ?? 0) < usage.requests) lines.push(t('ai.report.translationUnknownCost'));
+  if (usage.missingRecords) lines.push(t('transcripts.usageIncomplete'));
+  return lines.join(' · ');
+}
+
+export function renderSessionUsage(ctx, totals) {
+  if (!totals || !totals.total.requests && !totals.total.missingRecords) return null;
+  const labels = {chat: 'transcripts.chat', voice: 'transcripts.voice', combined: 'transcripts.fusionUsage',
+    translation: 'transcripts.translationUsage', total: 'transcripts.totalUsage'};
+  return el('div', {className: 'field'},
+    Object.entries(labels).flatMap(([category, label]) => {
+      const usage = totals[category];
+      if (!usage?.requests && !usage?.missingRecords) return [];
+      return [el('p', {className: 'small tertiary', text: `${ctx.t(label)} · ${usageDetails(ctx, usage)}`})];
+    }));
+}
 
 function confirmSpeech(ctx, hasTrack, rerun) {
   const {t} = ctx;
@@ -78,6 +111,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       if (analysis.usage) {
         progress.append(' · ', t('transcripts.analysisUsage',
           {requests: analysis.usage.requests, retries: analysis.usage.retries, merges: analysis.intermediates}));
+        progress.append(' · ', usageDetails(ctx, analysis.usage));
       }
       const retry = analysis.progress?.retry;
       if (retry) {
@@ -91,7 +125,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       progress.append(` · ${speech.completed}/${speech.total}`);
     }
     progress.hidden = !progress.textContent;
-    onChange(false);
+    onChange(false, data?.usage);
   }
 
   function renderReports() {
@@ -99,6 +133,9 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     const recent = data?.jobs.find(job => job.status !== 'running');
     const unresolved = data?.jobs.find(job => FAILED.has(job.status) && job.createdAt >= (recent?.createdAt ?? 0));
     latest.replaceChildren();
+    if (!active && data?.canRebuildReport) latest.append(
+      button('transcripts.rebuildSaved', () => act(() => api.post(`${path}/rebuild-report`, {}))),
+      el('p', {className: 'small tertiary', text: t('transcripts.rebuildSavedHint')}));
     if (active) latest.append(button('transcripts.cancel', () =>
       act(() => api.post(`${path}/cancel`, {jobId: active.id}))));
     for (const job of new Set([recent, unresolved].filter(Boolean))) {
@@ -134,11 +171,9 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
               text: t('transcripts.savedParts', {n: job.completed, total: job.total})}) : null,
             job.usage ? el('p', {className: 'small tertiary', text: t('transcripts.analysisUsage',
               {requests: job.usage.requests, retries: job.usage.retries, merges: job.intermediates})}) : null,
-            job.usage ? el('p', {className: 'small tertiary',
-              text: t('ai.center.stats.usageSourceValue', {
-                known: Math.max(0, job.usage.requests - (job.usage.unknownUsageRequests ?? job.usage.requests)),
-                unknown: job.usage.unknownUsageRequests ?? job.usage.requests
-              })}) : null,
+            el('p', {className: 'small tertiary', text: usageDetails(ctx, job.usage)}),
+            Object.entries(job.usage?.stages ?? {}).map(([phase, usage]) => el('p', {className: 'small tertiary',
+              text: `${t(ANALYSIS_STAGES[phase], {n: ''})} · ${usageDetails(ctx, usage)}`})),
             failed ? el('p', {className: 'small tertiary', text: [job.id, diagnostics(job.failure ?? {})].join(' · ')}) : null,
             failed && job.recentRejection ? el('p', {className: 'small tertiary',
               text: t('transcripts.recentRejection', {diagnostic: diagnostics(job.recentRejection)})}) : null,
@@ -161,7 +196,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   function reportText(value) {
     try {
       const report = JSON.parse(value);
-      if (report.format === 'speech-v1') return report.fusion?.summary ?? report.summary;
+      if (['speech-v1', 'speech-v2'].includes(report.format)) return report.fusion?.summary ?? report.summary;
     } catch {
       // Earlier reports are plain text.
     }

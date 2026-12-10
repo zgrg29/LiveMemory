@@ -2596,7 +2596,7 @@
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text-tertiary);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .report-topic-title {
@@ -2673,7 +2673,11 @@
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--text-tertiary);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.report-evidence-row:has(.report-evidence-time[data-timeline]) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr);
 }
 
 .report-evidence-who {
@@ -2799,7 +2803,8 @@
 }
 
 @media (max-width: 760px) {
-  .report-evidence-row {
+  .report-evidence-row,
+  .report-evidence-row:has(.report-evidence-time[data-timeline]) {
     grid-template-columns: 1fr;
     gap: 2px;
   }

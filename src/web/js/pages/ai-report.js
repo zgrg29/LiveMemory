@@ -5,8 +5,7 @@ import {
   emptyState,
   formatDateTime,
   formatDecimal,
-  formatInteger,
-  formatTime
+  formatInteger
 } from '../ui.js';
 import {
   AI_OUTPUT_LOCALES,
@@ -34,11 +33,13 @@ function percent(value) {
 }
 
 function rangeText(ctx, startAt, endAt) {
-  if (!startAt || !Number.isFinite(startAt)) return '—';
-  if (!endAt || !Number.isFinite(endAt)) return formatDateTime(startAt, ctx.locale);
-  const sameDay = new Date(startAt).toDateString() === new Date(endAt).toDateString();
-  if (sameDay) return `${formatTime(startAt, ctx.locale, {seconds: true})} – ${formatTime(endAt, ctx.locale, {seconds: true})}`;
-  return `${formatDateTime(startAt, ctx.locale)} → ${formatDateTime(endAt, ctx.locale)}`;
+  if (!Number.isFinite(startAt)) return '—';
+  const formatter = new Intl.DateTimeFormat(ctx.locale, {
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    timeZoneName: 'shortOffset'
+  });
+  if (!Number.isFinite(endAt) || endAt === startAt) return formatter.format(startAt);
+  return `${formatter.format(startAt)} – ${formatter.format(endAt)}`;
 }
 
 function mediaTime(ms) {
@@ -47,12 +48,27 @@ function mediaTime(ms) {
     .map(value => String(value).padStart(2, '0')).join(':');
 }
 
-function itemTime(ctx, item) {
-  if (Number.isFinite(item.mediaStartMs)) {
-    const media = `${ctx.t('transcripts.voice')} · ${mediaTime(item.mediaStartMs)} – ${mediaTime(item.mediaEndMs)}`;
-    return item.startedAt ? `${media} · ${ctx.t('transcripts.chat')} · ${rangeText(ctx, item.startedAt, item.endedAt ?? item.startedAt)}` : media;
-  }
-  return rangeText(ctx, item.startedAt, item.endedAt ?? item.startedAt);
+function itemTime(ctx, item, className) {
+  const mediaStart = item.mediaStartMs ?? item.estimatedMediaStartMs;
+  const mediaEnd = item.mediaEndMs ?? item.estimatedMediaEndMs;
+  const local = rangeText(ctx, item.estimatedUtcStartMs ?? item.startedAt ?? item.at,
+    item.estimatedUtcEndMs ?? item.endedAt);
+  if (!item.timeline) return el('span', {className, text: local});
+  const knownMedia = Number.isFinite(mediaStart);
+  const media = knownMedia ? [mediaStart, mediaEnd].filter(Number.isFinite).map(mediaTime).join(mediaStart === mediaEnd ? '' : ' – ') : '—';
+  const approximate = value => `≈ ${value} (±${item.uncertaintyMs / 1000} s)`;
+  const mediaLabel = `${ctx.t('transcripts.mediaTime')} · ${item.estimatedMediaStartMs != null ? approximate(media) : media}`;
+  const link = item.videoId && item.mediaStartMs != null
+    ? el('a', {text: mediaLabel, attrs: {
+      href: `https://www.youtube.com/watch?v=${encodeURIComponent(item.videoId)}&t=${Math.floor(mediaStart / 1000)}s`,
+      target: '_blank', rel: 'noopener noreferrer'
+    }}) : el('span', {text: mediaLabel});
+  return el('span', {className, dataset: {timeline: ''}}, link,
+    ` · ${ctx.t('transcripts.localTime')} · ${item.estimatedUtcStartMs != null ? approximate(local) : local}`);
+}
+
+function reportSources(ctx, item) {
+  return (item.sourceTypes ?? []).map(source => chip(ctx.t(`transcripts.${source === 'speech' ? 'voice' : 'chat'}`), 'neutral'));
 }
 
 function confidenceChip(t, confidence) {
@@ -76,8 +92,11 @@ function renderEvidence(ctx, refs) {
   }
   const rows = refs.map((ref) => {
     const caption = Number.isFinite(ref.mediaMs);
-    const time = caption ? mediaTime(ref.mediaMs)
-      : ref.occurredAt ? formatTime(ref.occurredAt, ctx.locale, {seconds: true}) : '—';
+    const timestamp = itemTime(ctx, {
+      timeline: ref.timeline, mediaStartMs: ref.mediaMs, estimatedMediaStartMs: ref.estimatedMediaMs,
+      startedAt: ref.occurredAt, estimatedUtcStartMs: ref.estimatedUtcMs, uncertaintyMs: ref.uncertaintyMs,
+      videoId: ref.videoId
+    }, 'report-evidence-time');
     let body;
     if (!ref.available) {
       body = el('span', {className: 'report-evidence-unavailable', text: t('ai.report.evidenceUnavailable')});
@@ -90,7 +109,7 @@ function renderEvidence(ctx, refs) {
       body = el('span', {className: 'report-evidence-text', text: ref.content});
     }
     return el('div', {className: 'report-evidence-row'},
-      el('span', {className: 'report-evidence-time', text: time}),
+      timestamp,
       el('span', {className: 'report-evidence-who', text: caption ? `${t('transcripts.voice')} · #${ref.seq}`
         : `${ref.displayName ?? '—'} · b${ref.batchIndex}:${ref.seq}`}),
       body);
@@ -130,8 +149,9 @@ function renderTopics(ctx, report) {
     dataset: {topicIndex: String(index)}
   },
     el('div', {className: 'report-topic-head'},
-      el('span', {className: 'report-topic-time', text: itemTime(ctx, topic)}),
+      itemTime(ctx, topic, 'report-topic-time'),
       el('span', {className: 'report-topic-title', text: topic.title}),
+      reportSources(ctx, topic),
       confidenceChip(t, topic.confidence),
       evidenceChip(t, topic.evidence)),
     topic.summary ? el('p', {className: 'report-text', text: topic.summary}) : null,
@@ -150,13 +170,14 @@ function renderSentiment(ctx, report) {
     return emptyState({title: t('ai.report.sentimentEmpty'), glyph: '·'});
   }
   return el('div', {className: 'report-sentiment'},
-    el('div', {className: 'report-note', text: t(report.hasSpeech ? 'transcripts.sentimentNote' : 'ai.report.sentimentNote')}),
+    report.continuation ? null : el('div', {className: 'report-note', text: t(report.hasSpeech ? 'transcripts.sentimentNote' : 'ai.report.sentimentNote')}),
     report.sentiment.map((entry) => el('div', {className: 'report-sentiment-row'},
-      el('span', {className: 'report-sentiment-time', text: Number.isFinite(entry.mediaStartMs) ? itemTime(ctx, entry)
-        : entry.at ? formatTime(entry.at, ctx.locale, {seconds: true}) : '—'}),
+      itemTime(ctx, entry, 'report-sentiment-time'),
+      reportSources(ctx, entry),
       Number.isFinite(entry.mediaStartMs) ? confidenceChip(t, entry.confidence)
         : chip(t(`ai.report.tone.${entry.tone}`), entry.tone === 'negative' ? 'warn' : (entry.tone === 'positive' ? 'accent' : 'neutral')),
       el('span', {className: 'report-sentiment-note', text: entry.note}),
+      entry.title ? el('span', {className: 'small tertiary', text: entry.title}) : null,
       entry.sampleSize !== null ? chip(t('live.top.messages', {n: formatInteger(entry.sampleSize, ctx.locale)}), 'neutral') : null,
       entry.lowConfidence ? chip(`${t('ai.report.lowConfidence')} · ${percent(entry.confidence)}`, 'warn') : null,
       entry.evidenceNote ? el('span', {className: 'small tertiary', text: entry.evidenceNote}) : null,
@@ -170,8 +191,9 @@ function renderDisputes(ctx, report) {
   }
   return el('div', {className: 'report-topics'}, report.disputes.map((entry) => el('div', {className: 'report-topic'},
     el('div', {className: 'report-topic-head'},
-      el('span', {className: 'report-topic-time', text: itemTime(ctx, entry)}),
+      itemTime(ctx, entry, 'report-topic-time'),
       el('span', {className: 'report-topic-title', text: entry.title || entry.summary}),
+      reportSources(ctx, entry),
       confidenceChip(t, entry.confidence),
       evidenceChip(t, entry.evidence)),
     entry.title && entry.summary ? el('p', {className: 'report-text', text: entry.summary}) : null,
@@ -191,13 +213,14 @@ function renderHighlights(ctx, report) {
     return emptyState({title: t('ai.report.highlightsEmpty'), glyph: '·'});
   }
   return el('div', {},
-    el('div', {className: 'callout callout--neutral report-clip-notice'},
+    report.continuation ? null : el('div', {className: 'callout callout--neutral report-clip-notice'},
       el('div', {className: 'callout-title', text: t('ai.report.clipNoticeTitle')}),
       el('div', {text: t(report.hasSpeech ? 'transcripts.clipNotice' : 'ai.report.clipNotice')})),
     el('div', {className: 'report-highlights'}, report.highlights.map((entry) => el('div', {className: 'report-highlight'},
       el('div', {className: 'report-topic-head'},
-        el('span', {className: 'report-topic-time', text: itemTime(ctx, entry)}),
+        itemTime(ctx, entry, 'report-topic-time'),
         el('span', {className: 'report-topic-title', text: entry.title || t('ai.report.clipSuggestion')}),
+        reportSources(ctx, entry),
         confidenceChip(t, entry.confidence),
         evidenceChip(t, entry.evidence)),
       el('div', {className: 'report-highlight-row'},
@@ -301,16 +324,26 @@ function renderProvenance(ctx, payload) {
 
 function renderReportBody(ctx, report) {
   const t = ctx.t;
+  const showEntries = (section, render) => {
+    const entries = report[section] ?? [];
+    const visible = 8;
+    return !report.hasSpeech || entries.length <= visible ? render(ctx, report) : el('div', {},
+      render(ctx, {...report, [section]: entries.slice(0, visible)}),
+      el('details', {className: 'report-evidence-block'},
+        el('summary', {className: 'link-button report-evidence-toggle',
+          text: t('transcripts.showMore', {n: formatInteger(entries.length - visible, ctx.locale)})}),
+        render(ctx, {...report, [section]: entries.slice(visible), continuation: true})));
+  };
   return el('div', {className: 'report-body'},
     sectionCard(t('ai.report.summaryTitle'), {
       body: report.summary
         ? el('p', {className: 'report-summary', text: report.summary})
         : el('div', {className: 'small tertiary', text: t('ai.report.summaryEmpty')})
     }),
-    sectionCard(t('ai.report.topicsTitle'), {body: renderTopics(ctx, report)}),
-    sectionCard(t(report.hasSpeech ? 'transcripts.sentimentTitle' : 'ai.report.sentimentTitle'), {body: renderSentiment(ctx, report)}),
-    sectionCard(t('ai.report.disputesTitle'), {body: renderDisputes(ctx, report)}),
-    sectionCard(t('ai.report.highlightsTitle'), {body: renderHighlights(ctx, report)}));
+    sectionCard(t('ai.report.topicsTitle'), {body: showEntries('topics', renderTopics)}),
+    sectionCard(t(report.hasSpeech ? 'transcripts.sentimentTitle' : 'ai.report.sentimentTitle'), {body: showEntries('sentiment', renderSentiment)}),
+    sectionCard(t(report.hasSpeech ? 'transcripts.discussionTitle' : 'ai.report.disputesTitle'), {body: showEntries('disputes', renderDisputes)}),
+    sectionCard(t('ai.report.highlightsTitle'), {body: showEntries('highlights', renderHighlights)}));
 }
 
 function localeName(t, locale) {
@@ -358,7 +391,7 @@ function translationUsageLine(ctx, usage) {  const t = ctx.t;
  *   - running: real progress from the local run row.
  * It never claims that translation re-runs the analysis.
  */
-function renderTranslationPanel(ctx, payload, {onTranslate, onOpenSettings, error = null}) {
+function renderTranslationPanel(ctx, payload, {onTranslate, onCancelTranslation, onOpenSettings, error = null}) {
   const t = ctx.t;
   const translation = payload.translation ?? {};
   const status = translation.status ?? 'unavailable';
@@ -395,6 +428,11 @@ function renderTranslationPanel(ctx, payload, {onTranslate, onOpenSettings, erro
         total: formatInteger(total, ctx.locale)
       }), 'neutral')));
     nodes.push(el('div', {className: 'small tertiary', text: t('ai.report.translationRunningHint')}));
+    if (run.usage) nodes.push(el('div', {className: 'small tertiary', text: translationUsageLine(ctx, run.usage)}));
+    if (onCancelTranslation) nodes.push(el('button', {
+      className: 'button button--secondary button--small', type: 'button', text: t('common.cancel'),
+      onClick: onCancelTranslation
+    }));
     return el('div', {className: 'report-translation'}, nodes);
   }
 
@@ -525,7 +563,7 @@ function languageBlock(ctx, payload, {onLocaleChange, onShowOriginal}) {
   select.value = selected;
   select.addEventListener('change', () => onLocaleChange?.(select.value));
   const status = payload.translation?.status ?? 'unavailable';
-  const translated = selected !== source && (status === 'complete' || status === 'partial');
+  const translated = selected !== source && (status === 'complete' || (status === 'partial' && !payload.speech));
   return el('div', {className: 'report-language'},
     el('div', {className: 'report-language-row'},
       el('span', {className: 'label', text: t('ai.report.languageTitle')}),
@@ -556,13 +594,23 @@ export function renderAnalysisReport(ctx, payload, {
   onAggregate = null,
   onLocaleChange = null,
   onTranslate = null,
+  onCancelTranslation = null,
   onOpenSettings = null,
   translationError = null
 } = {}) {
   const t = ctx.t;
   if (!payload) return null;
+  const panelHost = el('div', {className: 'report-translation-host'});
+  const renderPanel = (state = payload) => {
+    clear(panelHost);
+    const panel = renderTranslationPanel(ctx, state, {onTranslate, onCancelTranslation, onOpenSettings, error: translationError});
+    if (panel) panelHost.append(panel);
+  };
   if (payload.speech) {
     const speech = payload.speech;
+    const reading = {...payload, reportLocale: speech.locale,
+      displayLocale: speech.translation?.targetLocale ?? speech.locale, translation: speech.translation};
+    renderPanel(reading);
     return {
       node: el('section', {className: 'report', id: 'ai-report'},
         el('div', {className: 'report-head'}, el('div', {},
@@ -574,12 +622,16 @@ export function renderAnalysisReport(ctx, payload, {
             t('transcripts.captionLanguage', {locale: localeName(t, speech.language)}),
             t('ai.report.languageSource', {locale: localeName(t, speech.locale)})
           ].join(' · ')}),
-          speech.chatResultId ? el('p', {className: 'small tertiary', text: t('transcripts.alignment')}) : null)),
+          el('p', {className: 'small tertiary', text: t(speech.alignment ? 'transcripts.verified' : 'transcripts.alignment')}),
+          languageBlock(ctx, reading, {
+            onLocaleChange, onShowOriginal: onLocaleChange && (() => onLocaleChange(speech.locale))
+          }))),
+        panelHost,
         renderReportBody(ctx, {...speech.report, hasSpeech: true}),
         !payload.readingSources || speech.chatResultId
           ? sectionCard(t('ai.report.longTermProfilesTitle'), {body: renderLongTermProfiles(ctx, payload.longTermProfiles)})
           : null),
-      updateTranslation() {}
+      updateTranslation(state) { renderPanel({...reading, ...state}); }
     };
   }
   const head = el('div', {className: 'report-head'},
@@ -606,16 +658,6 @@ export function renderAnalysisReport(ctx, payload, {
         onClick: () => ctx.navigate(`/history/${encodeURIComponent(payload.session.id)}`)
       })));
 
-  const panelHost = el('div', {className: 'report-translation-host'});
-  const renderPanel = (state = payload) => {
-    clear(panelHost);
-    const panel = renderTranslationPanel(ctx, state, {
-      onTranslate,
-      onOpenSettings,
-      error: translationError
-    });
-    if (panel) panelHost.append(panel);
-  };
   renderPanel();
 
   const nodes = [head, panelHost];

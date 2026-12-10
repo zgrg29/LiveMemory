@@ -19,6 +19,9 @@ import {parseSubtitles} from '../../src/transcripts/parse.mjs';
 import {saveLocalSubtitles, updateAlignment} from '../../src/transcripts/store.mjs';
 import {planTranscript, TranscriptAnalysis} from '../../src/transcripts/analysis.mjs';
 import {archiveMetadata, ArchiveChecks} from '../../src/transcripts/archive.mjs';
+import {applyReportTranslation} from '../../src/ai/translation/apply.mjs';
+import {ReportTranslationService} from '../../src/ai/translation/service.mjs';
+import {speechTranslationPayload} from '../../src/ai/translation/source.mjs';
 
 import {originalAudioLanguage} from '../../src/transcripts/youtube-transfer.mjs';
 
@@ -262,6 +265,39 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(speechReport(db, id).id, rerun);
   assert.equal(speechReport(db, id).chatResultId, fused.chatResultId);
   assert.equal(requests.filter(item => item.captions).length, 2);
+  assert.deepEqual(memoryState(), afterChat);
+
+  const original = speechReport(db, id, {sourceId: rerun});
+  const combinedBefore = speechReport(db, id, {combinedOnly: true});
+  const configStore = {...store, hasSecret: () => true, list: () => []};
+  const mock = {...config, baseUrl: 'http://127.0.0.1:43100/v1', allowLocalNetwork: true};
+  configStore.get = () => mock;
+  let calls = 0;
+  const translator = new ReportTranslationService({db, configStore, fetchImpl: async (_url, {body}) => {
+    const user = JSON.parse(body).messages.at(-1).content;
+    const input = JSON.parse(/Input JSON:\n\n([\s\S]*?)\n\nReturn only/.exec(user)[1]);
+    assert.ok(!user.includes('主播说小明喜欢某游戏'));
+    return response({items: input.items.map(({id}) => ({id, text: `Translated ${++calls}`}))});
+  }});
+  for (const [view, originalView] of [['voice', original], ['combined', combinedBefore]]) {
+    await translator.start({sessionId: id, view, revision: originalView.id,
+      targetLocale: 'en', configId: mock.id, consent: true});
+    await Promise.all([...translator.active.values()].map(entry => entry.promise));
+    const payload = speechTranslationPayload(id, view, structuredClone(originalView));
+    assert.equal(applyReportTranslation(db, payload, {locale: 'en'}).translation.status, 'complete');
+    assert.notEqual(payload.report.summary, originalView.report.summary);
+    assert.deepEqual(payload.report.topics[0].refs, originalView.report.topics[0].refs);
+  }
+  const beforeCacheRead = calls;
+  await translator.start({sessionId: id, view: 'combined', revision: combinedBefore.id,
+    targetLocale: 'en', configId: mock.id, consent: true});
+  assert.equal(calls, beforeCacheRead);
+
+  db.prepare(`UPDATE transcript_jobs SET report = json_set(report, '$.format', 'speech-v1') WHERE id = ?`).run(rerun);
+  const rebuilt = service.rebuild(id);
+  assert.equal(service.list(id).find(job => job.id === rebuilt).usage.requests, 0);
+  assert.equal(speechReport(db, id, {combinedOnly: true}).id, combinedBefore.id);
+  assert.equal((await translator.getStatus(id, 'en', 'voice')).translation.status, 'missing');
   assert.deepEqual(memoryState(), afterChat);
 });
 
