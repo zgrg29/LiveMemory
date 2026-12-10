@@ -324,15 +324,26 @@ function renderProvenance(ctx, payload) {
 
 function renderReportBody(ctx, report) {
   const t = ctx.t;
+  const order = item => {
+    if (Number.isFinite(item.estimatedUtcStartMs)) return [1, item.estimatedUtcStartMs];
+    if (Number.isFinite(item.mediaStartMs)) return [0, item.mediaStartMs];
+    return [1, item.startedAt ?? item.at ?? Infinity];
+  };
   const showEntries = (section, render) => {
     const entries = report[section] ?? [];
+    if (!report.hasSpeech) return render(ctx, report);
+    // Sort the reading projection after translation. Keep stable field paths
+    // in the stored revision and keep incomparable clock domains together.
+    const sorted = entries.map(item => ({item, order: order(item)}))
+      .sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1])
+      .map(({item}) => item);
     const visible = 8;
-    return !report.hasSpeech || entries.length <= visible ? render(ctx, report) : el('div', {},
-      render(ctx, {...report, [section]: entries.slice(0, visible)}),
+    return sorted.length <= visible ? render(ctx, {...report, [section]: sorted}) : el('div', {},
+      render(ctx, {...report, [section]: sorted.slice(0, visible)}),
       el('details', {className: 'report-evidence-block'},
         el('summary', {className: 'link-button report-evidence-toggle',
           text: t('transcripts.showMore', {n: formatInteger(entries.length - visible, ctx.locale)})}),
-        render(ctx, {...report, [section]: entries.slice(visible), continuation: true})));
+        render(ctx, {...report, [section]: sorted.slice(visible), continuation: true})));
   };
   return el('div', {className: 'report-body'},
     sectionCard(t('ai.report.summaryTitle'), {

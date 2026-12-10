@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {legacySummaryInputs, reduceSpeechSummaries, selectSpeechSections} from '../../src/transcripts/reduction.mjs';
+import {retainSupportedAssociations} from '../../src/transcripts/knowledge.mjs';
+import {projectReportTimeline} from '../../src/transcripts/timeline.mjs';
 
 const provider = {providerId: 'deepseek', modelId: 'deepseek-flash', baseUrl: 'https://api.deepseek.com'};
 const answer = summary => Response.json({
@@ -69,4 +71,39 @@ test('legacy summaries require child evidence and report assembly retains distin
   const modules = selectSpeechSections([...leaves, duplicate], captions, progress);
   assert.deepEqual(modules.topics.map(item => item.cues), [[1], [2], [3], [4]]);
   assert.equal(progress.modulesCompleted, 4);
+});
+
+test('fusion keeps supported associations when another candidate has excessive or one-source refs', () => {
+  const candidates = {topics: [{id: 1, source: 'speech'}, {id: 2, source: 'chat'}, {id: 3, source: 'speech'}],
+    sentiment: [], disputes: [], highlights: []};
+  const association = cues => ({title: 'Shared subject', description: 'Two related observations', confidence: 0.8, cues});
+  for (const unsupported of [[3], [1, 2, 3, 4, 5], [3, 2]]) {
+    const result = retainSupportedAssociations({summary: 'Two sources', topics: [association([1, 2]), association(unsupported)],
+      sentiment: [], disputes: [], highlights: []}, candidates);
+    assert.deepEqual(result.topics.map(item => item.cues), [[1, 2]]);
+  }
+});
+
+test('timeline preserves captured clocks and never links estimated chat times', () => {
+  const zero = Date.UTC(2026, 11, 5, 23, 59, 59);
+  const speech = {mediaStartMs: 1500, mediaEndMs: 1900, refs: [{mediaMs: 1500}]};
+  const chat = {startedAt: zero + 4200, refs: [{occurredAt: zero + 4200, receivedAt: zero + 5200}]};
+  const receivedOnly = {refs: [{occurredAt: zero + 5000, receivedAt: zero + 5000}]};
+  const beforeMedia = {refs: [{occurredAt: zero - 5000, receivedAt: zero + 5000}]};
+  const report = {topics: [speech, chat, receivedOnly, beforeMedia]};
+  projectReportTimeline(report, {zero: zero - 10_000, source: 'archiveCandidate', trackSource: 'youtubeAutomatic',
+    videoId: 'abcdefghijk'}, 9000);
+  assert.equal(chat.estimatedMediaStartMs, undefined);
+  assert.equal(speech.estimatedUtcStartMs, undefined);
+  assert.equal(speech.videoId, 'abcdefghijk');
+  projectReportTimeline(report, {zero, source: 'userVerified', uncertainty: 1000, trackSource: 'youtubeAutomatic',
+    videoId: 'abcdefghijk'}, 9000);
+  assert.equal(speech.estimatedUtcStartMs, zero + 1500);
+  assert.equal(speech.refs[0].estimatedUtcMs, zero + 1500);
+  assert.equal(chat.estimatedMediaStartMs, 4200);
+  assert.equal(chat.refs[0].occurredAt, zero + 4200);
+  assert.equal(chat.refs[0].uncertaintyMs, 1000);
+  assert.equal(chat.videoId, undefined);
+  assert.equal(receivedOnly.refs[0].estimatedMediaMs, undefined);
+  assert.equal(beforeMedia.refs[0].estimatedMediaMs, undefined);
 });
