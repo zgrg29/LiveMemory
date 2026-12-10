@@ -131,37 +131,51 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
 export function selectSpeechSections(leaves, captionBounds, progress) {
   const timeByCue = new Map(captionBounds.map(cue => [cue.seq, cue.startMs]));
   const duration = captionBounds.at(-1).endMs - captionBounds[0].startMs;
+  const normalize = value => value.normalize('NFKC').trim().toLowerCase()
+    .replace(/[\p{Punctuation}\s]+/gu, ' ').trim();
   return Object.fromEntries(sections.map(section => {
     const priority = ({item}) => item.confidence +
-      (section === 'topics' && /\p{Decimal_Number}{2,}/u.test(item.description) ? 0.12 : 0);
+      (section === 'topics' ? (item.keyPoints?.length ?? 0) * 0.06 : 0);
     const candidates = leaves.flatMap(leaf => leaf[section]).map(item => ({
-      item, time: Math.min(...item.cues.map(cue => timeByCue.get(cue)))
-    })).sort((a, b) => priority(b) - priority(a) || a.time - b.time);
+      item, time: Math.min(...item.cues.map(cue => timeByCue.get(cue))),
+      end: Math.max(...item.cues.map(cue => timeByCue.get(cue)))
+    })).sort((a, b) => a.time - b.time || priority(b) - priority(a));
     const selected = [];
-    const seen = new Set();
-    for (const {item, time} of candidates) {
-      const title = item.title.normalize('NFKC').trim().toLowerCase();
-      const description = item.description.normalize('NFKC').trim().toLowerCase();
-      // Suppress repeated claims close in time while allowing the same topic to
-      // recur later. Shared captions alone do not make two claims duplicates.
-      const minute = Math.floor(time / 60_000);
-      const signature = JSON.stringify([title, description]);
-      if ([minute - 1, minute, minute + 1].some(window => seen.has(`${window}:${signature}`))) continue;
-      seen.add(`${minute}:${signature}`);
-      selected.push({item, time});
+    const recent = new Map();
+    for (const candidate of candidates) {
+      const {item, time, end} = candidate;
+      const signature = JSON.stringify([normalize(item.title), section === 'topics' ? null : normalize(item.description)]);
+      const previous = recent.get(signature);
+      if (previous && time - previous.end <= 45_000 && end - previous.time <= 180_000) {
+        const cues = [...new Set([...previous.item.cues, ...item.cues])];
+        const sameDescription = normalize(previous.item.description) === normalize(item.description);
+        const sharedCue = previous.item.cues.some(cue => item.cues.includes(cue));
+        const extraDetail = sameDescription ? [] : [item.description];
+        const keyPoints = [...new Map([...(previous.item.keyPoints ?? []), ...extraDetail, ...(item.keyPoints ?? [])]
+          .map(point => [normalize(point), point])).values()];
+        if ((sameDescription || sharedCue) && cues.length <= 4 && keyPoints.length <= 3) {
+          previous.item = {...previous.item, cues, keyPoints,
+            confidence: Math.max(previous.item.confidence, item.confidence)};
+          previous.end = Math.max(previous.end, end);
+          continue;
+        }
+      }
+      selected.push(candidate);
+      recent.set(signature, candidate);
     }
     // Longer recordings and denser sets of distinct candidates have more room.
     // Round-robin across time windows before filling a second slot in any one
     // window so confidence rankings cannot crowd out the middle of the stream.
-    const capacity = Math.min(selected.length, Math.max(4, Math.ceil(duration / 180_000 +
-      Math.sqrt(selected.length))));
+    const interval = section === 'highlights' ? 480_000 : section === 'sentiment' ? 300_000 : 180_000;
+    const capacity = Math.min(selected.length, Math.max(4, Math.ceil(duration / interval + Math.sqrt(selected.length))));
     const bins = new Map();
     for (const entry of selected) {
       const bucket = Math.floor((entry.time - captionBounds[0].startMs) / 180_000);
       if (!bins.has(bucket)) bins.set(bucket, []);
       bins.get(bucket).push(entry);
     }
-    const ordered = [...bins.values()].sort((a, b) => priority(b[0]) - priority(a[0]));
+    const ordered = [...bins.values()].map(bin => bin.sort((a, b) => priority(b) - priority(a)))
+      .sort((a, b) => priority(b[0]) - priority(a[0]));
     const retained = [];
     for (let rank = 0; retained.length < capacity; rank++) {
       for (const bin of ordered) {

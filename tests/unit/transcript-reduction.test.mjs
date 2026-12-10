@@ -69,8 +69,22 @@ test('legacy summaries require child evidence and report assembly retains distin
   const progress = {modulesCompleted: 0};
   const duplicate = {...leaves[1], topics: [{...leaves[1].topics[0], cues: [1], confidence: 0.4}]};
   const modules = selectSpeechSections([...leaves, duplicate], captions, progress);
-  assert.deepEqual(modules.topics.map(item => item.cues), [[1], [2], [3], [4]]);
+  assert.deepEqual(modules.topics.map(item => item.cues), [[1, 2], [1], [3], [4]]);
   assert.equal(progress.modulesCompleted, 4);
+});
+
+test('speech assembly merges nearby equivalent claims with their details and keeps a later recurrence', () => {
+  const item = (seq, title, detail) => ({title, description: 'The speaker announced a change.',
+    cues: [seq], keyPoints: [detail], confidence: 0.8});
+  const leaves = [item(1, 'Schedule change', 'The original date was Friday.'),
+    item(2, 'Schedule change!', 'The new date is Saturday.'),
+    item(3, 'Schedule change', 'A separate announcement revisited the schedule.')]
+    .map(topic => ({topics: [topic], highlights: [], sentiment: [], disputes: []}));
+  const bounds = [0, 20_000, 400_000].map((startMs, index) =>
+    ({seq: index + 1, startMs, endMs: startMs + 1000}));
+  const {topics} = selectSpeechSections(leaves, bounds, {modulesCompleted: 0});
+  assert.deepEqual(topics.map(topic => topic.cues), [[1, 2], [3]]);
+  assert.deepEqual(topics[0].keyPoints, leaves.slice(0, 2).flatMap(leaf => leaf.topics[0].keyPoints));
 });
 
 test('fusion keeps supported associations when another candidate has excessive or one-source refs', () => {

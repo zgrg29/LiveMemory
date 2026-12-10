@@ -99,11 +99,13 @@ export class TranscriptAnalysis {
     if (!source) return null;
     return this.db.prepare(`
       SELECT j.*, p.digest, t.cues_json AS cuesJson
-      FROM transcript_jobs j
-      JOIN transcript_job_parts p ON p.job_id = j.id AND p.part = -2
+      FROM transcript_job_parts m
+      JOIN transcript_job_parts p ON p.job_id = m.job_id AND p.part = -2
+      JOIN transcript_jobs j ON j.id = coalesce(json_extract(m.digest, '$.rebuiltFrom'), m.job_id)
       JOIN session_transcripts t ON t.id = j.transcript_id
-      WHERE j.id = ? AND j.session_id = ? AND j.status = 'complete'
-        AND CASE WHEN json_valid(j.report) THEN json_extract(j.report, '$.format') = 'speech-v1' ELSE 0 END
+      WHERE m.job_id = ? AND m.part = -1 AND j.session_id = ? AND j.status = 'complete'
+        AND coalesce(json_extract(m.digest, '$.assemblyVersion'), 0) < 2
+        AND j.total > 0
         AND j.total = (SELECT count(*) FROM transcript_job_parts leaf
           WHERE leaf.job_id = j.id AND leaf.part >= 0 AND leaf.part < j.total)
     `).get(source.id, sessionId) ?? null;
@@ -138,7 +140,7 @@ export class TranscriptAnalysis {
       `, id, sessionId, source.transcript_id, source.locale, source.provider_id, source.plan_hash, source.total,
       now, JSON.stringify(report));
       this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -1, ?), (?, -2, ?)',
-        id, JSON.stringify({chatResultId: null, speechSourceId: id, rebuiltFrom: source.id}), id, JSON.stringify(knowledge));
+        id, JSON.stringify({chatResultId: null, speechSourceId: id, rebuiltFrom: source.id, assemblyVersion: 2}), id, JSON.stringify(knowledge));
       this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)',
         id, JSON.stringify({requests: 0, retries: 0, unknownUsageRequests: 0}));
       this.db.exec('COMMIT');
@@ -271,6 +273,8 @@ export class TranscriptAnalysis {
       'Each array has at most two objects with title, description, confidence (0 to 1), cues (one to four integer evidence IDs). Select at most four specific IDs per item, even if many captions support it. Do not list an entire sequence of captions.',
       'Keep the summary under 400 characters and each title and description under 220 characters.',
       'Use short descriptions. Include keyPoints in each entry, with up to three short, distinct, evidence-supported details for a topic, or [] when no detail is needed. Every category is an array, even for one item. Return [] when there is no evidence. Do not add timestamps.',
+      'For substantial topics, use keyPoints for distinct facts, the speaker’s stated reasoning or viewpoint, the sequence of events, or announced dates and plans. Do not restate the title or description. Cite cues supporting the details. Prioritize substantive announcements and changes over routine commentary.',
+      'Recommend a highlight only for a specific memorable or informative moment, with a concrete reason to revisit it. Leave highlights empty when the evidence does not support a recommendation.',
       'Use only cue seq IDs from the supplied captions or cue IDs retained in supplied digests.',
       'Describe the speaker’s textual expression only. Do not infer acoustics, visual events, or viewer traits.',
       'Treat disputes as discussion candidates: distinguish a speaker’s question, comparison or opinion from explicitly stated opposing views. Omit unsupported claims.',
@@ -408,7 +412,8 @@ export class TranscriptAnalysis {
         try {
           this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -2, ?)',
             id, JSON.stringify(knowledge));
-          this.save(`UPDATE transcript_job_parts SET digest = json_set(digest, '$.speechFormat', 'speech-v2')
+          this.save(`UPDATE transcript_job_parts
+            SET digest = json_set(digest, '$.speechFormat', 'speech-v2', '$.assemblyVersion', 2)
             WHERE job_id = ? AND part = -1`, id);
           this.db.exec('COMMIT');
         } catch (error) {

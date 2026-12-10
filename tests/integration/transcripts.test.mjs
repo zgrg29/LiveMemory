@@ -294,8 +294,11 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(calls, beforeCacheRead);
 
   db.prepare(`UPDATE transcript_jobs SET report = json_set(report, '$.format', 'speech-v1') WHERE id = ?`).run(rerun);
+  db.prepare(`UPDATE transcript_job_parts SET digest = json_remove(digest, '$.assemblyVersion')
+    WHERE job_id = ? AND part = -1`).run(rerun);
   const rebuilt = service.rebuild(id);
   assert.equal(service.list(id).find(job => job.id === rebuilt).usage.requests, 0);
+  assert.equal(service.canRebuild(id), false);
   assert.equal(speechReport(db, id, {combinedOnly: true}).id, combinedBefore.id);
   assert.equal((await translator.getStatus(id, 'en', 'voice')).translation.status, 'missing');
   assert.deepEqual(memoryState(), afterChat);
