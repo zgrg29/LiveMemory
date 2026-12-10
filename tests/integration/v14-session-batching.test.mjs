@@ -240,7 +240,10 @@ test('a failed session batch does not cancel or lose a sibling batch that is alr
     consent: true,
     confirmBilling: true
   });
-  const failed = await waitForStatus(server.analysisRunner, session.id, (value) => value.status === 'needs_action');
+  // Five exponential retry waits can take up to 31 seconds.
+  const failed = await waitForStatus(server.analysisRunner, session.id, (value) =>
+    value.status === 'needs_action', {timeoutMs: 45000});
+  assert.equal(batchIds.get(1), 6, 'the failed batch exhausts exactly one request budget');
   assert.equal(failed.error.code, 'PROVIDER_HTTP_ERROR');
   assert.equal(failed.canResume, true);
   assert.ok(failed.saved.sessionBatches >= 1, JSON.stringify({saved: failed.saved, sessionJob: failed.sessionJob, error: failed.error}));

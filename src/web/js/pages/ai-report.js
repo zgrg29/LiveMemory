@@ -576,7 +576,9 @@ export function renderAnalysisReport(ctx, payload, {
           ].join(' · ')}),
           speech.chatResultId ? el('p', {className: 'small tertiary', text: t('transcripts.alignment')}) : null)),
         renderReportBody(ctx, {...speech.report, hasSpeech: true}),
-        sectionCard(t('ai.report.longTermProfilesTitle'), {body: renderLongTermProfiles(ctx, payload.longTermProfiles)})),
+        !payload.readingSources || speech.chatResultId
+          ? sectionCard(t('ai.report.longTermProfilesTitle'), {body: renderLongTermProfiles(ctx, payload.longTermProfiles)})
+          : null),
       updateTranslation() {}
     };
   }

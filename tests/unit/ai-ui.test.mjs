@@ -45,7 +45,7 @@ test('the AI centre exposes exactly one API-key analysis flow', () => {
   assert.ok(source.includes('history.replaceState'), 'missing manual-selection URL update');
   assert.ok(source.includes('statusEpoch'), 'missing stale status response guard');
   assert.ok(source.includes('reportEpoch'), 'missing stale report response guard');
-  assert.equal((source.match(/reportHost\.append/g) ?? []).length, 1, 'report must be mounted in exactly one place');
+  assert.equal((source.match(/reportHost\.(?:append|replaceChildren)\(/g) ?? []).length, 1, 'report must be mounted in exactly one place');
   assert.ok(source.includes('analysis-progress'), 'missing progress bar');
   assert.ok(source.includes('buildAnalysisProgress'), 'missing counted progress calculation');
   assert.ok(source.includes('configWarning'), 'missing config-state warning');
