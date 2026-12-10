@@ -15,7 +15,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `v0.20.0` | 正式功能版（AI Provider 扩展与模型目录） | `v0.20.0` → `bb32cd9` | `473871490` · 2026-12-08T14:39:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
+| `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
+| `v0.20.0` | 正式功能版（AI Provider 扩展与模型目录） | `v0.20.0` → `bb32cd9` | `473871490` · 2026-12-08T14:39:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.5` | 正式补丁（长期运行与控制台授权） | `v0.19.5` → `c765b67` | `473410186` · 2026-12-08T08:10:05Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.4` | 正式补丁（Flexible Memory Updates & Report Translation Fixes） | `v0.19.4` → `90fe50e` | `456754532` · 2026-11-24T12:48:10Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.1` | 正式补丁（Windows Credential Storage Fix） | `v0.19.1` → `04b30b7` | `450272261` · 2026-11-18T16:43:01Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
@@ -28,6 +29,16 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.21.0 · YouTube 语音分析与综合报告（2026-12-10）
+
+- [GitHub Release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.0)，ID `476641267`，发布时间 `2026-12-10T12:32:35Z`，Published / Latest，Draft 和 Pre-release 均为 false。
+- Annotated Tag `v0.21.0` 对象 `7be0a6ea4bbf82fb7d3e3d0cc8b559d7b4afe7b2`，构建源及 Tag 目标 `a692b1c2d2d69b8d3f300781f392734d630ff2e3`，Build `679b40d6e74e`，Manifest `requireAdministrator`，Schema 18。
+- `LiveMemory.exe`（资产 `860299727`），162,105,344 B，SHA-256 `b4125f51e975615504f8a2d73fc032add3871fd2a5415f71e9510c4142c0cc49`。
+- `SHA256SUMS.txt`（资产 `860304390`），82 B，SHA-256 `915281939c2fc664db59e2dd5028ff390b7c44720f24a905becce89f61644b8a`。
+- 两件公开资产重新下载后与本地大小和摘要一致。公开 Latest 跳转到本版，远端 README 与 Tag 目标已核对。发布正文与仓库文件一致，SHA-256 `871a4624e0a72157f42145bc932676bc38dd4664e14d6c50399068284f15d8fc`。
+- 最终源码全量 1,425 通过、0 失败、2 跳过，共 1,427 项，413.78 秒。正式 EXE 隔离运行 11/11，十语 CLI 10/10，语音专项通过授权、旧库升级备份、字幕导入及 Whisper（3 条字幕）。详见 [测试计划](TEST_PLAN.md)。
+- 历史报告质量、跨来源时间对齐、真实整场及无字幕长音轨、干净 Windows、人工 UAC 与 SmartScreen 留待后续验证。现有正式实例及用户数据库未用于验收。
 
 ## v0.20.0 · AI Provider 扩展与模型目录（2026-12-08）
 

@@ -9,6 +9,10 @@
 
 已完成的样本、边界和技术方案见 [测试计划](TEST_PLAN.md)、[语音说明](YOUTUBE_TRANSCRIPTS.md) 和 [AI 协议](AI_CONTRACT.md)。
 
+## v0.21.0 已发布
+
+YouTube 语音分析、双来源报告、三视角翻译及用量进入正式版。公开资产及验收见 [发布历史](RELEASE_HISTORY.md)。
+
 ## 报告质量、翻译与时间 0.21.0-dev.9
 
 后续优先验证旧分段正文的按需语言修复、真实录像零点取证及不连续录像的分段映射。更多真实报告和 Provider 的内容质量、人工 UAC 与干净 Windows 继续作为独立验收项。
