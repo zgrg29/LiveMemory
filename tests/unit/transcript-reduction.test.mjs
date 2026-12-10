@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {legacySummaryInputs, reduceSpeechSummaries, selectSpeechSections} from '../../src/transcripts/reduction.mjs';
-import {retainSupportedAssociations} from '../../src/transcripts/knowledge.mjs';
+import {normalizeSpeech, retainSupportedAssociations, validateSpeech} from '../../src/transcripts/knowledge.mjs';
 import {projectReportTimeline} from '../../src/transcripts/timeline.mjs';
 
 const provider = {providerId: 'deepseek', modelId: 'deepseek-flash', baseUrl: 'https://api.deepseek.com'};
@@ -96,6 +96,15 @@ test('fusion keeps supported associations when another candidate has excessive o
       sentiment: [], disputes: [], highlights: []}, candidates);
     assert.deepEqual(result.topics.map(item => item.cues), [[1, 2]]);
   }
+});
+
+test('speech accepts a single supported observation and rejects a label or unknown cue', () => {
+  const observation = {title: 'Surprise', description: 'The speaker expressed surprise.', confidence: 0.8, cues: [1]};
+  const normalize = sentiment => normalizeSpeech({summary: 'One observation', sentiment});
+  const known = new Set([1]);
+  assert.deepEqual(validateSpeech(normalize(observation), known).sentiment, [observation]);
+  assert.throws(() => validateSpeech(normalize('surprise'), known), {code: 'AUTO_SCHEMA_INVALID'});
+  assert.throws(() => validateSpeech(normalize({...observation, cues: [2]}), known), {code: 'AUTO_SCHEMA_INVALID'});
 });
 
 test('timeline preserves captured clocks and never links estimated chat times', () => {

@@ -270,10 +270,11 @@ export class TranscriptAnalysis {
     const system = structured ? [
       `Write every title, description, key point and summary in natural ${outputLanguageName(locale)} (${locale}). Subtitle track language is ${language} and applies only to the evidence. Preserve original names when appropriate. Never rewrite evidence.`,
       'Return JSON with summary and arrays topics, sentiment, disputes, highlights.',
+      'Use this JSON shape: {"summary":"…","topics":[],"sentiment":[],"disputes":[],"highlights":[]}. Never put prose, a label, or a single unwrapped object in any array field. Put supported observations inside the array as objects.',
       'Each array has at most two objects with title, description, confidence (0 to 1), cues (one to four integer evidence IDs). Select at most four specific IDs per item, even if many captions support it. Do not list an entire sequence of captions.',
       'Keep the summary under 400 characters and each title and description under 220 characters.',
       'Use short descriptions. Include keyPoints in each entry, with up to three short, distinct, evidence-supported details for a topic, or [] when no detail is needed. Every category is an array, even for one item. Return [] when there is no evidence. Do not add timestamps.',
-      'For substantial topics, use keyPoints for distinct facts, the speaker’s stated reasoning or viewpoint, the sequence of events, or announced dates and plans. Do not restate the title or description. Cite cues supporting the details. Prioritize substantive announcements and changes over routine commentary.',
+      'For substantial topics, use keyPoints for distinct facts, the speaker’s stated reasoning or viewpoint, the sequence of events, or announced dates and plans. Do not restate the title or description. Cite cues supporting the details. Prioritize substantive announcements and changes over routine commentary. Paraphrase subtitle sentences in the output language and use the cue IDs to refer to the original wording.',
       'Recommend a highlight only for a specific memorable or informative moment, with a concrete reason to revisit it. Leave highlights empty when the evidence does not support a recommendation.',
       'Use only cue seq IDs from the supplied captions or cue IDs retained in supplied digests.',
       'Describe the speaker’s textual expression only. Do not infer acoustics, visual events, or viewer traits.',

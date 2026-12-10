@@ -51,6 +51,9 @@ export function normalizeSpeech(value) {
   const normalized = {...value};
   for (const section of sections) {
     if (normalized[section] == null) normalized[section] = [];
+    else if (typeof normalized[section] === 'object' && !Array.isArray(normalized[section])) {
+      normalized[section] = [normalized[section]];
+    }
   }
   return normalized;
 }
