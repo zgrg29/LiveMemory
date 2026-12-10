@@ -500,7 +500,7 @@ export class AnalysisRunner {
     logger = null,
     now = Date.now,
     fetchImpl = globalThis.fetch,
-    maxRetries = 2,
+    maxRetries = 5,
     random = Math.random,
     idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
     // Shipped default viewer ceiling. `MEMORY_MAX_VIEWERS_PER_BATCH` (20) remains
@@ -2557,7 +2557,8 @@ export class AnalysisRunner {
     let attempts = 0;
     let usageTotal = null;
     let lastError = null;
-    for (let attemptNo = 0; attemptNo < 2; attemptNo += 1) {
+    const budget = {used: 0};
+    for (let attemptNo = 0; attemptNo < 2 && budget.used < 6; attemptNo += 1) {
       const built = attemptNo === 0
         ? first
         : build(TIGHT_AGGREGATE_LIMITS, RETRY_NOTE, sourceKind === 'batches' ? TIGHT_AGGREGATE_LIMITS : null);
@@ -2572,7 +2573,8 @@ export class AnalysisRunner {
         kind: `session-aggregate-l${level}`,
         batchIndex: nodeIndex,
         stage: 'session_aggregating',
-        outputTokens
+        outputTokens,
+        budget
       });
       attempts += 1;
       if (generated.usage) usageTotal = addUsage(usageTotal, generated.usage, provider.pricing);
@@ -2774,7 +2776,8 @@ export class AnalysisRunner {
     let usageTotal = null;
     let lastError = null;
     let finalInputTokens = 0;
-    for (let attemptNo = 0; attemptNo < 2; attemptNo += 1) {
+    const budget = {used: 0};
+    for (let attemptNo = 0; attemptNo < 2 && budget.used < 6; attemptNo += 1) {
       const built = attemptNo === 0
         ? buildPrompt({limits: null, retryNote: null})
         : buildPrompt({limits: TIGHT_AGGREGATE_LIMITS, retryNote: RETRY_NOTE});
@@ -2794,7 +2797,8 @@ export class AnalysisRunner {
         kind: 'session-aggregate',
         batchIndex: null,
         stage: 'session_aggregating',
-        outputTokens
+        outputTokens,
+        budget
       });
       attempts += 1;
       if (generated.usage) usageTotal = addUsage(usageTotal, generated.usage, provider.pricing);
@@ -4188,7 +4192,8 @@ export class AnalysisRunner {
     evaluate = null
   }) {
     const evaluateAnswer = evaluate ?? ((text, sourcePrompt) => this.evaluateSessionAnswer(text, sourcePrompt));
-    let generated = await this.requestOnce({context, prompt, kind, batchIndex, stage, outputTokens});
+    const budget = {used: 0};
+    let generated = await this.requestOnce({context, prompt, kind, batchIndex, stage, outputTokens, budget});
     // A length-truncated or degenerate answer must not trigger a second copy of
     // the same large request: that was the original 3脳 timeout/cost failure.
     this.#assertUsableOutput(generated, {context, kind, batchIndex, stage});
@@ -4233,7 +4238,8 @@ export class AnalysisRunner {
       kind: `${kind}-repair`,
       batchIndex,
       stage,
-      outputTokens
+      outputTokens,
+      budget
     });
     this.#assertUsableOutput(generated, {context, kind, batchIndex, stage});
     evaluation = evaluateAnswer(generated.content, prompt);
@@ -4340,7 +4346,8 @@ export class AnalysisRunner {
     kind,
     batchIndex = null,
     stage = null,
-    outputTokens = 8000
+    outputTokens = 8000,
+    budget = {used: 0}
   }) {
     const {provider, signal} = context;
     const scheduler = this.#schedulerFor(provider);
@@ -4364,8 +4371,9 @@ export class AnalysisRunner {
       contextLength: provider.contextLength
     });
 
-    const maxAttempts = Math.min(3, Math.max(1, this.maxRetries + 1));
-    let attempt = 0;
+    const sessionRequest = kind.startsWith('session');
+    const maxAttempts = Math.min(sessionRequest ? 6 : 3, budget.used + this.maxRetries + 1);
+    let attempt = budget.used;
     let lastError = null;
     let fallbackUsed = false;
     // Response-format negotiation. `json_schema` is only used after the
@@ -4377,7 +4385,9 @@ export class AnalysisRunner {
       ? (provider.supportsStructuredOutputs ? 'json_schema' : unstructuredFormat)
       : 'none';
     let requestMessages = prompt.messages;
-    while (attempt < maxAttempts) {
+    if (attempt >= maxAttempts) throw Object.assign(new Error('AUTO_SCHEMA_INVALID'), {code: 'AUTO_SCHEMA_INVALID'});
+    for (; attempt < maxAttempts; attempt++) {
+      budget.used = attempt + 1;
       if (signal.aborted) throw abortError();
       // The task deadline never shortens an attempt that has already started.
       // A single request is bounded only by its own header/idle timeout, so an
@@ -4560,7 +4570,7 @@ export class AnalysisRunner {
         // One bounded format downgrade: json_schema -> json_object -> prompt-only.
         // This is not a blind retry of the same request: the schema is appended
         // to the prompt so the model still receives the full output contract.
-        if (responseFormat !== 'none'
+        if (attempt + 1 < maxAttempts && responseFormat !== 'none'
           && prompt.answerSchema
           && this.#isResponseFormatUnsupported(error)) {
           const previousFormat = responseFormat;
@@ -4591,13 +4601,14 @@ export class AnalysisRunner {
         }
         const retry = shouldRetryAttempt(error, {
           attempt,
-          maxRetries: this.maxRetries,
+          maxRetries: maxAttempts - 1,
+          transientAttempts: sessionRequest ? 6 : 3,
           random: this.random
         });
         // One verified non-streaming fallback when the provider rejects the
         // streaming transport itself. This is not a general retry: it happens
         // once per task, and only for a clear stream-transport rejection.
-        if (!fallbackUsed && mode === 'streaming' && this.#isStreamUnsupported(error)) {
+        if (attempt + 1 < maxAttempts && !fallbackUsed && mode === 'streaming' && this.#isStreamUnsupported(error)) {
           recordFailure({retry: true});
           fallbackUsed = true;
           context.streamFallbackUsed = true;
@@ -4614,15 +4625,14 @@ export class AnalysisRunner {
           });
           continue;
         }
-        if (!retry || attempt + 1 >= maxAttempts) {
+        if (!retry || attempt + 1 >= maxAttempts || error.retryAfterMs > 300000) {
           recordFailure();
           throw this.#normalizeProviderError(error);
         }
-        attempt += 1;
-        const retryAfter = Number(error.retryAfterMs);
+        const retryAfter = error.retryAfterMs ?? 1500;
         const delay = error.kind === ERROR_KIND.RATE_LIMIT
-          ? Math.min(300000, Number.isFinite(retryAfter) ? Math.max(0, retryAfter) : 1500)
-          : retryDelayMs(attempt - 1, {
+          ? Math.max(0, retryAfter)
+          : retryDelayMs(attempt, {
             baseMs: 1000,
             maxMs: 30000,
             random: this.random,
@@ -4631,7 +4641,7 @@ export class AnalysisRunner {
         const nextRetryAt = this.now() + delay;
         this.#markRetrying(context, {
           error,
-          attempt: attempt + 1,
+          attempt: attempt + 2,
           maxAttempts,
           nextRetryAt,
           stage: stage ?? this.#retryingStage(kind)

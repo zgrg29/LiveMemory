@@ -247,6 +247,9 @@ test('structured speech survives a failed thematic fusion and reuses source know
   const fused = speechReport(db, id);
   assert.equal(fused.id, second);
   assert.equal(fused.locale, 'zh-CN');
+  const independent = speechReport(db, id, {sourceId: fused.speechSourceId});
+  assert.equal(independent.chatResultId, null);
+  assert.deepEqual(independent.report, speech.report);
   assert.ok(fused.chatResultId);
   assert.ok(fused.report.topics[0].refs.some(ref => ref.mediaMs === 3600001));
   assert.ok(fused.report.topics[0].refs.some(ref => ref.occurredAt > 0));

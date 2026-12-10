@@ -20,7 +20,7 @@ function sessionAnswer() {
 test('the HTTP analysis flow produces the current joint report in all three source orders', async (t) => {
   const temp = createTempDir();
   const calls = [];
-  const knowledge = {summary: 'Combined account', topics: [], sentiment: [], disputes: [], highlights: []};
+  const knowledge = {summary: 'Voice account', topics: [], sentiment: [], disputes: [], highlights: []};
   const server = await startServer({auth: false, dataDir: temp.dir, port: 0, systemLocale: 'en',
     auto: {fetchImpl: async (_url, options) => {
       const body = JSON.parse(options.body);
@@ -29,7 +29,8 @@ test('the HTTP analysis flow produces the current joint report in all three sour
         : prompt.includes('Subtitle track language') ? 'speech' : 'chat';
       calls.push(stage);
       return Response.json({choices: [{message: {
-        content: stage === 'chat' ? sessionAnswer() : JSON.stringify(knowledge)
+        content: stage === 'chat' ? sessionAnswer() : JSON.stringify(stage === 'fusion'
+          ? {...knowledge, summary: 'Combined account'} : knowledge)
       }, finish_reason: 'stop'}]});
     }}
   });
@@ -79,10 +80,24 @@ test('the HTTP analysis flow produces the current joint report in all three sour
           transcriptId: plan.transcriptId, configId: config.id, locale: 'en'});
       }
       await Promise.all([...server.transcriptAnalysis.running.values()].map(job => job.task));
+      if (actions.length === 2 && calls.length === 1) {
+        const only = await report();
+        assert.equal(only.readingSources.chat, Boolean(chat));
+        assert.equal(Boolean(only.readingSources.voice), Boolean(speech));
+        assert.equal(only.readingSources.combined, null);
+      }
     }
     assert.deepEqual(calls, expected);
     const current = await report();
     assert.ok(current.speech.chatResultId);
+    assert.equal(current.readingSources.chat, true);
+    assert.equal(current.report.summary, 'API session summary');
+    assert.equal(current.readingSources.voice.report.summary, 'Voice account');
+    assert.equal(current.readingSources.voice.chatResultId, null);
+    assert.equal(current.readingSources.combined.report.summary, 'Combined account');
+    assert.equal(current.readingSources.combined.id, current.speech.id);
+    assert.equal(current.readingSources.pendingFusion, false);
+    assert.deepEqual(calls, expected);
     assert.equal(current.speech.chatResultId, current.result.id);
     assert.equal((await get(transcripts)).currentReportId, current.speech.id);
     assert.equal((await get(`${transcripts}/plan?chat=1&speech=1`)).update, false);

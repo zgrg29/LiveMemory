@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "Sumber untuk membaca laporan",
+    "sourceUnavailable": "Tidak tersedia",
+    "pendingFusion": "Laporan gabungan belum memuat hasil sumber terbaru.",
+    "retryNumber": "Percobaan ulang otomatis {n}/{total}",
+    "retryWait": "Menunggu hingga {time} untuk mencoba lagi",
     "advanced": "Opsi lanjutan",
     "analyzeSource": "Analisis {source}",
     "reuseSource": "Gunakan kembali {source}",

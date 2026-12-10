@@ -65,11 +65,12 @@ export function isCanceledError(error) {
  * @param maxRetries configured upper bound (default 2)
  * @param random     injected for deterministic tests
  */
-export function shouldRetryAttempt(error, {attempt = 0, maxRetries = 2, random = Math.random} = {}) {
+export function shouldRetryAttempt(error, {attempt = 0, maxRetries = 2, transientAttempts = 3, random = Math.random} = {}) {
   if (!error) return false;
   if (isCanceledError(error)) return false;
   const kind = error.kind ?? null;
-  const limit = MAX_AUTO_ATTEMPTS[kind] ?? 0;
+  const limit = kind === ERROR_KIND.SERVER || kind === ERROR_KIND.RATE_LIMIT
+    ? transientAttempts : MAX_AUTO_ATTEMPTS[kind] ?? 0;
   const allowed = Math.min(Math.max(0, Number(maxRetries) || 0) + 1, limit);
   if (allowed <= 0) return false;
   if (attempt + 1 >= allowed) return false;

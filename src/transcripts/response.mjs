@@ -1,17 +1,24 @@
 import {callProvider, ProviderHttpError, PROVIDER_ERROR} from '../ai/providers/adapters.mjs';
 import {extractJsonObject, sleepWithSignal} from '../ai/runtime/json.mjs';
 import {normalizeSpeech, speechSchema} from './knowledge.mjs';
+import {retryDelayMs} from '../ai/runtime/scheduler.mjs';
+import {ERROR_KIND} from '../ai/runtime/attempt.mjs';
 import {transcriptError} from './store.mjs';
 
 const MAX_SPEECH_RETRIES = 32;
+const MAX_NODE_RETRIES = 5;
+const MAX_WAIT_MS = 30_000;
 const FINISH_REASONS = new Set(['stop', 'length', 'content_filter', 'tool_calls', 'end_turn', 'max_tokens']);
 
 export async function structuredResponse({provider, request, validate, progress, recordAttempt}) {
   const input = request.messages.at(-1);
   let messages = request.messages;
   let maxTokens = request.maxTokens ?? 1800;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  let repaired = false;
+  let retriedTimeout = false;
+  for (let attempt = 0; attempt <= MAX_NODE_RETRIES; attempt++) {
     request.signal.throwIfAborted();
+    if (progress.retry) progress.retry.at = null;
     recordAttempt(attempt);
     let answer;
     try {
@@ -25,6 +32,7 @@ export async function structuredResponse({provider, request, validate, progress,
       const result = validate(request.responseSchema === speechSchema ? normalizeSpeech(parsed) : parsed);
       recordAttempt(attempt, answer);
       progress.retrying = false;
+      progress.retry = null;
       return result;
     } catch (error) {
       request.signal.throwIfAborted();
@@ -32,7 +40,8 @@ export async function structuredResponse({provider, request, validate, progress,
       const truncated = finishReason === 'length';
       const format = ['AUTO_INVALID_JSON', 'AUTO_SCHEMA_INVALID', 'ANALYSIS_AGGREGATE_TOO_LARGE',
         PROVIDER_ERROR.EMPTY, PROVIDER_ERROR.FORMAT].includes(error.code);
-      const temporary = error instanceof ProviderHttpError && error.retryable && !format;
+      const timeout = error.kind === ERROR_KIND.TIMEOUT && !error.receivedOutput && !retriedTimeout;
+      const temporary = error instanceof ProviderHttpError && (error.retryable || timeout) && !format;
       const repair = finishReason !== 'content_filter' && (format || truncated);
       const usage = answer?.usage ?? error.usage;
       error.diagnostic = {
@@ -44,13 +53,19 @@ export async function structuredResponse({provider, request, validate, progress,
         ...(answer ? {outputBytes: Buffer.byteLength(answer.text)} : {})
       };
       recordAttempt(attempt, answer ?? error, error);
-      if (attempt || progress.retries >= MAX_SPEECH_RETRIES || (!temporary && !repair)) throw error;
+      if (attempt === MAX_NODE_RETRIES || progress.retries >= MAX_SPEECH_RETRIES ||
+          (!temporary && (!repair || repaired)) || error.retryAfterMs > MAX_WAIT_MS) throw error;
+      const delay = temporary ? retryDelayMs(attempt, {
+        baseMs: 1000, maxMs: MAX_WAIT_MS, retryAfterMs: error.retryAfterMs
+      }) : 0;
       progress.retrying = true;
+      progress.retry = {n: attempt + 1, total: MAX_NODE_RETRIES, at: Date.now() + delay};
       if (temporary) {
-        if (error.retryAfterMs > 10000) throw error;
-        await sleepWithSignal(Math.max(750, error.retryAfterMs ?? 0), request.signal);
+        retriedTimeout ||= timeout;
+        await sleepWithSignal(delay, request.signal);
         continue;
       }
+      repaired = true;
       if (request.retryMaxTokens) maxTokens = request.retryMaxTokens;
       else if (truncated && (provider.providerId === 'deepseek' || provider.contextLength >= 16000)) maxTokens = 2400;
       const issue = error.validation ? ` (${error.validation.code} ${error.validation.path})` : '';

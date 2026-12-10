@@ -258,6 +258,9 @@ function errorFromResponse(response, payload, providerId) {
   if (status === 404) {
     return new ProviderHttpError(PROVIDER_ERROR.NOT_FOUND, {...base, kind: ERROR_KIND.CLIENT});
   }
+  if (status === 402 || (status === 429 && /^(?:insufficient_quota|insufficient_balance|billing_hard_limit_reached|billing_not_active)$/i.test(String(type)))) {
+    return new ProviderHttpError(PROVIDER_ERROR.HTTP, {...base, kind: ERROR_KIND.CLIENT});
+  }
   if (status === 429) {
     return new ProviderHttpError(PROVIDER_ERROR.RATE_LIMIT, {
       ...base,

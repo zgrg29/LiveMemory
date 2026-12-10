@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "Report sources · reading only",
+    "sourceUnavailable": "Unavailable",
+    "pendingFusion": "The combined report has not been updated with the latest source results.",
+    "retryNumber": "Automatic retry {n}/{total}",
+    "retryWait": "Waiting until {time} to retry",
     "advanced": "Advanced options",
     "analyzeSource": "Analyze {source}",
     "reuseSource": "Reuse {source}",

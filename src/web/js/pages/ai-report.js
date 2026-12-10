@@ -567,8 +567,8 @@ export function renderAnalysisReport(ctx, payload, {
       node: el('section', {className: 'report', id: 'ai-report'},
         el('div', {className: 'report-head'}, el('div', {},
           el('h2', {className: 'report-title', text: t('ai.report.title')}),
-          el('div', {className: 'inline'}, chip(t('transcripts.voice'), 'accent'),
-            speech.chatResultId ? chip(t('transcripts.chat'), 'accent') : null),
+          !payload.readingSources ? el('div', {className: 'inline'}, chip(t('transcripts.voice'), 'accent'),
+            speech.chatResultId ? chip(t('transcripts.chat'), 'accent') : null) : null,
           el('p', {className: 'small tertiary', text: [
             formatDateTime(speech.createdAt, ctx.locale),
             t('transcripts.captionLanguage', {locale: localeName(t, speech.language)}),
@@ -584,7 +584,7 @@ export function renderAnalysisReport(ctx, payload, {
     el('div', {},
       el('div', {className: 'report-title-row'},
         el('h2', {className: 'report-title', text: t('ai.report.title')}),
-        payload.report && payload.session.platform === 'youtube' ? chip(t('transcripts.chat'), 'accent') : null,
+        !payload.readingSources && payload.report && payload.session.platform === 'youtube' ? chip(t('transcripts.chat'), 'accent') : null,
         chip(t('ai.report.aiBadge'), 'accent'),
         payload.complete ? chip(t('ai.job.status.complete'), 'accent') : chip(t('ai.job.status.partial'), 'warn')),
       el('p', {className: 'report-subtitle', text: payload.report

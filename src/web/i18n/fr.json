@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "Sources de lecture du rapport",
+    "sourceUnavailable": "Indisponible",
+    "pendingFusion": "Le rapport combiné ne contient pas encore les résultats les plus récents.",
+    "retryNumber": "Nouvelle tentative automatique {n}/{total}",
+    "retryWait": "En attente jusqu’à {time} avant de réessayer",
     "advanced": "Options avancées",
     "analyzeSource": "Analyser {source}",
     "reuseSource": "Réutiliser {source}",

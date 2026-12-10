@@ -282,7 +282,7 @@ export const aiPage = {
       sourcePreview,
       el('details', {}, el('summary', {text: t('transcripts.advanced')}),
         el('label', {className: 'checkbox-row'}, rerunSources, t('transcripts.rerunSelected'))),
-      el('div', {className: 'inline'}, savedChat, speechStatus));
+      el('div', {className: 'inline'}, savedChat));
     const chatSettings = el('div', {className: 'field'},
       field(t('ai.center.scopeLabel'), scopeSelect), scopeHint,
       el('div', {className: 'divider'}),
@@ -410,10 +410,29 @@ export const aiPage = {
       errorDetails);
 
     const reportHost = el('div', {className: 'report-host'});
+    const readingControls = el('div', {className: 'report-reading', hidden: true});
+    const readingHint = el('p', {className: 'small tertiary', text: t('transcripts.readingSources')});
+    const fusionHint = el('p', {className: 'small tertiary', attrs: {role: 'status'}});
+    const readingButtons = {};
+    for (const key of ['chat', 'voice']) {
+      readingButtons[key] = el('button', {type: 'button', className: 'button button--secondary',
+        text: t(`transcripts.${key}`), onClick: () => chooseReadingSource(key)});
+    }
+    readingControls.append(readingHint, el('div', {className: 'inline'},
+      readingButtons.chat, readingButtons.voice), fusionHint);
+    let readingChoice = null;
+    let readingReport = null;
+    let readingMode = null;
+    const chatHistory = el('div', {className: 'field'});
     const speechHistory = el('div');
-    const speechReports = el('details', {className: 'report-host', hidden: true},
-      el('summary', {text: t('nav.history')}), speechHistory);
-    container.append(setupCard, el('div', {style: {marginTop: '16px'}}, statusCard), reportHost, speechReports);
+    const taskHistory = el('details', {className: 'card card-body', hidden: true},
+      el('summary', {text: t('ai.jobs.title')}), chatHistory, speechHistory);
+    const speechCard = el('section', {className: 'card', hidden: true},
+      el('div', {className: 'card-head'},
+        el('div', {className: 'card-title', text: t('transcripts.voice')})),
+      el('div', {className: 'card-body'}, speechStatus));
+    container.append(el('div', {className: 'analysis-workspace'}, setupCard,
+      el('div', {className: 'analysis-tasks'}, statusCard, speechCard, taskHistory)), readingControls, reportHost);
 
     function mountContentOptions() {
       speechAnalysis = null;
@@ -427,8 +446,10 @@ export const aiPage = {
       contentOptions.hidden = session?.platform !== 'youtube' || session.simulated || session.status === 'live';
       speechStatus.replaceChildren();
       speechHistory.replaceChildren();
-      speechReports.hidden = contentOptions.hidden;
-      speechReports.open = false;
+      chatHistory.replaceChildren();
+      taskHistory.hidden = contentOptions.hidden;
+      taskHistory.open = false;
+      speechCard.hidden = contentOptions.hidden;
       if (!contentOptions.hidden) {
         speechAnalysis = speechSessions.get(session.id);
         if (!speechAnalysis) {
@@ -1334,15 +1355,55 @@ export const aiPage = {
       // A slower, older response must never append a second report after a newer
       // one (or after the user selected another broadcast).
       if (requestId !== reportEpoch || sessionId !== selectedId) return;
-      clear(reportHost);
-      reportController = null;
+      if (!report && readingReport) return;
       savedChat.hidden = !report?.report;
       syncStartGate();
+      readingReport = report;
       if (!report) return;
+      taskHistory.hidden = contentOptions.hidden && !report.jobs.length;
+      chatHistory.replaceChildren(...report.jobs.map(job => el('div', {className: 'inline'},
+        chip(t(`ai.job.status.${job.status}`), job.complete ? 'accent' : 'neutral'),
+        el('span', {className: 'small tertiary', text: formatDateTime(job.createdAt, ctx.locale)}),
+        el('span', {className: 'small tertiary', text: t('ai.jobs.batches', {
+          done: formatInteger(job.batchesImported, ctx.locale), total: formatInteger(job.batchTotal, ctx.locale)
+        })}))));
       if (reportLocale === null) {
         reportLocale = report.displayLocale ?? report.reportLocale ?? null;
       }
-      reportController = renderAnalysisReport(ctx, report, {
+      renderReadingReport();
+    }
+
+    function chooseReadingSource(key) {
+      const sources = readingReport?.readingSources;
+      if (!sources?.[key]) return;
+      const other = key === 'chat' ? 'voice' : 'chat';
+      if (readingMode === 'combined') readingChoice = other;
+      else if (readingMode !== key) readingChoice = sources.combined ? 'combined' : key;
+      else return;
+      renderReadingReport();
+    }
+
+    function renderReadingReport() {
+      const report = readingReport;
+      const sources = report.readingSources;
+      readingMode = sources?.[readingChoice] ? readingChoice
+        : sources?.combined ? 'combined' : sources?.voice ? 'voice' : 'chat';
+      readingControls.hidden = !sources;
+      fusionHint.textContent = sources?.pendingFusion ? t('transcripts.pendingFusion') : '';
+      fusionHint.hidden = !fusionHint.textContent;
+      for (const [key, button] of Object.entries(readingButtons)) {
+        const available = Boolean(sources?.[key]);
+        const pressed = available && (readingMode === key || readingMode === 'combined');
+        const label = t(`transcripts.${key}`);
+        button.disabled = !available;
+        button.textContent = available ? label : `${label} · ${t('transcripts.sourceUnavailable')}`;
+        button.setAttribute('aria-pressed', String(pressed));
+      }
+      const view = sources ? {...report,
+        speech: readingMode === 'chat' ? null : sources[readingMode],
+        readingSources: true
+      } : report;
+      reportController = renderAnalysisReport(ctx, view, {
         onAggregate: null,
         onLocaleChange: (locale) => {
           reportLocale = locale;
@@ -1353,7 +1414,7 @@ export const aiPage = {
         onOpenSettings: () => ctx.navigate('/settings'),
         translationError
       });
-      if (reportController?.node) reportHost.append(reportController.node);
+      reportHost.replaceChildren(...(reportController?.node ? [reportController.node] : []));
     }
 
     function stopTranslationPoll() {
@@ -1554,6 +1615,10 @@ export const aiPage = {
       status = null;
       mountContentOptions();
       reportLocale = null;
+      readingChoice = null;
+      readingReport = null;
+      readingControls.hidden = true;
+      clear(reportHost);
       translationError = null;
       stopTranslationPoll();
       statusEpoch += 1;

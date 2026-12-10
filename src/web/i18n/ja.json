@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "レポートの表示対象",
+    "sourceUnavailable": "利用不可",
+    "pendingFusion": "統合レポートには最新の分析結果がまだ反映されていません。",
+    "retryNumber": "自動再試行 {n}/{total}",
+    "retryWait": "{time} まで待機して再試行",
     "advanced": "詳細オプション",
     "analyzeSource": "{source}を分析",
     "reuseSource": "{source}を再利用",

@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "報告閱讀來源",
+    "sourceUnavailable": "暫不可用",
+    "pendingFusion": "綜合報告尚未納入最新來源結果。",
+    "retryNumber": "自動重試 {n}/{total}",
+    "retryWait": "等待至 {time} 重試",
     "advanced": "進階操作",
     "analyzeSource": "分析{source}",
     "reuseSource": "重用{source}",

@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "보고서 열람 소스",
+    "sourceUnavailable": "사용할 수 없음",
+    "pendingFusion": "통합 보고서에 최신 소스 결과가 아직 반영되지 않았습니다.",
+    "retryNumber": "자동 재시도 {n}/{total}",
+    "retryWait": "{time}까지 기다린 후 재시도",
     "advanced": "고급 옵션",
     "analyzeSource": "{source} 분석",
     "reuseSource": "{source} 재사용",

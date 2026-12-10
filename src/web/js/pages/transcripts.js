@@ -38,7 +38,8 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   const progress = el('div', {className: 'auto-status', attrs: {role: 'status'}});
   const badges = el('div', {className: 'inline'});
   const reports = el('div', {className: 'report'});
-  const node = el('div', {className: 'field'}, badges, progress);
+  const latest = el('div', {className: 'field'});
+  const node = el('div', {className: 'field'}, badges, progress, latest);
   let data;
   let timer;
   let stopped = false;
@@ -47,6 +48,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   let phase = '';
   let afterTransfer = null;
   let latestReport = null;
+  let latestSpeechSource = null;
 
   const running = () => acting || afterTransfer !== null || data?.transfer.job?.status === 'running'
     || data?.speech.job?.status === 'running' || data?.jobs.some(job => job.status === 'running');
@@ -77,7 +79,13 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
         progress.append(' · ', t('transcripts.analysisUsage',
           {requests: analysis.usage.requests, retries: analysis.usage.retries, merges: analysis.intermediates}));
       }
-      if (analysis.progress?.retrying) progress.append(' · ', t('transcripts.retryingOutput'));
+      const retry = analysis.progress?.retry;
+      if (retry) {
+        progress.append(' · ', t('transcripts.retryNumber', retry));
+        if (retry.at > Date.now()) progress.append(' · ', t('transcripts.retryWait', {
+          time: new Intl.DateTimeFormat(ctx.locale, {timeStyle: 'medium'}).format(retry.at)
+        }));
+      }
     }
     if (speech?.status === 'running' && speech.total) {
       progress.append(` · ${speech.completed}/${speech.total}`);
@@ -87,6 +95,24 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
   }
 
   function renderReports() {
+    const active = data?.jobs.find(job => job.status === 'running');
+    const recent = data?.jobs.find(job => job.status !== 'running');
+    const unresolved = data?.jobs.find(job => FAILED.has(job.status) && job.createdAt >= (recent?.createdAt ?? 0));
+    latest.replaceChildren();
+    if (active) latest.append(button('transcripts.cancel', () =>
+      act(() => api.post(`${path}/cancel`, {jobId: active.id}))));
+    for (const job of new Set([recent, unresolved].filter(Boolean))) {
+      const failed = FAILED.has(job.status);
+      const stage = ANALYSIS_STAGES[job.failure?.stage];
+      const code = job.failure?.code ?? 'ANALYSIS_FAILED';
+      const reason = code === 'TRANSCRIPT_OUTPUT_LIMIT' ? 'transcripts.outputLimit' : `ai.center.reason.${code}`;
+      latest.append(el('div', {className: 'inline'},
+        chip(t(`transcripts.job.${job.status}`), failed ? 'neutral' : 'accent'),
+        el('span', {className: 'small tertiary', text: formatDateTime(job.createdAt, ctx.locale)})));
+      if (failed) latest.append(el('p', {className: 'small', text:
+        [stage && t(stage, {n: job.failure?.part}), t(reason)].filter(Boolean).join(' · ')}),
+      button('transcripts.retry', () => resume(job)));
+    }
     const open = new Set([...reports.querySelectorAll('details[open]')].map(item => item.dataset.job));
     reports.replaceChildren(...(data?.jobs ?? []).map(job => {
       const failed = FAILED.has(job.status);
@@ -108,6 +134,11 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
               text: t('transcripts.savedParts', {n: job.completed, total: job.total})}) : null,
             job.usage ? el('p', {className: 'small tertiary', text: t('transcripts.analysisUsage',
               {requests: job.usage.requests, retries: job.usage.retries, merges: job.intermediates})}) : null,
+            job.usage ? el('p', {className: 'small tertiary',
+              text: t('ai.center.stats.usageSourceValue', {
+                known: Math.max(0, job.usage.requests - (job.usage.unknownUsageRequests ?? job.usage.requests)),
+                unknown: job.usage.unknownUsageRequests ?? job.usage.requests
+              })}) : null,
             failed ? el('p', {className: 'small tertiary', text: [job.id, diagnostics(job.failure ?? {})].join(' · ')}) : null,
             failed && job.recentRejection ? el('p', {className: 'small tertiary',
               text: t('transcripts.recentRejection', {diagnostic: diagnostics(job.recentRejection)})}) : null,
@@ -115,12 +146,16 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
               text: t(track?.mediaZeroUtcMs == null ? 'transcripts.alignment' : 'transcripts.verified')}) : null,
             job.status === 'running' ? button('transcripts.cancel', () =>
               act(() => api.post(`${path}/cancel`, {jobId: job.id}))) : null,
-            failed ? button(job.completed ? 'transcripts.retry' : 'common.retry', () => act(async () => {
-              if (await confirmSpeech(ctx, true, false) && !stopped) {
-                await api.post(`${path}/analyze`, {jobId: job.id});
-              }
-            })) : null)));
+            failed ? button(job.completed ? 'transcripts.retry' : 'common.retry', () => resume(job)) : null)));
     }));
+  }
+
+  function resume(job) {
+    return act(async () => {
+      if (await confirmSpeech(ctx, true, false) && !stopped) {
+        await api.post(`${path}/analyze`, {jobId: job.id});
+      }
+    });
   }
 
   function reportText(value) {
@@ -175,8 +210,9 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     if (stopped) return;
     await continuePreparation();
     if (stopped) return;
-    if (data.currentReportId !== latestReport) {
+    if (data.currentReportId !== latestReport || data.speechSourceId !== latestSpeechSource) {
       latestReport = data.currentReportId;
+      latestSpeechSource = data.speechSourceId;
       onChange(true);
     }
     renderReports();

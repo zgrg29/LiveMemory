@@ -430,12 +430,15 @@ export class TranscriptAnalysis {
       .get(id)?.digest ?? '[]');
     return (attempt, response, error) => {
       if (response) {
+        if (!response.usage) stats.unknownUsageRequests = (stats.unknownUsageRequests ?? 0) + 1;
         stats.inputTokens += response.usage?.inputTokens ?? 0;
         stats.outputTokens += response.usage?.outputTokens ?? 0;
       } else {
         stats.requests++;
-        stats.retries += attempt;
-        progress.retries += attempt;
+        if (attempt > 0) {
+          stats.retries++;
+          progress.retries++;
+        }
       }
       this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)
         ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(stats));

@@ -2690,6 +2690,11 @@
     }
   },
   "transcripts": {
+    "readingSources": "报告阅读来源",
+    "sourceUnavailable": "暂不可用",
+    "pendingFusion": "综合报告尚未纳入最新来源结果。",
+    "retryNumber": "自动重试 {n}/{total}",
+    "retryWait": "等待至 {time} 重试",
     "advanced": "高级操作",
     "analyzeSource": "分析{source}",
     "reuseSource": "复用{source}",

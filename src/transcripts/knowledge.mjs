@@ -92,8 +92,7 @@ export function currentSpeechRevision(db, sessionId) {
   `).get(sessionId);
 }
 
-export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, rerunSpeech = false}) {
-  const chatResultId = buildSessionAnalysisReport(db, sessionId, {translationInputOnly: true})?.result?.id ?? null;
+export function savedSpeechSource(db, sessionId) {
   const rows = db.prepare(`
     SELECT j.id, j.locale, j.transcript_id AS transcriptId, p.digest, t.cues_json AS cues,
       json_extract(m.digest, '$.speechSourceId') AS sourceId
@@ -104,7 +103,6 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
     WHERE j.session_id = ? AND j.mode = 'subtitle'
     ORDER BY j.created_at DESC, j.rowid DESC
   `).all(sessionId);
-  let speechSource = null;
   for (const row of rows) {
     try {
       const cues = JSON.parse(row.cues);
@@ -114,9 +112,14 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
     }
     const original = rows.find(item => item.id === row.sourceId) ??
       rows.findLast(item => item.transcriptId === row.transcriptId && item.digest === row.digest);
-    speechSource = {id: original.id, transcriptId: row.transcriptId, locale: original.locale};
-    break;
+    return {id: original.id, transcriptId: row.transcriptId, locale: original.locale};
   }
+  return null;
+}
+
+export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, rerunSpeech = false}) {
+  const chatResultId = buildSessionAnalysisReport(db, sessionId, {translationInputOnly: true})?.result?.id ?? null;
+  const speechSource = savedSpeechSource(db, sessionId);
   const current = currentSpeechRevision(db, sessionId);
   const published = current && JSON.parse(current.report);
   const analyzeChat = Boolean(chat && (rerunChat || !chatResultId));
@@ -132,8 +135,15 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
     `).get(sessionId)?.id ?? null};
 }
 
-export function speechReport(db, sessionId) {
-  const row = currentSpeechRevision(db, sessionId);
+export function speechReport(db, sessionId, {sourceId = null, voiceOnly = false} = {}) {
+  const row = sourceId ? db.prepare(`
+    SELECT j.id, j.locale, p.digest AS report, j.created_at AS createdAt,
+      t.id AS transcriptId, t.language
+    FROM transcript_jobs j
+    JOIN transcript_job_parts p ON p.job_id = j.id AND p.part = -2
+    JOIN session_transcripts t ON t.id = j.transcript_id AND t.session_id = j.session_id
+    WHERE j.session_id = ? AND j.id = ?
+  `).get(sessionId, sourceId) : currentSpeechRevision(db, sessionId);
   if (!row) return null;
   const cues = JSON.parse(db.prepare('SELECT cues_json FROM session_transcripts WHERE id = ?')
     .get(row.transcriptId).cues_json);
@@ -156,7 +166,7 @@ export function speechReport(db, sessionId) {
       };
     });
   }
-  const chat = fusion && chatKnowledge(db, chatResultId, true);
+  const chat = !voiceOnly && fusion && chatKnowledge(db, chatResultId, true);
   if (chat) {
     const candidates = fusionCandidates(report, chat);
     for (const section of sections) {
