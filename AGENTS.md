@@ -194,8 +194,8 @@ node scripts/build-windows.mjs
 
 - 只监听 `127.0.0.1`，禁止 `0.0.0.0`；动态端口，端口冲突自动顺延或使用系统分配端口。
 - 用户数据只能写入 `%LOCALAPPDATA%\LiveMemory\`（或用户显式指定的可写目录），**绝不写 `Program Files` / EXE 所在目录**。
-- **发布 EXE 的 RT_MANIFEST 必须为 `requireAdministrator`**（RC0-ADMIN-MANIFEST，2026-11-14 用户明确决定，取代 RC0 P0-5 的 `asInvoker`）：双击时由 Windows 显示标准 UAC 确认，用户同意后以管理员权限启动；不得要求用户右键“以管理员身份运行”，不得绕过或关闭 UAC，用户拒绝时由 Windows 正常取消启动。构建脚本必须显式断言最终 EXE 为 `requireAdministrator`。
-- 提权只用于按用户决定让 Windows 在双击启动时显示标准 UAC；不得因此放宽数据目录路径校验、迁移 staging/校验/回滚、删除范围限制与“不删除无关文件”的规则，也不得放宽本地 API 会话认证、Origin/Host 校验、SSE 认证与凭据保护。未来若出现新的权限需求，仍必须单独设计最小权限/受控提权，不得在现有整包提权之上再扩大权限。
+- **自 v0.21.1 起发布 EXE 的 RT_MANIFEST 必须为 `asInvoker`**。本地功能使用当前 Windows 账户及可写目录，无需强制提权。构建必须断言最终 EXE 的清单，权限失败使用现有路径与错误诊断。历史版本保留原始资产。
+- 维持数据目录路径校验、迁移 staging/校验/回滚、删除范围、本地 API 会话认证、Origin/Host 校验、SSE 认证和凭据保护。新增任何提权需求须单独设计受控权限。
 - 本地 HTTP API 必须有会话认证：除 `/api/health`、`/api/auth/status`、`/api/auth/session` 外，所有 `/api/*`（含 SSE）都要求启动器建立的随机会话 Cookie；不得添加返回 token 的端点，不得把 token 放进查询串或日志。
 - 权限失败必须解释路径、错误码与替代方案；不得把所有启动失败统一归类为权限不足。
 - **AI Provider API Key 不依赖数据目录 ACL**：生产环境写入 Windows Credential Manager（`src/platforms/shared/credential-store.mjs`），通过固定 PowerShell + 内嵌 C# P/Invoke 调用 CredWrite/CredRead/CredDelete；Key 只经 stdin 传递，PowerShell 编译器临时目录必须使用应用可写的 cache。Credential Manager 不可用时必须明确失败，不得回退为明文或伪造成功。
@@ -270,5 +270,5 @@ fix: prevent duplicate payment events
 - [ ] 若涉及新平台：`docs/PLATFORM_ADMISSION.md` 的 G0–G6 阶段证据齐备，未验证项已标「待验证」/`NOT-OBSERVED`
 - [ ] STATUS / HANDOFF / ROADMAP / 开发日志已更新
 - [ ] 已创建本地 Commit 并报告 Hash
-- [ ] 发布 EXE 的 Manifest 已验证为 `requireAdministrator`（如本轮涉及打包）
+- [ ] 发布 EXE 的 Manifest 已验证为 `asInvoker`（如本轮涉及打包）
 - [ ] 提权未放宽认证、Origin/Host 校验、SSE 认证、凭据保护与数据完整性规则

@@ -50,9 +50,9 @@
 - [ ] `node --test --test-isolation=none "tests/unit/*.test.mjs" "tests/integration/*.test.mjs"`
       全通过；记录真实的 unit / integration 数量与耗时。
 - [ ] 本次改动的专项测试通过；未删除或弱化断言。
-- [ ] `node scripts/build-windows.mjs` 成功，构建脚本断言最终 EXE
-      `RT_MANIFEST = requireAdministrator`。
-- [ ] 构建元数据 `build/build-info.json` 与 `build/manifest.json` 的 `version`、`commit`、
+- [ ] `node scripts/build-windows.mjs --release` 成功，构建脚本断言最终 EXE
+      `RT_MANIFEST = asInvoker`，并验证最终文件中的 SEA 载荷。
+- [ ] 构建元数据 `build-provenance.json` 的 `version`、`commit`、
       `buildId`、`assetHash` 与目标提交一致。
 
 ### 3.2 平台与数据
@@ -86,10 +86,10 @@
 
 ### 3.5 Windows 人工项
 
-以下项目不能由非交互自动化代替，发布前必须如实记录为“待人工确认”或由用户确认：
+保持 Defender 实时及云端保护、SmartScreen 和浏览器保护开启，使用干净 Windows 标准账户。在往 Latest 推广前，[核对](SECURITY_AUDIT_V021.md) 候选的公开 GitHub 下载和原始文件运行记录。任何拦截或关键验收缺失均保留候选状态。
 
-- [ ] 真实双击 EXE，UAC 选择“是”后正常启动。
-- [ ] UAC 选择“否”由 Windows 取消启动。
+- [ ] Chrome 和 Edge 实际完成 GitHub 下载，记录浏览器版本、告警、Windows 文件来源标记及下载哈希。
+- [ ] 以标准账户真实双击原始 EXE，记录 UAC、SmartScreen、Defender 及云端判定，保留检测名称、引擎与定义版本。
 - [ ] 干净 Windows 环境（无 Node、无开发环境）首次运行。
 - [ ] Windows Defender / SmartScreen 的实际提示行为。
 - [ ] 真实浏览器自动打开与 Ctrl+C 优雅退出。
@@ -99,16 +99,15 @@
 ## 4. 构建
 
 ```bat
-node scripts/build-windows.mjs
+node scripts/build-windows.mjs --release
 ```
 
-产物位于 `dist/`：
+产物位于新的 `dist/release-vX.Y.Z/`：
 
 ```text
 dist/
 ├── LiveMemory.exe
-├── README.md
-├── LICENSE
+├── build-provenance.json
 └── SHA256SUMS.txt
 ```
 
@@ -116,6 +115,9 @@ dist/
   `RELEASE_HISTORY.md` 使用。
 - `SHA256SUMS.txt` 必须覆盖实际发布的 EXE；校验文件本身的大小与 SHA-256 也记录下来。
 - 不要把 `dist/`、`build/`、测试数据、数据库或凭据提交到 Git。
+- 正式构建需要干净的已提交工作区与固定摘要的 Whisper 文件。使用 `LIVEMEMORY_WHISPER_ASSETS` 指定语音资产目录。离线构建可用 `LIVEMEMORY_NODE_EXE` 和 `LIVEMEMORY_POSTJECT_TGZ` 提供官方文件，固定摘要校验仍执行。构建从同一提交归档取源码、使用提交时间与独立 staging。需要字节级复现时，在另一新目录重复构建并核对摘要。
+- 用来源清单所记 Node 运行全量回归，并运行 `scripts/verify-exe.mjs` 与 `scripts/verify-transcripts-exe.mjs` 指向候选。以供应商公告核对 Node、Whisper、yt-dlp 及构建工具，审查运行时可达性。报告应区分固定摘要、上游签名和本机安全扫描的结果。
+- 公开开源项目可评估 SignPath Foundation 免费签名。资格、CI 来源、签名审批与项目声明以其条款为准。Azure Artifact Signing 可作为有预算和符合身份验证条件时的选项。代码签名之外仍需完成下载检测。 [SignPath 条件](https://signpath.org/terms) · [Microsoft 代码签名选项](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options)
 
 ## 5. 发布资产
 
@@ -123,6 +125,7 @@ dist/
 
 - `LiveMemory.exe`（裸 EXE；Windows 10/11 x64）
 - `SHA256SUMS.txt`
+- `build-provenance.json`
 
 早期版本曾使用 `LiveMemory-vX.Y.Z-windows-x64.zip`（内含 EXE、README、LICENSE、
 RELEASE_NOTES、SHA256SUMS）。是否重新启用压缩包由用户决定；不要在没有授权的情况下改变

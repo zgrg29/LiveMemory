@@ -1,5 +1,9 @@
 # 交接文档（HANDOFF）
 
+## 2026-12-11 · v0.21.1 安全候选
+
+Windows 构建切换 Node 24.24.0 和 asInvoker。旧版原件及正式数据留存。后续使用无排除项的干净 Windows 测试最终字节，并按引擎报告判断是否发起误报复核。
+
 ## 2026-12-10 · v0.21.0 正式发布
 
 正式版 Build `679b40d6e74e` 来自 Tag 对应源码 `a692b1c`，GitHub Release `476641267` 已设为 Latest。两个公开资产重新下载核验通过。本地正式 EXE 位于 `dist/release-v0.21.0/LiveMemory.exe`。旧 EXE 及正式数据未被替换。后续工作见 [路线图](ROADMAP.md)。

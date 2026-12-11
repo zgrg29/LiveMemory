@@ -1,4 +1,5 @@
-import {mkdir, readFile, writeFile, readdir, copyFile, stat} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, writeFile, copyFile, stat} from 'node:fs/promises';
+import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
@@ -6,8 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {APP_VERSION} from '../src/shared/app-info.mjs';
 import {WHISPER_FILES} from '../src/transcripts/whisper-assets.mjs';
-import {readGitCommit} from '../src/shared/build-info.mjs';
-import {manifestLevel, setManifestLevel} from './pe-manifest.mjs';
+import {manifestLevel, setManifestLevel, setVersionInfo} from './pe-manifest.mjs';
 
 /**
  * Build LiveMemory.exe with Node's Single Executable Application support.
@@ -22,57 +22,80 @@ import {manifestLevel, setManifestLevel} from './pe-manifest.mjs';
  */
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
+if (JSON.parse(await readFile('package.json', 'utf8')).version !== APP_VERSION) {
+  throw new Error('Application and package versions disagree');
+}
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {
   throw new Error('Building LiveMemory.exe requires Windows x64 Node.js');
 }
 
 await mkdir('build', {recursive: true});
-await mkdir('dist', {recursive: true});
+const staging = await mkdtemp(path.resolve('build', 'windows-'));
+const formal = process.argv.includes('--release');
+const git = args => execFileSync('git', args, {encoding: 'utf8'}).trimEnd();
+const commit = git(['rev-parse', 'HEAD']);
+if (formal && git(['status', '--porcelain', '--untracked-files=all'])) {
+  throw new Error('Release builds require a clean, committed checkout');
+}
+const speechSource = process.env.LIVEMEMORY_WHISPER_ASSETS;
+if (formal && !speechSource) throw new Error('Release builds require verified Whisper assets');
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const nodeVersion = '24.24.0';
+const nodeUrl = `https://nodejs.org/dist/v${nodeVersion}/win-x64/node.exe`;
+const nodeHash = '48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fcefcb38e';
+async function pinnedInput({file, url, sha256}) {
+  let bytes;
+  if (file) {
+    bytes = await readFile(file);
+  } else {
+    const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(120000)});
+    if (!response.ok) throw new Error(`Download failed (${response.status}): ${url}`);
+    bytes = Buffer.from(await response.arrayBuffer());
+  }
+  if (hash(bytes) !== sha256) throw new Error(`SHA-256 mismatch: ${url}`);
+  return bytes;
+}
+const runtime = path.join(staging, 'node.exe');
+await writeFile(runtime, await pinnedInput({
+  file: process.env.LIVEMEMORY_NODE_EXE, url: nodeUrl, sha256: nodeHash
+}), {flag: 'wx'});
 
 // postject is a build-only tool; pin the archive checksum from the reference
 // project so a compromised registry response cannot inject code into the build.
-const archive = path.join('build', 'postject.tgz');
+const archive = path.join(staging, 'postject.tgz');
 const POSTJECT_URL = 'https://registry.npmjs.org/postject/-/postject-1.0.0-alpha.6.tgz';
 const POSTJECT_SHA256 = 'd1447b53e87d49ddaf7fb3350c870afafa72760eca47f6d5cce4cefd537e7d92';
 
-let tarball;
-try {
-  tarball = await readFile(archive);
-} catch {
-  const response = await fetch(POSTJECT_URL);
-  if (!response.ok) throw new Error(`postject download failed: ${response.status}`);
-  tarball = Buffer.from(await response.arrayBuffer());
-}
-if (createHash('sha256').update(tarball).digest('hex') !== POSTJECT_SHA256) {
-  throw new Error('postject checksum mismatch — refusing to build');
-}
-await writeFile(archive, tarball);
-// stdio must be inherited: the build environment forbids piped child process
-// stdio, and tar needs no captured output here.
-execFileSync('tar', ['-xf', archive, '-C', 'build'], {stdio: 'inherit'});
+await writeFile(archive, await pinnedInput({
+  file: process.env.LIVEMEMORY_POSTJECT_TGZ, url: POSTJECT_URL, sha256: POSTJECT_SHA256
+}), {flag: 'wx'});
+const tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
+execFileSync(tar,
+  ['-xf', archive, '-C', staging], {stdio: 'inherit'});
 
-const files = [];
-async function walk(directory) {
-  for (const entry of await readdir(directory, {withFileTypes: true})) {
-    const file = `${directory}/${entry.name}`;
-    if (entry.isDirectory()) await walk(file);
-    else if (!entry.name.endsWith('.log')) files.push(file);
-  }
-}
-await walk('src');
-const speechSource = process.env.LIVEMEMORY_WHISPER_ASSETS;
+const files = git(['ls-files', '-z', '--', 'src']).split('\0').filter(Boolean);
 const assetSources = new Map();
+let inputs = root;
+if (formal) {
+  inputs = path.join(staging, 'source');
+  await mkdir(inputs);
+  const sourceArchive = path.join(staging, 'source.tar');
+  git(['archive', '--format=tar', `--output=${sourceArchive}`, commit, 'src', 'scripts/sea-bootstrap.cjs', 'THIRD_PARTY_NOTICES.md']);
+  execFileSync(tar, ['-xf', sourceArchive, '-C', inputs], {stdio: 'inherit'});
+}
 if (speechSource) {
   for (const [name, expected] of Object.entries(WHISPER_FILES)) {
     const logical = `speech-assets/${name}`;
     const source = path.resolve(speechSource, name);
     const bytes = await readFile(source);
     if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error(`Invalid speech asset: ${name}`);
-    assetSources.set(logical, source);
+    const snapshot = path.join(staging, name);
+    await writeFile(snapshot, bytes, {flag: 'wx'});
+    assetSources.set(logical, snapshot);
     files.push(logical);
   }
-  assetSources.set('speech-assets/THIRD_PARTY_NOTICES.md', path.resolve('THIRD_PARTY_NOTICES.md'));
+  assetSources.set('speech-assets/THIRD_PARTY_NOTICES.md', path.join(inputs, 'THIRD_PARTY_NOTICES.md'));
   files.push('speech-assets/THIRD_PARTY_NOTICES.md');
 }
 files.sort();
@@ -162,29 +185,28 @@ for (const required of REQUIRED_MODULES) {
 
 const fileHashes = {};
 const bootstrapFile = 'scripts/sea-bootstrap.cjs';
-const bootstrapData = await readFile(bootstrapFile);
+const bootstrapData = await readFile(path.join(inputs, bootstrapFile));
 const bootstrapHash = createHash('sha256')
   .update(bootstrapFile)
   .update(bootstrapData)
   .digest('hex');
 const sourceHash = createHash('sha256');
 for (const file of files) {
-  const data = await readFile(assetSources.get(file) ?? file);
+  const data = await readFile(assetSources.get(file) ?? path.join(inputs, file));
   fileHashes[file] = createHash('sha256').update(data).digest('hex');
   sourceHash.update(file).update(data);
 }
 sourceHash.update(bootstrapFile).update(bootstrapData);
 const sourceDigest = sourceHash.digest('hex');
 const assetHash = sourceDigest.slice(0, 20);
-const commit = readGitCommit(root);
-const shortCommit = commit ? commit.slice(0, 7) : null;
-const builtAt = new Date().toISOString();
+const shortCommit = commit.slice(0, 7);
+const builtAt = new Date(git(['show', '-s', '--format=%cI', commit])).toISOString();
 /**
  * The build identity is the content hash, not the commit prefix: a later docs
  * commit must not make an existing binary look like a different build. The Git
  * commit is still recorded separately for traceability.
  */
-const buildId = sourceDigest.slice(0, 12);
+const buildId = hash(`${sourceDigest}:${nodeHash}:${POSTJECT_SHA256}`).slice(0, 12);
 const buildInfo = {
   version: APP_VERSION,
   commit,
@@ -194,20 +216,21 @@ const buildInfo = {
   bootstrapHash,
   assetHash,
   buildId,
-  node: process.versions.node,
+  node: nodeVersion,
   files: files.length + 1,
   requiredModules: REQUIRED_MODULES
 };
-await writeFile('build/build-info.json', `${JSON.stringify(buildInfo, null, 2)}\n`);
+const infoFile = path.join(staging, 'build-info.json');
+await writeFile(infoFile, `${JSON.stringify(buildInfo, null, 2)}\n`);
 fileHashes['build-info.json'] = createHash('sha256')
-  .update(await readFile('build/build-info.json'))
+  .update(await readFile(infoFile))
   .digest('hex');
 files.push('build-info.json');
 
 const assets = {};
 for (const file of files) {
   if (file === 'build-info.json') continue;
-  assets[file] = assetSources.get(file) ?? path.resolve(file);
+  assets[file] = assetSources.get(file) ?? path.join(inputs, file);
 }
 const manifest = {
   version: APP_VERSION,
@@ -226,39 +249,30 @@ const manifest = {
     requiredModules: REQUIRED_MODULES
   }
 };
-await writeFile('build/manifest.json', JSON.stringify(manifest));
-assets['manifest'] = path.resolve('build/manifest.json');
-assets['build-info.json'] = path.resolve('build/build-info.json');
-
-await writeFile('build/sea-config.json', JSON.stringify({
-  main: 'scripts/sea-bootstrap.cjs',
-  output: 'build/sea.blob',
+assets['manifest'] = path.join(staging, 'manifest.json');
+await writeFile(assets['manifest'], JSON.stringify(manifest));
+assets['build-info.json'] = infoFile;
+const config = path.join(staging, 'sea-config.json');
+const blob = path.join(staging, 'sea.blob');
+await writeFile(config, JSON.stringify({
+  main: bootstrapFile,
+  output: blob,
   disableExperimentalSEAWarning: true,
   useSnapshot: false,
   useCodeCache: false,
   assets
 }));
 
-execFileSync(process.execPath, ['--experimental-sea-config', 'build/sea-config.json'], {stdio: 'inherit'});
-
-const binary = await readFile(process.execPath);
-
-// A test-only build can be produced from the same sources with an asInvoker
-// manifest, because Application Control refuses a binary that was re-patched
-// after the build. The shipped EXE always stays requireAdministrator.
-const asInvoker = process.argv.includes('--as-invoker');
-// A versioned output can be built while the user's previous EXE is running.
-const exe = process.env.LIVEMEMORY_BUILD_OUTPUT || (asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
-await mkdir(path.dirname(exe), {recursive: true});
-const manifestTarget = asInvoker ? 'asInvoker' : 'requireAdministrator';
-
-// RC0-ADMIN-MANIFEST: the user explicitly chose to restore automatic UAC
-// elevation because the packaged EXE failed on their PC during Bootstrap
-// ("No writable application folder"). Windows itself presents the UAC prompt for
-// a requireAdministrator image; the program does not bypass or disable UAC, and
-// denying the prompt simply cancels the launch. Patch before and verify after
-// postject injection so a build can never silently ship the wrong level.
+const env = {...process.env, NODE_OPTIONS: '', NODE_PATH: ''};
+execFileSync(runtime, ['--experimental-sea-config', config], {cwd: inputs, stdio: 'inherit', env});
+const binary = await readFile(runtime);
+if (hash(binary) !== nodeHash) throw new Error('Node runtime changed during the build');
+const output = process.env.LIVEMEMORY_BUILD_OUTPUT ||
+  (formal ? `dist/release-v${APP_VERSION}/LiveMemory.exe` : 'dist/LiveMemory.exe');
+const exe = path.join(staging, 'LiveMemory.exe');
+const manifestTarget = 'asInvoker';
 setManifestLevel(binary, manifestTarget);
+setVersionInfo(binary, APP_VERSION);
 if (manifestLevel(binary) !== manifestTarget) {
   throw new Error(`failed to apply ${manifestTarget} manifest`);
 }
@@ -281,17 +295,16 @@ const unsigned = certificateOffset && certificateOffset + certificateSize === bi
   : binary;
 await writeFile(exe, unsigned);
 
-const {inject} = createRequire(import.meta.url)('../build/package/dist/api.js');
-await inject(exe, 'NODE_SEA_BLOB', await readFile('build/sea.blob'), {
+const {inject} = createRequire(import.meta.url)(path.join(staging, 'package', 'dist', 'api.js'));
+const payload = await readFile(blob);
+await inject(exe, 'NODE_SEA_BLOB', payload, {
   sentinelFuse: 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
 });
-
-await copyFile('LICENSE', 'dist/LICENSE');
-await copyFile('README.md', 'dist/README.md');
 
 const {size} = await stat(exe);
 const exeBytes = await readFile(exe);
 const sha256 = createHash('sha256').update(exeBytes).digest('hex');
+if (!exeBytes.includes(payload)) throw new Error('Final executable is missing the exact SEA payload');
 /**
  * Prove the injected blob actually carries this build, not just that the build
  * script ran. The manifest and the required module names are plain strings in
@@ -322,7 +335,36 @@ for (const needle of [
 if (manifestLevel(exeBytes) !== manifestTarget) {
   throw new Error(`final EXE manifest is not ${manifestTarget}`);
 }
-console.log(`Built ${exe}`);
+const outputDir = path.dirname(output);
+if (formal) {
+  if (path.basename(output) !== 'LiveMemory.exe') throw new Error('Release asset must be named LiveMemory.exe');
+  await mkdir(path.dirname(outputDir), {recursive: true});
+  await mkdir(outputDir);
+} else {
+  await mkdir(outputDir, {recursive: true});
+}
+await copyFile(exe, output, formal ? constants.COPYFILE_EXCL : 0);
+await copyFile(infoFile, 'build/build-info.json');
+if (formal) {
+  await writeFile(path.join(outputDir, 'SHA256SUMS.txt'), `${sha256}  LiveMemory.exe\n`, {flag: 'wx'});
+  await writeFile(path.join(outputDir, 'build-provenance.json'), JSON.stringify({
+    ...buildInfo,
+    product: 'LiveMemory',
+    manifest: manifestTarget,
+    executable: {size, sha256},
+    tooling: {
+      node: {version: nodeVersion, url: nodeUrl, sha256: nodeHash},
+      postject: {version: '1.0.0-alpha.6', url: POSTJECT_URL, sha256: POSTJECT_SHA256},
+      buildHost: {platform: process.platform, architecture: process.arch, node: process.versions.node}
+    },
+    dependencies: {
+      whisper: {version: '1.8.3', url: 'https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3', files: WHISPER_FILES,
+        modelRevision: '5359861c739e955e79d9a303bcbc70fb988958b1'}
+    },
+    assetHashes: fileHashes
+  }, null, 2) + '\n', {flag: 'wx'});
+}
+console.log(`Built ${output}`);
 console.log(`  size:    ${(size / 1024 / 1024).toFixed(1)} MB`);
 console.log(`  sha256:  ${sha256}`);
 console.log(`  buildId: ${buildId}`);

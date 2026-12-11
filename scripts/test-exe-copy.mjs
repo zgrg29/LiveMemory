@@ -47,6 +47,11 @@ function assertEmbeddedBuildId(bytes, expected, label) {
 export function prepareTestExe({source, target}) {
   const bytes = readFileSync(source);
   const shipped = manifestLevel(bytes);
+  if (shipped === 'asInvoker') {
+    mkdirSync(dirname(target), {recursive: true});
+    copyFileSync(source, target);
+    return target;
+  }
   if (shipped !== 'requireAdministrator') {
     throw new Error(`expected a requireAdministrator release EXE, got ${shipped}`);
   }

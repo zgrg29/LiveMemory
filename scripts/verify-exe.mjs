@@ -23,13 +23,10 @@ import {prepareTestExe} from './test-exe-copy.mjs';
  *
  * Usage: node scripts/verify-exe.mjs [path\to\LiveMemory.exe]
  *
- * RC0-ADMIN-MANIFEST: the shipped EXE is requireAdministrator, so Windows shows
- * the standard UAC prompt on double-click. An automated session cannot accept
- * that prompt, so the functional scenarios launch a test-only asInvoker copy of
- * the same binary (never the shipped file). Every launched server writes its
+ * Functional scenarios run a byte-identical copy of the asInvoker release in
+ * an isolated directory. Every launched server writes its
  * one-time browser URL to a temporary bootstrap file; the script exchanges it for
  * a session cookie before calling protected APIs, the same path the browser uses.
- * Real UAC acceptance remains a manual user check.
  */
 
 const distExe = resolve(process.argv[2] ?? 'dist/LiveMemory.exe');
@@ -52,10 +49,11 @@ function record(name, passed, details = []) {
   for (const line of details) log(`      ${line}`);
 }
 
-const distManifest = manifestLevel(readFileSync(distExe));
-record('shipped EXE requests administrator rights (requireAdministrator, UAC prompt)', distManifest === 'requireAdministrator', [
+const releaseBytes = readFileSync(distExe);
+const distManifest = manifestLevel(releaseBytes);
+record('release EXE uses asInvoker and the test copy is byte-identical', distManifest === 'asInvoker' && releaseBytes.equals(readFileSync(exe)), [
   `manifest level: ${distManifest}`,
-  `functional scenarios use a test-only asInvoker copy: ${exe}`
+  `isolated test copy: ${exe}`
 ]);
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));

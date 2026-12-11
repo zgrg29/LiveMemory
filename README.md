@@ -87,7 +87,7 @@ Direct links for the latest release:
 - [Download LiveMemory.exe](https://github.com/zgrg29/LiveMemory/releases/latest/download/LiveMemory.exe)
 - [Download SHA256SUMS.txt](https://github.com/zgrg29/LiveMemory/releases/latest/download/SHA256SUMS.txt)
 
-**Windows UAC.** The published EXE is built with `requireAdministrator`, so Windows shows a standard UAC prompt when you double-click it. Choose **Yes** to start; choosing **No** cancels the launch. You do **not** need to right-click and choose "Run as administrator", and LiveMemory does not bypass or disable UAC. User data is still stored in your normal user profile, not in `Program Files`.
+**Windows permissions.** v0.21.0 requests administrator rights through standard UAC. Starting with v0.21.1, LiveMemory uses the current Windows account. Before upgrading from a release run under another administrator account, check the existing data directory and use an app backup to transfer it if needed. Credential Manager entries belong to the account that saved them.
 
 **SmartScreen.** The EXE is not code-signed, so Windows may show "Unknown publisher". You can verify the SHA-256 against `SHA256SUMS.txt` and then choose **More info → Run anyway**.
 
@@ -134,7 +134,7 @@ Direct links for the latest release:
 
 
 **Do I need administrator rights?**
-The published EXE requests administrator rights through the standard Windows UAC prompt. Accept it to launch. The app does not require you to disable UAC or run it with a special shortcut.
+v0.21.1 and later run with the current Windows account. v0.21.0 and older builds with an administrator manifest still show the Windows UAC prompt.
 
 **Windows says "Unknown publisher". Is that normal?**
 Yes — the EXE is not code-signed. Verify the SHA-256 from `SHA256SUMS.txt` if you want extra assurance.
@@ -295,7 +295,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 - [下载 LiveMemory.exe](https://github.com/zgrg29/LiveMemory/releases/latest/download/LiveMemory.exe)
 - [下载 SHA256SUMS.txt](https://github.com/zgrg29/LiveMemory/releases/latest/download/SHA256SUMS.txt)
 
-**Windows UAC 提示。** 发布版 EXE 使用 `requireAdministrator` 清单，双击时 Windows 会显示标准 UAC 确认。选择**“是”**即可启动；选择“否”会取消启动。无需右键选择“以管理员身份运行”，LiveMemory 也不会绕过或关闭 UAC。用户数据仍然保存在你的用户目录，不会写入 `Program Files`。
+**Windows 权限。** v0.21.0 会通过 Windows 标准 UAC 请求管理员权限。从 v0.21.1 起，LiveMemory 使用当前账户权限。若旧版曾用另一管理员账户运行，请先确认旧数据目录，必要时通过应用备份迁移。凭据管理器中的密钥仍属于保存它的账户。
 
 **SmartScreen 提示。** EXE 未做代码签名，Windows 可能显示“未知发布者”。可以先对照 `SHA256SUMS.txt` 校验 SHA-256，再选择**“更多信息 → 仍要运行”**。
 
@@ -339,7 +339,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 ### 常见问题
 
 **需要管理员权限吗？**
-发布版 EXE 会通过 Windows 标准 UAC 请求管理员权限。选择“是”即可启动。不需要关闭 UAC，也不需要特殊的快捷方式。
+v0.21.1 及更高版本以当前 Windows 账户启动。v0.21.0 等使用管理员清单的旧版本仍会显示标准 UAC 提示。
 
 **Windows 提示“未知发布者”，正常吗？**
 正常。EXE 未做代码签名。如需确认，可对照 `SHA256SUMS.txt` 校验 SHA-256。
@@ -500,7 +500,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 - [LiveMemory.exe をダウンロード](https://github.com/zgrg29/LiveMemory/releases/latest/download/LiveMemory.exe)
 - [SHA256SUMS.txt をダウンロード](https://github.com/zgrg29/LiveMemory/releases/latest/download/SHA256SUMS.txt)
 
-**Windows UAC の確認。** 公開 EXE は `requireAdministrator` でビルドされているため、ダブルクリック時に Windows の標準 UAC 確認が表示されます。**「はい」**を選ぶと起動し、「いいえ」を選ぶと起動がキャンセルされます。右クリックから「管理者として実行」を選ぶ必要はなく、LiveMemory が UAC を回避・無効化することもありません。ユーザーデータは通常のユーザーフォルダーに保存され、`Program Files` には書き込みません。
+**Windows の権限。** v0.21.0 では標準の UAC で管理者権限を要求します。v0.21.1 以降は現在の Windows アカウントで起動します。旧版を別の管理者アカウントで起動していた場合は、更新前にデータフォルダーを確認し、必要に応じてバックアップから移行してください。資格情報は保存したアカウントに属します。
 
 **SmartScreen の警告。** EXE はコード署名されていないため、「不明な発行元」と表示されることがあります。`SHA256SUMS.txt` で SHA-256 を確認したうえで、**「詳細情報」→「実行」**を選べます。
 
@@ -544,7 +544,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 ### よくある質問
 
 **管理者権限は必要ですか？**
-公開 EXE は Windows の標準 UAC で管理者権限を要求します。「はい」を選べば起動します。UAC を無効化したり、特別なショートカットを使う必要はありません。
+v0.21.1 以降は現在の Windows アカウントで起動します。v0.21.0 など管理者用マニフェストを持つ旧版では標準の UAC が表示されます。
 
 **「不明な発行元」と表示されるのは正常ですか？**
 はい。EXE はコード署名されていません。必要に応じて `SHA256SUMS.txt` で SHA-256 を確認してください。

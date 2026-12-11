@@ -67,6 +67,51 @@ function resourceEntries(buffer, pe, directoryRva) {
   return entries;
 }
 
+export function setVersionInfo(buffer, version) {
+  const pe = peSections(buffer);
+  const type = resourceEntries(buffer, pe, pe.resourceRva).find(entry => !entry.isString && entry.name === 16);
+  if (!type?.isDirectory) throw new Error('PE has no RT_VERSION resource');
+  const names = resourceEntries(buffer, pe, pe.resourceRva + type.child);
+  if (names.length !== 1 || !names[0].isDirectory) throw new Error('Unexpected version resource names');
+  const languages = resourceEntries(buffer, pe, pe.resourceRva + names[0].child);
+  if (languages.length !== 1 || languages[0].isDirectory) throw new Error('Unexpected version resource languages');
+  const entry = rvaToOffset(pe, pe.resourceRva) + languages[0].child;
+  const offset = rvaToOffset(pe, buffer.readUInt32LE(entry));
+  const capacity = buffer.readUInt32LE(entry + 4);
+  const align = bytes => Buffer.concat([bytes, Buffer.alloc((4 - bytes.length % 4) % 4)]);
+  function block(key, value, children = [], type = 0) {
+    const header = align(Buffer.concat([Buffer.alloc(6), Buffer.from(key + '\0', 'utf16le')]));
+    const bytes = Buffer.concat([header, align(value), ...children]);
+    bytes.writeUInt16LE(bytes.length, 0);
+    bytes.writeUInt16LE(type ? value.length / 2 : value.length, 2);
+    bytes.writeUInt16LE(type, 4);
+    return bytes;
+  }
+  const [major, minor, patch] = version.split(/[.-]/).map(Number);
+  const fixed = Buffer.alloc(52);
+  [0xfeef04bd, 0x10000, major * 65536 + minor, patch * 65536,
+    major * 65536 + minor, patch * 65536, 0x3f, 0, 0x40004, 1].forEach(
+    (value, index) => fixed.writeUInt32LE(value, index * 4)
+  );
+  const strings = Object.entries({
+    CompanyName: 'LiveMemory',
+    FileDescription: 'LiveMemory livestream memory',
+    FileVersion: version,
+    OriginalFilename: 'LiveMemory.exe',
+    ProductName: 'LiveMemory',
+    ProductVersion: version
+  }).map(([key, value]) => block(key, Buffer.from(value + '\0', 'utf16le'), [], 1));
+  const translation = Buffer.from([0x09, 0x04, 0xb0, 0x04]);
+  const resource = block('VS_VERSION_INFO', fixed, [
+    block('StringFileInfo', Buffer.alloc(0), [block('040904b0', Buffer.alloc(0), strings, 1)], 1),
+    block('VarFileInfo', Buffer.alloc(0), [block('Translation', translation)], 1)
+  ]);
+  if (resource.length > capacity) throw new Error('LiveMemory VERSIONINFO exceeds the upstream resource size');
+  buffer.fill(0, offset, offset + capacity);
+  resource.copy(buffer, offset);
+  buffer.writeUInt32LE(resource.length, entry + 4);
+}
+
 /** @returns {{text:string,dataOffset:number,dataEntryOffset:number,capacity:number,sectionEnd:number}} */
 export function readManifest(buffer) {
   const pe = peSections(buffer);

@@ -4,11 +4,11 @@
 
 ## 1. 交付形态
 
-- 单一可执行文件 `LiveMemory.exe`（当前构建约 92.3 MB）。
+- 单一可执行文件 `LiveMemory.exe`，包含 Node.js 与正式构建的 Whisper 语音组件。
 - 用户无需安装 Python、Node.js、npm、数据库或任何开发依赖。
-- 双击运行，PE RT_MANIFEST 为 **`requireAdministrator`**：由 Windows 显示标准 UAC 确认，用户同意后以管理员权限显示命令行窗口并打开默认浏览器控制台（RC0-ADMIN-MANIFEST，2026-11-14；用户明确决定取代 RC0 P0-5 的 `asInvoker`）。
+- 从 v0.21.1 起，PE RT_MANIFEST 为 `asInvoker`，双击使用当前用户权限。v0.21.0 及此前采用旧清单的资产仍会请求 UAC。
 - 安装目录可以只读；用户数据仍写入 `%LOCALAPPDATA%\LiveMemory\`（或显式指定的可写目录）。
-- 开发模式仍以当前用户权限运行；打包 EXE 因 Manifest 请求管理员权限，但**没有**额外的“必须管理员”运行时检查，也没有 `LIVE_MEMORY_SKIP_ADMIN_CHECK` 生产绕过。UAC 由 Windows 负责，拒绝即取消启动。
+- 环回 HTTP、当前账户 Credential Manager、SQLite 及本地解压使用用户级权限。升级前在旧实例确认数据目录及账号。旧版若使用另一个管理员账户，其私有数据库和凭据仍按 Windows SID 隔离。
 
 ## 2. 启动流程（实现位置：`src/launcher/launcher.mjs`）
 
@@ -144,7 +144,7 @@
 
 ## 5. 权限
 
-- 打包 EXE 的 Manifest 为 `requireAdministrator`（RC0-ADMIN-MANIFEST）：双击时 Windows 显示标准 UAC 确认，同意后以管理员权限运行；拒绝则 Windows 取消启动，程序不额外设计绕过机制。
+- v0.21.1 的发布清单为 `asInvoker`，权限失败由启动器按路径报告。
 - 提权**不放宽**任何安全或数据规则：本地 API 仍要求会话 Cookie，Origin/Host/SSE 校验、API Key 与凭据保护、数据目录校验、迁移 staging/回滚、删除范围与备份/恢复完整性检查全部保持不变。管理员权限不是 API 的授权边界。
 - 历史上 UAC 可能把 `requireAdministrator` 进程切换到另一个管理员账号；应用保留“扫描本地用户配置、恰好一个现有数据库才使用，多个则拒绝猜测”的保守逻辑，避免旧数据被误判为新库。这也是本轮用户遇到 Bootstrap 失败后选择恢复提权的直接原因。
 - 不写注册表、不写 `Program Files`、不写 EXE 所在目录。
@@ -190,7 +190,7 @@
 - 恢复：先完整验证，再冻结写入、停止采集与 AI、关闭数据库、保存 `backups/pre-restore-*.db`，然后在 `runtime/restore-*` 暂存、迁移、校验，最后在同一卷内两次原子改名。成功后 `buildRuntime()` 重新打开新库；失败自动回滚。
 - `runtime/restore-journal.json` 是崩溃恢复协议：下一次启动在打开数据库之前根据阶段与文件 SHA-256 回滚或提交。Windows 关闭命令窗口/强制结束进程后不会留下“半套数据”。
 - 恢复期间所有其他写 API 返回 503；未认证请求仍为 401；job 进度端点可读。恢复成功不要求重启 EXE，但界面会强制重新加载控制台。
-- 备份业务本身不需要额外提权：备份目录、临时文件、`VACUUM INTO`、原生文件对话框、恢复改名都在当前用户可写目录内完成。但正式 EXE 按 Manifest 为 `requireAdministrator` 启动，用户必须先同意 Windows 的 UAC 提示才能进入程序。恢复后 `secrets/` 为空，需要用户重新登录 Bilibili/填写 API Key。
+- 备份业务本身不需要额外提权：备份目录、临时文件、`VACUUM INTO`、原生文件对话框、恢复改名都在当前用户可写目录内完成。恢复后 `secrets/` 为空，需要用户重新登录 Bilibili/填写 API Key。
 
 ## 6. 单实例与重复启动
 
@@ -230,7 +230,7 @@ Node SEA（Single Executable Application）+ postject 注入。
 
 1. 校验 Windows x64。
 2. 下载 postject 固定版本 tarball，校验 SHA-256 后解压（构建期依赖，不进入产品）。
-3. 读取官方 node.exe 的 PE `RT_MANIFEST`，显式把 `requestedExecutionLevel` 归一为 `requireAdministrator`，更新资源 data-entry size；新 Manifest 必须能放入 `.rsrc` 的现有 padding（容量不足时构建直接失败，不写坏二进制）。postject 注入后再次读取最终 EXE 并断言 `requireAdministrator`。
+3. 固定并验证官方 Windows x64 Node 输入摘要。注入前写入产品版本资源及 `asInvoker`，注入后验证最终清单。正式构建从 Git 提交归档取源码，将来源清单与 SHA-256 输出到版本化目录。
 4. 遍历 `src/`，生成 `manifest.json`（文件列表 + 内容哈希 + 版本）。
 5. 生成 `sea-config.json`（assets + bootstrap），运行 `node --experimental-sea-config` 生成 blob。
 6. 复制当前 `node.exe`，将 PE Subsystem 改为 `IMAGE_SUBSYSTEM_WINDOWS_CUI`（3，可见控制台）。

@@ -434,20 +434,17 @@ function showErrorDialog(text, {title = 'LiveMemory'} = {}) {
 }
 
 async function extractAtomically({target, manifest, getAsset, now = Date.now}) {
-  const staging = `${target}.staging-${process.pid}-${now()}`;
+  await fs.promises.mkdir(path.dirname(target), {recursive: true});
+  const staging = await fs.promises.mkdtemp(`${target}.staging-`);
   try {
-    await fs.promises.rm(staging, {recursive: true, force: true});
-  } catch {
-    /* ignore */
-  }
-  try {
-    await fs.promises.mkdir(staging, {recursive: true});
     for (const file of manifest.files) {
-      const relative = String(file).replace(/^[\\/]+/, '');
-      if (relative.split(/[\\/]/).includes('..')) throw new Error(`unsafe asset path: ${file}`);
+      const relative = String(file);
+      if (relative.split('/').some(part => !part || part === '.' || part === '..' || /[:\\]/.test(part))) {
+        throw new Error(`unsafe asset path: ${file}`);
+      }
       const destination = path.join(staging, relative);
       await fs.promises.mkdir(path.dirname(destination), {recursive: true});
-      await fs.promises.writeFile(destination, Buffer.from(getAsset(file)));
+      await fs.promises.writeFile(destination, Buffer.from(getAsset(file)), {flag: 'wx'});
     }
     await fs.promises.writeFile(path.join(staging, MARKER_NAME), `${JSON.stringify({
       hash: manifest.hash,
