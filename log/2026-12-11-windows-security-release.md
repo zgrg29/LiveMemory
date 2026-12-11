@@ -5,3 +5,4 @@
 - 构建改用标准账户清单、独立 staging、提交源码归档及 Windows 版本资源。正式候选的版本化目录保存计算出的产物摘要及来源清单。
 - 候选从 GitHub 测试预发布重新下载，SHA-256 与本机及独立重建一致。同配置的 Defender 候选扫描没有命中，Edge 出现罕见文件信誉警告，未进入 Latest。原始字节通过核心 EXE 11/11 和本地语音检查。
 - 根据用户纠正恢复正式版 `requireAdministrator`，仅开发测试允许显式使用 asInvoker。Node 与供应链校验保留。Manifest 与版本资源专项测试 3/3 通过。
+- 管理员版源码推送至 GitHub `main`，上传 `v0.21.1-download-test.2`，从公开链接下载后核对 EXE 摘要一致。Defender 按需扫描无命中，Edge 仍提示罕见文件。正式 Latest 未更新。

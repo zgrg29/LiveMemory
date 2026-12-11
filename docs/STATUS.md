@@ -1,6 +1,6 @@
 # 工程状态（STATUS）
 
-2026-12-11，v0.21.1 正式候选按用户要求恢复 `requireAdministrator`。早期 asInvoker 候选按需扫描未命中，但 Edge GitHub 下载出现罕见文件信誉警告，保留测试预发布供对照。v0.21.0 原件在同条件复现 Defender `Trojan:Win32/Sabsik.FL.A!ml`。后续正式候选单独进行下载与启动验收。具体检查见 [发行历史](RELEASE_HISTORY.md)。
+2026-12-11，v0.21.1 候选恢复 `requireAdministrator`，源码推送到 GitHub `main`，管理员版文件发布到独立测试预发布。该候选的 Defender 按需扫描无检测记录，Edge 实际下载仍显示罕见文件信誉警告。早期 asInvoker 候选保留作对照。v0.21.0 原件复现 Defender `Trojan:Win32/Sabsik.FL.A!ml`。正式 Latest 暂未更新。具体检查见 [发行历史](RELEASE_HISTORY.md)。
 
 最后更新：2026-12-10，**v0.21.0 已正式发布**。Release 476641267，见 [发布历史](RELEASE_HISTORY.md)。
 

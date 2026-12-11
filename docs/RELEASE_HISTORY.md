@@ -30,6 +30,12 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 ---
 
+## v0.21.1-download-test.2 · 管理员版下载验证（2026-12-11）
+
+- [GitHub 测试预发布](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.1-download-test.2)，ID `477672995`，构建提交 `1e11895869881570757dfa34c5ce7bffc3747948`。最终 PE Manifest 直接读取得 `requireAdministrator`、`uiAccess=false`。本地文件位于 `dist/release-v0.21.1-admin/LiveMemory.exe`。
+- EXE SHA-256 `745eee15c9690e9b5407f7ecc9259a1d2991c7df18a6c1225461014308ef4ba6`。本机 Defender 实时保护开启，引擎 `1.1.26110.6`，定义 `1.465.34.0`，对相同哈希的 EXE 副本按需扫描无检测记录。
+- GitHub 公开下载的 EXE 摘要与本地一致。Edge 实测下载该管理员版时仍提示“通常不会下载 LiveMemory.exe”，未选择保留。干净 Windows 上的 UAC 启动与 Chrome 验收未完成，正式 `v0.21.1` Tag 和 Latest 晋级未执行。
+
 ## v0.21.1-download-test.1 · 临时下载验证（2026-12-11）
 
 - [GitHub Pre-release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.1-download-test.1)，ID `477661430`，构建点 `790ce102b39fa83bfa4ed0a5784cfaabbf664fc3`，Build `0ac8c450e959`。正式 Tag 与 Latest 晋级未执行。

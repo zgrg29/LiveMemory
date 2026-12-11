@@ -2,7 +2,7 @@
 
 ## 2026-12-11 · v0.21.1 安全候选
 
-Windows 构建切换到 Node 24.24.0。早期 asInvoker 测试候选保留作对照，后续正式候选恢复 requireAdministrator。旧版原件及正式数据留存。后续使用无排除项的干净 Windows 测试最终字节，并按引擎报告判断是否发起误报复核。
+Windows 构建切换到 Node 24.24.0。早期 asInvoker 测试候选保留作对照，正式候选恢复 requireAdministrator，管理员版测试预发布为 `v0.21.1-download-test.2`。旧版原件及正式数据留存。用无排除项的干净 Windows 测试最终字节，并按引擎报告判断是否发起误报复核。
 
 ## 2026-12-10 · v0.21.0 正式发布
 
