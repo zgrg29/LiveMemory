@@ -16,9 +16,10 @@ test('the manifest helper can still produce an asInvoker test copy', {skip: proc
   assert.ok(manifest.capacity >= manifest.size);
 });
 
-test('the Windows build script ships asInvoker and verifies the final EXE', () => {
+test('the Windows build script rejects asInvoker releases and verifies the final EXE', () => {
   const build = readFileSync(new URL('../../scripts/build-windows.mjs', import.meta.url), 'utf8');
-  assert.match(build, /const manifestTarget = 'asInvoker'/);
+  assert.match(build, /if \(formal && asInvoker\) throw new Error/);
+  assert.match(build, /const manifestTarget = asInvoker \? 'asInvoker' : 'requireAdministrator'/);
   assert.match(build, /setManifestLevel\(binary, manifestTarget\)/);
   assert.match(build, /final EXE manifest is not \$\{manifestTarget\}/);
   assert.match(build, /manifestLevel\(exeBytes\) !== manifestTarget/);

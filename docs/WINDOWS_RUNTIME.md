@@ -6,9 +6,9 @@
 
 - 单一可执行文件 `LiveMemory.exe`，包含 Node.js 与正式构建的 Whisper 语音组件。
 - 用户无需安装 Python、Node.js、npm、数据库或任何开发依赖。
-- 从 v0.21.1 起，PE RT_MANIFEST 为 `asInvoker`，双击使用当前用户权限。v0.21.0 及此前采用旧清单的资产仍会请求 UAC。
+- 正式 EXE 的 PE RT_MANIFEST 为 `requireAdministrator`。双击由 Windows 显示标准 UAC 提示，确认后以管理员权限启动。
 - 安装目录可以只读；用户数据仍写入 `%LOCALAPPDATA%\LiveMemory\`（或显式指定的可写目录）。
-- 环回 HTTP、当前账户 Credential Manager、SQLite 及本地解压使用用户级权限。升级前在旧实例确认数据目录及账号。旧版若使用另一个管理员账户，其私有数据库和凭据仍按 Windows SID 隔离。
+- 环回 HTTP、Credential Manager、SQLite 及解压仍受既有认证和数据目录约束。若在 UAC 中使用另一个管理员账户，私有数据库和凭据按 Windows SID 隔离。
 
 ## 2. 启动流程（实现位置：`src/launcher/launcher.mjs`）
 
@@ -144,7 +144,7 @@
 
 ## 5. 权限
 
-- v0.21.1 的发布清单为 `asInvoker`，权限失败由启动器按路径报告。
+- v0.21.1 的发布清单为 `requireAdministrator`，权限失败由启动器按路径报告。
 - 提权**不放宽**任何安全或数据规则：本地 API 仍要求会话 Cookie，Origin/Host/SSE 校验、API Key 与凭据保护、数据目录校验、迁移 staging/回滚、删除范围与备份/恢复完整性检查全部保持不变。管理员权限不是 API 的授权边界。
 - 历史上 UAC 可能把 `requireAdministrator` 进程切换到另一个管理员账号；应用保留“扫描本地用户配置、恰好一个现有数据库才使用，多个则拒绝猜测”的保守逻辑，避免旧数据被误判为新库。这也是本轮用户遇到 Bootstrap 失败后选择恢复提权的直接原因。
 - 不写注册表、不写 `Program Files`、不写 EXE 所在目录。
@@ -230,7 +230,7 @@ Node SEA（Single Executable Application）+ postject 注入。
 
 1. 校验 Windows x64。
 2. 下载 postject 固定版本 tarball，校验 SHA-256 后解压（构建期依赖，不进入产品）。
-3. 固定并验证官方 Windows x64 Node 输入摘要。注入前写入产品版本资源及 `asInvoker`，注入后验证最终清单。正式构建从 Git 提交归档取源码，将来源清单与 SHA-256 输出到版本化目录。
+3. 固定并验证官方 Windows x64 Node 输入摘要。注入前写入产品版本资源及 `requireAdministrator`，注入后验证最终清单。正式构建从 Git 提交归档取源码，将来源清单与 SHA-256 输出到版本化目录。
 4. 遍历 `src/`，生成 `manifest.json`（文件列表 + 内容哈希 + 版本）。
 5. 生成 `sea-config.json`（assets + bootstrap），运行 `node --experimental-sea-config` 生成 blob。
 6. 复制当前 `node.exe`，将 PE Subsystem 改为 `IMAGE_SUBSYSTEM_WINDOWS_CUI`（3，可见控制台）。

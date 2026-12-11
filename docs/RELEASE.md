@@ -51,7 +51,7 @@
       全通过；记录真实的 unit / integration 数量与耗时。
 - [ ] 本次改动的专项测试通过；未删除或弱化断言。
 - [ ] `node scripts/build-windows.mjs --release` 成功，构建脚本断言最终 EXE
-      `RT_MANIFEST = asInvoker`，并验证最终文件中的 SEA 载荷。
+      `RT_MANIFEST = requireAdministrator`，并验证最终文件中的 SEA 载荷。
 - [ ] 构建元数据 `build-provenance.json` 的 `version`、`commit`、
       `buildId`、`assetHash` 与目标提交一致。
 
@@ -89,7 +89,7 @@
 保持 Defender 实时及云端保护、SmartScreen 和浏览器保护开启，使用干净 Windows 标准账户。在往 Latest 推广前，[核对](SECURITY_AUDIT_V021.md) 候选的公开 GitHub 下载和原始文件运行记录。任何拦截或关键验收缺失均保留候选状态。
 
 - [ ] Chrome 和 Edge 实际完成 GitHub 下载，记录浏览器版本、告警、Windows 文件来源标记及下载哈希。
-- [ ] 以标准账户真实双击原始 EXE，记录 UAC、SmartScreen、Defender 及云端判定，保留检测名称、引擎与定义版本。
+- [ ] 以标准账户真实双击原始 EXE，验证标准 UAC 提示与拒绝时取消启动，记录 SmartScreen、Defender 及云端判定，保留检测名称、引擎与定义版本。
 - [ ] 干净 Windows 环境（无 Node、无开发环境）首次运行。
 - [ ] Windows Defender / SmartScreen 的实际提示行为。
 - [ ] 真实浏览器自动打开与 Ctrl+C 优雅退出。

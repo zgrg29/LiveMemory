@@ -2,7 +2,7 @@
 
 ## v0.21.1 及后续
 
-- v0.21.1 安全候选优先通过原始 EXE 软件回归、Chrome/Edge 实际下载、Defender 与 SmartScreen 检查，再进入 Latest 发布。
+- v0.21.1 安全候选保留标准 UAC 管理员启动，优先通过原始 EXE 回归、Chrome/Edge 实际下载、Defender 与 SmartScreen 检查，再进入 Latest 发布。
 
 - 历史报告提供定点补提取、详细要点补齐及可恢复的质量升级流程。
 - 提高正文语言一致性、重要主题覆盖、话题语义合并、氛围和回看推荐质量。

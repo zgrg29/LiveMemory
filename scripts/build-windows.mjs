@@ -33,6 +33,9 @@ if (process.platform !== 'win32' || process.arch !== 'x64') {
 await mkdir('build', {recursive: true});
 const staging = await mkdtemp(path.resolve('build', 'windows-'));
 const formal = process.argv.includes('--release');
+const asInvoker = process.argv.includes('--as-invoker');
+if (formal && asInvoker) throw new Error('Release builds require the administrator manifest');
+const manifestTarget = asInvoker ? 'asInvoker' : 'requireAdministrator';
 const git = args => execFileSync('git', args, {encoding: 'utf8'}).trimEnd();
 const commit = git(['rev-parse', 'HEAD']);
 if (formal && git(['status', '--porcelain', '--untracked-files=all'])) {
@@ -268,9 +271,8 @@ execFileSync(runtime, ['--experimental-sea-config', config], {cwd: inputs, stdio
 const binary = await readFile(runtime);
 if (hash(binary) !== nodeHash) throw new Error('Node runtime changed during the build');
 const output = process.env.LIVEMEMORY_BUILD_OUTPUT ||
-  (formal ? `dist/release-v${APP_VERSION}/LiveMemory.exe` : 'dist/LiveMemory.exe');
+  (formal ? `dist/release-v${APP_VERSION}/LiveMemory.exe` : asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
 const exe = path.join(staging, 'LiveMemory.exe');
-const manifestTarget = 'asInvoker';
 setManifestLevel(binary, manifestTarget);
 setVersionInfo(binary, APP_VERSION);
 if (manifestLevel(binary) !== manifestTarget) {

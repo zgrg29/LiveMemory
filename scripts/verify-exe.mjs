@@ -23,8 +23,8 @@ import {prepareTestExe} from './test-exe-copy.mjs';
  *
  * Usage: node scripts/verify-exe.mjs [path\to\LiveMemory.exe]
  *
- * Functional scenarios run a byte-identical copy of the asInvoker release in
- * an isolated directory. Every launched server writes its
+ * The release manifest is checked directly. Functional scenarios run an
+ * isolated asInvoker test copy. Every launched server writes its
  * one-time browser URL to a temporary bootstrap file; the script exchanges it for
  * a session cookie before calling protected APIs, the same path the browser uses.
  */
@@ -51,7 +51,7 @@ function record(name, passed, details = []) {
 
 const releaseBytes = readFileSync(distExe);
 const distManifest = manifestLevel(releaseBytes);
-record('release EXE uses asInvoker and the test copy is byte-identical', distManifest === 'asInvoker' && releaseBytes.equals(readFileSync(exe)), [
+record('release EXE requests administrator rights', distManifest === 'requireAdministrator', [
   `manifest level: ${distManifest}`,
   `isolated test copy: ${exe}`
 ]);
