@@ -30,6 +30,17 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 ---
 
+## v0.21.1-download-test.1 · 临时下载验证（2026-12-11）
+
+- [GitHub Pre-release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.1-download-test.1)，ID `477661430`，构建点 `790ce102b39fa83bfa4ed0a5784cfaabbf664fc3`，Build `0ac8c450e959`。正式 Tag 与 Latest 晋级未执行。
+- 原始 EXE 为 159,389,696 B，SHA-256 `63818164e0203b5ea41ae526310d56c417843e2b72d322a1841e34aa25953923`。同提交、同输入在新 staging 重新生成的 EXE 逐字节匹配。通过公开链接另行重新下载并核对摘要成功。
+- 附带 `SHA256SUMS.txt` 81 B 和 `build-provenance.json` 34,580 B，GitHub 报告的 SHA-256 分别为 `af333b7162dfc9dcd27f4229ca5a2b6a1d32f44a7e7fdcf7238228444913c075` 与 `ee4b5af53d3c37e81c2dbad9c57f07af752a37d446e9af2663072dd7cc4f16ca`。
+- 候选原始字节通过 Windows 启动验证 11/11、环回会话授权、旧库迁移备份、本地字幕导入及 Whisper 合成音频转录。未做在线音频回放与真实付费 AI 请求。
+- Defender 引擎 1.1.26110.6、定义 1.465.34.0。相同配置下 v0.21.0 原始发布文件副本复现威胁 ID 2147780195。v0.20.0 原件副本、v0.21.0-dev.10 和 v0.21.1 候选副本均无本轮按需扫描检测记录。
+- Edge 以公开测试链接下载候选，完成阶段提示“通常不会下载 LiveMemory.exe”。保留浏览器保护处理，无绕过。Chrome 已触发下载，但无法取得完整下载或告警的可核验证据，工具不允许访问 Chrome 下载页。干净 Windows 双击及系统 SmartScreen 启动门禁待验。本机没有可用 Windows Sandbox。
+
+---
+
 ## v0.21.0 · YouTube 语音分析与综合报告（2026-12-10）
 
 - [GitHub Release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.0)，ID `476641267`，发布时间 `2026-12-10T12:32:35Z`，Published / Latest，Draft 和 Pre-release 均为 false。
