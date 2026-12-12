@@ -38,6 +38,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 - 内容：语音摘要目标/软/硬长度预算、code point 长度、字段级定向压缩、请求/重试预算持久化、同节点重复错误停止、重启自动恢复、任务详情诊断。Schema 18，无迁移；旧报告/分段/译文兼容。
 - 定向与全量：`transcript-limits-repair` 7/7、`transcript-recovery` 2/2、`transcripts` 11/11；全量单次 1,435 通过、1 个沙箱 `spawn EPERM`、2 跳过，失败文件在正常进程权限下 15/15。`verify-exe` 11/11、`verify-help-exe` 14/14、`verify-transcripts-exe` 通过。
 - 真实恢复：发布 EXE 在隔离副本完成 `ses_01M9JAGZ5HXD426HYNFA`：失败 41/5 → complete，66 请求 / 151,175 输入 / 24,783 输出；语音摘要 702 字符、综合摘要 362 字符；生产库未写。
+- 公开资产重新下载：EXE 159,436,800 B / SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d` 与本地一致；`SHA256SUMS.txt` 81 B，内容一致。
 - **正式发布门禁未通过**：沿用 v0.21.1 的 Edge/Defender 下载信誉问题；未创建正式 `v0.21.2` Tag，未把 Latest 从 `v0.21.0` 晋级。干净 Windows、人工 UAC、真实浏览器十语矩阵仍未验收。
 
 ## v0.21.1-download-test.2 · 管理员版下载验证（2026-12-11）

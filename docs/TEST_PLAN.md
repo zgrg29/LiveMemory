@@ -24,6 +24,7 @@
 - 发布 EXE：`dist/release-v0.21.2/LiveMemory.exe`，**159,436,800 B**，SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d`，Build `355f7f374aaa`，源码提交 `653fc2f`，builtAt `2026-12-12T03:36:35.000Z`，`requireAdministrator`，286 assets / 78 required modules。
 - `verify-exe` **11/11**（启动、SQLite、认证、十语、CLI、不可写目录、另一目录、复用已解压应用）；`verify-help-exe` **14/14**（修正自 v0.16 遗留的 Schema 16 断言为当前 Schema 18 后）；`verify-transcripts-exe` 通过（`buildId=355f7f374aaa`、`version=0.21.2`、认证、迁移备份、本地字幕导入）。
 - **真实 EXE 恢复**：同一发布 EXE 的隔离副本（`tests/.tmp`）读取真实失败任务，先验证 `failed / 41 / 5`，调用 `/analyze` 后变为 `complete`：66 请求、151,175 输入、24,783 输出；语音摘要 702 字符，综合摘要 362 字符，话题 19/18，引用全部可用；事件、场次、画像、记忆任务计数与恢复前一致。使用原 DeepSeek 配置和 Credential Manager 中的原 Key，仅写隔离副本。
+- **公开下载复核**：从 `v0.21.2-download-test.1` 重新下载 `LiveMemory.exe` 159,436,800 B，SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d` 与本地一致；`SHA256SUMS.txt` 81 B，内容一致。GitHub 资产 API 的 `digest` 亦一致。
 
 ### 未完成 / 限制
 
