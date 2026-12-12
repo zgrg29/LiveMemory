@@ -10,7 +10,7 @@
 
 发布 EXE `dist/release-v0.21.2/LiveMemory.exe`（159,436,800 B，SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d`，Build `355f7f374aaa`，源码 `653fc2f`，`requireAdministrator`）。真实 EXE 在隔离副本完成同一场次：失败 41/5 → complete，66 请求 / 151,175 输入 / 24,783 输出，语音摘要 702 字符、综合摘要 362 字符；`verify-exe` 11/11、`verify-help-exe` 14/14、`verify-transcripts-exe` 通过。全量单次 1,435/1 环境失败/2 跳过，失败文件在正常进程权限下 15/15。
 
-验证与后续：发布门禁仍受 v0.21.1 的 Edge/Defender 下载信誉问题约束，未自动晋级 Latest；真实人工 UAC、干净 Windows 与十语浏览器矩阵仍未完成。
+验证与后续：发布门禁仍受 v0.21.1 的 Edge/Defender 下载信誉问题约束，未自动晋级 Latest；源码已推送 `0491391`，预发布 `v0.21.2-download-test.1`（Release `479189545`，Pre-release）已上传并核对资产摘要。真实人工 UAC、干净 Windows 与十语浏览器矩阵仍未完成。正式 `v0.21.2` Tag 与 Latest 晋级未执行。
 
 ## 2026-12-11 · v0.21.1 安全候选
 

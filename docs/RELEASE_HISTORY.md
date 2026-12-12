@@ -15,6 +15,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
+| `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release；Latest 仍为 v0.21.0 |
 | `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
 | `v0.20.0` | 正式功能版（AI Provider 扩展与模型目录） | `v0.20.0` → `bb32cd9` | `473871490` · 2026-12-08T14:39:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.5` | 正式补丁（长期运行与控制台授权） | `v0.19.5` → `c765b67` | `473410186` · 2026-12-08T08:10:05Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
@@ -29,6 +30,15 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.21.2-download-test.1 · 语音最终汇总与自动恢复测试（2026-12-12）
+
+- [GitHub Pre-release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.2-download-test.1)，ID `479189545`，Tag 指向构建提交 `653fc2fffab4818d4220d740bb90a789a12fcd1d`，Build `355f7f374aaa`，`requireAdministrator`。
+- EXE **159,436,800 B**，SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d`；`SHA256SUMS.txt` **81 B**，SHA-256 `e2548e50b6f9b5a9ec84822531304fa3914f71fe4e6ee19daadb55c90d8a6532`。GitHub 资产 API 报告的 `digest` 与本地一致。
+- 内容：语音摘要目标/软/硬长度预算、code point 长度、字段级定向压缩、请求/重试预算持久化、同节点重复错误停止、重启自动恢复、任务详情诊断。Schema 18，无迁移；旧报告/分段/译文兼容。
+- 定向与全量：`transcript-limits-repair` 7/7、`transcript-recovery` 2/2、`transcripts` 11/11；全量单次 1,435 通过、1 个沙箱 `spawn EPERM`、2 跳过，失败文件在正常进程权限下 15/15。`verify-exe` 11/11、`verify-help-exe` 14/14、`verify-transcripts-exe` 通过。
+- 真实恢复：发布 EXE 在隔离副本完成 `ses_01M9JAGZ5HXD426HYNFA`：失败 41/5 → complete，66 请求 / 151,175 输入 / 24,783 输出；语音摘要 702 字符、综合摘要 362 字符；生产库未写。
+- **正式发布门禁未通过**：沿用 v0.21.1 的 Edge/Defender 下载信誉问题；未创建正式 `v0.21.2` Tag，未把 Latest 从 `v0.21.0` 晋级。干净 Windows、人工 UAC、真实浏览器十语矩阵仍未验收。
 
 ## v0.21.1-download-test.2 · 管理员版下载验证（2026-12-11）
 
