@@ -21,13 +21,14 @@ const entry = object({
 // budget. Both are far above the old 400-character limit, which normal Japanese
 // and Chinese summaries exceeded.
 export const speechSchema = object({
-  summary: text(SPEECH_LIMITS.interimSummary.hard),
+  summary: text(SPEECH_LIMITS.summary.hard),
   ...Object.fromEntries(sections.map(section => [section, {type: 'array', maxItems: SPEECH_LIMITS.sectionItems, items: entry}]))
 });
 const detailedEntry = object({...entry.properties,
   keyPoints: {type: 'array', maxItems: SPEECH_LIMITS.keyPoints, items: text(SPEECH_LIMITS.keyPoint.hard)}});
 export const speechExtractionSchema = object({
   ...speechSchema.properties,
+  summary: text(SPEECH_LIMITS.segmentSummary.hard),
   ...Object.fromEntries(sections.map(section => [
     section, {...speechSchema.properties[section], items: detailedEntry}
   ]))
@@ -46,6 +47,7 @@ function knowledgeSchema(maxItems, summaryMax) {
   });
 }
 const speechPartSchema = knowledgeSchema(SPEECH_LIMITS.sectionItems, SPEECH_LIMITS.interimSummary.hard);
+const fusionPartSchema = knowledgeSchema(SPEECH_LIMITS.sectionItems, SPEECH_LIMITS.summary.hard);
 const speechReportSchema = knowledgeSchema(SPEECH_LIMITS.assembledItems, SPEECH_LIMITS.summary.hard);
 
 function invalidKnowledge(code, path = '', params = {}) {
@@ -65,8 +67,8 @@ export function normalizeSpeech(value) {
   return normalized;
 }
 
-export function validateSpeech(value, allowedCues, {assembled = false} = {}) {
-  const [issue] = validateAgainstSchema(assembled ? speechReportSchema : speechPartSchema, value);
+export function validateSpeech(value, allowedCues, {assembled = false, fusion = false} = {}) {
+  const [issue] = validateAgainstSchema(assembled ? speechReportSchema : fusion ? fusionPartSchema : speechPartSchema, value);
   if (issue) throw invalidKnowledge(issue.code, issue.path, issue.params);
   if (!value.summary.trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', 'summary', {min: 1, actual: 0});
   for (const section of sections) {
@@ -102,7 +104,7 @@ export function fusionCandidates(speech, chat) {
 }
 
 export function validateFusion(value, candidates, {assembled = false, requireBothSources = false} = {}) {
-  validateSpeech(value, new Set(sections.flatMap(section => candidates[section].map(item => item.id))), {assembled});
+  validateSpeech(value, new Set(sections.flatMap(section => candidates[section].map(item => item.id))), {assembled, fusion: true});
   for (const section of sections) {
     const used = new Set();
     const valid = new Map(candidates[section].map(item => [item.id, item.source]));

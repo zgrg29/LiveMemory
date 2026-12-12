@@ -13,11 +13,12 @@ import {SPEECH_LIMITS, lengthInstruction, summaryLimit} from './limits.mjs';
 import {normalizeSpeechShape, repairSpeechResponse} from './repair.mjs';
 import {structuredResponse} from './response.mjs';
 import {reportTimeline} from './timeline.mjs';
-import {groupByBudget as chunks, legacySummaryInputs, reduceSpeechSummaries, selectSpeechSections} from './reduction.mjs';
+import {assembleSpeechOverview, groupByBudget as chunks, legacySummaryInputs, reduceSpeechSummaries,
+  selectSpeechSections} from './reduction.mjs';
 
 const MAX_CHUNKS = 2048;
 const AUTO_RECOVERY_PASSES = 2;
-const MAX_NEW_FUSION_NODES = 7;
+const MAX_NEW_FUSION_NODES = 5;
 const RECOVERY_STATE_PART = -6;
 const REPORT_SCHEMA = {type: 'object', properties: {summary: {type: 'string', minLength: 1,
   maxLength: SPEECH_LIMITS.summary.hard}}, required: ['summary'], additionalProperties: false};
@@ -329,6 +330,7 @@ export class TranscriptAnalysis {
     const base = {
       id, mode, locale: previous?.locale ?? locale, provider, plan,
       structured, language, chatResultId, progress,
+      previousFailure: previous?.failure_json ? JSON.parse(previous.failure_json) : null,
       speechSourceId: requested ? JSON.parse(metadata?.digest ?? '{}').speechSourceId ??
         sourcePlan(this.db, sessionId, {}).speechSource?.id ?? id
         : input.rerun !== true ? sources?.speechSource?.id ?? id : id
@@ -421,7 +423,8 @@ export class TranscriptAnalysis {
     }
   }
 
-  async run({id, mode, locale, provider, plan, signal, location, structured, language, chatResultId, speechSourceId, progress}) {
+  async run({id, mode, locale, provider, plan, signal, location, structured, language, chatResultId, speechSourceId,
+    previousFailure, progress}) {
     location.stage = progress.stage = 'batch';
     const recordAttempt = this.attemptRecorder(id, provider, location, progress);
     const system = structured ? [
@@ -556,7 +559,12 @@ export class TranscriptAnalysis {
           part.captions.map(({seq, startMs, endMs}) => ({seq, startMs, endMs}))), progress);
         this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -7, ?)
           ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(selected));
-        const summary = await reduceSpeechSummaries({summaries, budget: plan.budget, provider, locale, location,
+        const useLocalOverview = () => assembleSpeechOverview(summaries.length > 1 ? summaries : digests.map(leaf => leaf.summary));
+        const exhaustedPriorSummary = previousFailure?.stage === 'merge' &&
+          previousFailure.code === 'TRANSCRIPT_OUTPUT_LIMIT' &&
+          previousFailure.recovery?.continuationsV4 >= AUTO_RECOVERY_PASSES;
+        const summary = await reduceSpeechSummaries({
+          summaries, budget: plan.budget, provider, locale, location, localOnMiss: exhaustedPriorSummary,
           progress, recordAttempt, read, request: {
             apiKey: this.store.secret(provider.configId), fetchImpl: this.fetchImpl, signal,
             responseFormat: provider.supportsStructuredOutputs ? 'json_schema'
@@ -564,7 +572,13 @@ export class TranscriptAnalysis {
             sessionId: providerSessionId('transcript-summary', id)
           }, write: (part, digest) => this.save(`
             INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)
-            ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, part, digest)});
+            ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, part, digest)}).catch(error => {
+          signal.throwIfAborted();
+          if (error.finishReason === 'length' || ['SCHEMA_MAX_LENGTH', 'SCHEMA_MAX_BYTES'].includes(error.validation?.code)) {
+            return useLocalOverview();
+          }
+          throw error;
+        });
         progress.modulesCompleted++;
         digests = [{summary, ...selected}];
       }
@@ -770,7 +784,7 @@ export class TranscriptAnalysis {
       repair: ({value, error, attempt, provider: activeProvider, request: activeRequest, recordAttempt: record}) =>
         repairSpeechResponse({
           value, error, validate, provider: activeProvider, request: activeRequest,
-          recordAttempt: record, attempt, progress, limitKind: 'interim'
+          recordAttempt: record, attempt, progress, limitKind: 'final'
         })});
   }
 

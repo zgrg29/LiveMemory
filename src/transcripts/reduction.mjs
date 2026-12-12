@@ -13,6 +13,25 @@ const summarySchema = maxLength => ({
 });
 const bytes = value => Buffer.byteLength(JSON.stringify(value));
 
+export function assembleSpeechOverview(summaries) {
+  const budget = SPEECH_LIMITS.summary.hard;
+  const texts = summaries.map(text => ({text, length: [...text].length}));
+  for (let count = Math.min(8, texts.length); count > 0; count--) {
+    const slot = Math.floor((budget - (count - 1) * 2) / count);
+    const picked = Array.from({length: count}, (_, index) => {
+      const start = Math.floor(index * texts.length / count);
+      const end = Math.floor((index + 1) * texts.length / count);
+      const center = Math.floor((start + end - 1) / 2);
+      return texts.slice(start, end).reduce((best, entry, offset) => {
+        const distance = Math.abs(start + offset - center);
+        return entry.length <= slot && (!best || distance < best.distance) ? {text: entry.text, distance} : best;
+      }, null)?.text;
+    });
+    if (picked.every(Boolean)) return [...new Set(picked)].join('\n\n');
+  }
+  throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
+}
+
 export function groupByBudget(records, budget, maxItems = Infinity) {
   const groups = [];
   let group = [];
@@ -79,7 +98,7 @@ function validSummary(value, schema, maxBytes, limit) {
 }
 
 export async function reduceSpeechSummaries({summaries, budget, provider, request, locale, progress, location,
-  recordAttempt, read, write}) {
+  recordAttempt, read, write, localOnMiss = false}) {
   const inputBudget = budget - 32;
   const preferredBudget = Math.min(inputBudget, 4800 - 32);
   // An uneven pair can still fit. If a level cannot make progress, try a
@@ -145,6 +164,7 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
       }
     }
     location.summaryKind = progress.summaryKind = final ? 'final' : 'interim';
+    if (!summary && localOnMiss) return null;
     if (!summary) {
       const scale = progress.outputBudgetScale ?? 1;
       const maxOutput = provider.maxOutputTokens ?? Infinity;
@@ -223,6 +243,7 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
       } catch (error) {
         if (error.validation?.code !== 'SCHEMA_MAX_LENGTH') throw error;
       }
+      if (localOnMiss) return assembleSpeechOverview(summaries);
       const schema = summarySchema(SPEECH_LIMITS.summary.hard);
       const target = Math.floor(pairBytes / 6);
       const limit = {target, soft: Math.floor(pairBytes / 4), hard: SPEECH_LIMITS.summary.hard};
@@ -267,7 +288,9 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
         continue;
       }
       location.part = progress.part = part - 999_999;
-      next.push(await summarize(group, groups.length === 1, part++));
+      const summary = await summarize(group, groups.length === 1, part++);
+      if (summary === null) return assembleSpeechOverview(summaries);
+      next.push(summary);
       progress.mergeCompleted++;
     }
     summaries = next;
