@@ -9,7 +9,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#download-and-install)
 [![UI languages](https://img.shields.io/badge/UI%20languages-10-6f42c1)](#faq)
 
-> **LiveMemory v0.21.0** adds speech analysis for recorded YouTube livestreams and combines it with audience chat. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
+> **LiveMemory v0.21.2** hardens speech analysis: overlong or malformed model output is repaired field by field, the final summary has a realistic length budget, and retry budgets survive manual resumes and restarts. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
 
 ---
 
@@ -40,7 +40,7 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 - **Automatic live monitoring.** Add a room or channel once. While LiveMemory is running it checks for the next broadcast, starts recording when it goes live, detects the end, saves the session, and waits for the next one.
 - **Single-session analysis.** Generate a broadcast summary, topic timeline, sentiment changes, discussion hotspots, moments worth revisiting and viewer observations. The analysis uses chat and events only — not video or audio.
 - **Long-term viewer memory.** Keep one profile per broadcaster × viewer, with objective interaction history and evidence-backed semantic facts. Objective counts are updated deterministically from real records; AI never rewrites them.
-- **Progress and recovery.** Long analyses are split into batches. Completed work is saved, failed batches explain why, and an interrupted job can continue without re-sending completed work.
+- **Progress and recovery.** Long analyses are split into batches. Completed work is saved, failed batches explain why, and an interrupted job continues without re-sending completed work. A schema or length failure is repaired locally or with one targeted request instead of regenerating the whole report; retry and token budgets persist across resumes and restarts.
 - **Report translation.** Read a saved report in another language without re-running the analysis. The original text and structured fields stay unchanged.
 - **Local data, backup and migration.** Create a single `.livememory` backup, restore it on the same or another Windows PC, or move the data folder from Settings.
 
@@ -50,7 +50,7 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 
 In the AI analysis center, analyze chat, speech, or both. Add a source later and reuse completed work. Switch among saved chat, speech, and combined views without an AI request. Translations are cached per report revision. The app shows token usage and estimated fees when rates are available.
 
-For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. For online retrieval, place the [matching yt-dlp executable](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) beside LiveMemory. Long recordings are processed in segments and summarized in stages, with bounded automatic retries and resume from saved progress. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
+For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. For online retrieval, place the [matching yt-dlp executable](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) beside LiveMemory. Long recordings are processed in segments and summarized in stages. The final summary prompt targets a readable range well below the schema ceiling, so Chinese, Japanese and English reports have room for complete facts. If a field is still too long, only that field is compressed; verified segments, intermediate summaries and other fields are reused. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
 
 ### Platform support
 
@@ -248,7 +248,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 - **自动开播监听。** 添加一次直播间或频道即可。软件运行期间会自动检查下一场直播，开播后开始记录，结束后保存并继续等待下一场。
 - **单场直播分析。** 生成直播摘要、话题时间线、情绪变化、讨论热点、值得回看的片段。分析只使用聊天和事件，不读取视频或音频。
 - **观众长期画像。** 按「主播 × 观众」保存一份长期档案，包含客观互动历史与有证据的语义记忆。互动次数、金额等客观数据由软件确定性更新，AI 不能改写。
-- **进度保存与断点继续。** 长分析会拆成多个批次；已完成部分立即保存，失败批次会说明原因，中断后可以继续，不会重发已完成内容。
+- **进度保存与自动恢复。** 长分析会拆成多个批次；已完成部分立即保存，失败批次会说明原因，中断后继续不会重发已完成内容。结构或长度校验失败时，程序先做本地修复，必要时只对出错字段发起一次定向修复，而不是重生成整份报告；重试与 Token 预算在手动继续和程序重启后仍会延续。
 - **报告翻译。** 已保存的报告可以按需切换阅读语言，不会重新分析直播，也不会改写原文和结构化字段。
 - **本地数据、备份与迁移。** 可创建单个 `.livememory` 备份，在本机或另一台 Windows 电脑恢复，也可以在设置中移动数据目录。
 
@@ -258,7 +258,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 在 AI 分析中心可以分别处理弹幕、语音，或生成综合报告。稍后追加来源会复用已完成的知识。切换三种已保存的报告视角无需调用 AI。译文按报告修订缓存，有可用费率时显示 Token 用量和费用估算。
 
-对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。需要在线获取时，将[匹配版本的 yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) 放在 EXE 同目录。长直播分段处理、多级汇总，支持有限自动重试和断点恢复。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
+对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。需要在线获取时，将[匹配版本的 yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) 放在 EXE 同目录。长直播分段处理、多级汇总。最终摘要的目标长度明显低于 Schema 上限，为中文、日文和英文报告保留完整事实的空间；个别字段仍然超长时只压缩该字段，已验证的分段、中间汇总和其他字段继续复用。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
 
 ### 平台支持
 
@@ -453,7 +453,7 @@ LiveMemory は、**配信者のためのローカル優先 Windows アプリ**�
 - **自動ライブ監視。** ルームやチャンネルを一度追加すれば、次回の配信開始を検出して自動で記録を始め、終了を検出して保存し、次の配信を待ちます。
 - **単一配信の分析。** 配信の要約、トピックのタイムライン、感情の変化、議論のポイント、見返す価値のある場面、視聴者の観察を生成します。動画や音声は分析しません。
 - **視聴者の長期プロフィール。** 「配信者 × 視聴者」ごとにプロフィールを保存します。客観的な交流履歴は実データから決定論的に更新され、AI が書き換えることはありません。意味的な記憶には根拠と確度が付きます。
-- **進捗の保存と再開。** 長い分析はバッチに分割されます。完了分はすぐ保存され、失敗したバッチは理由を表示し、中断後も完了済みの処理を再送せずに続行できます。
+- **進捗の保存と自動復旧。** 長い分析はバッチに分割されます。完了分はすぐ保存され、失敗したバッチは理由を表示します。中断後も完了済みの処理を再送せずに続行できます。構造や長さの検証に失敗した場合は、まずローカルで修復し、必要な場合だけ該当フィールドに絞って一度の修復リクエストを送ります。レポート全体の再生成は行いません。再試行とトークンの予算は、手動再開やアプリ再起動をまたいで維持されます。
 - **レポートの翻訳。** 保存済みレポートを別の言語で読めます。分析のやり直しは行わず、原文と構造化フィールドは変更しません。
 - **ローカルデータ、バックアップ、移行。** 単一の `.livememory` バックアップを作成し、同じ PC または別の Windows PC で復元できます。設定からデータフォルダーを移動することもできます。
 
@@ -463,7 +463,7 @@ LiveMemory は、**配信者のためのローカル優先 Windows アプリ**�
 
 AI 分析センターでチャット、音声、または両方を分析できます。後から情報源を追加すると、完了済みの分析を再利用します。保存したチャット・音声・統合の各レポートは追加の AI リクエストなしで切り替えられます。翻訳はレポートの版ごとに保存され、利用トークン数と、単価がある場合は概算費用を確認できます。
 
-処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。オンライン取得には[対応する yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) を EXE と同じフォルダーに置いてください。長時間の配信は分割して段階的に要約し、回数制限付きの自動再試行と保存地点からの再開に対応します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
+処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。オンライン取得には[対応する yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) を EXE と同じフォルダーに置いてください。長時間の配信は分割して段階的に要約します。最終要約の目標長はスキーマ上限より十分低く、日本語・中国語・英語のレポートでも事実を省略しにくくしています。それでも一部のフィールドが長すぎる場合は、そのフィールドだけを圧縮し、検証済みのセグメント、中間要約、他のフィールドは再利用します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
 
 ### 対応プラットフォーム
 

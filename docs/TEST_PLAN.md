@@ -1,5 +1,35 @@
 # 测试计划与结果（TEST_PLAN）
 
+## 2026-12-12 · v0.21.2 语音分析恢复
+
+### 定向自动化
+
+- `tests/unit/transcript-limits-repair.test.mjs` **7/7**：code point 长度边界、三级预算余量、600 字符日语摘要（新上限通过/旧 400 上限拒绝）、数组上限与顺序、相邻重复句、单字段定向压缩、`structuredResponse` 不再做第二次盲重试。
+- `tests/integration/transcript-recovery.test.mjs` **2/2**：构造 41 个有效分段 + 5 个中间汇总的失败任务，恢复时只新增 1 次最终汇总请求，41/41 分段与 5 个汇总复用，600 字符摘要通过完整校验；崩溃中断任务自动恢复一次且只执行缺失节点。
+- `tests/integration/transcripts.test.mjs` **11/11**：新增截断自动续跑、手动继续不重置请求预算、超限 cue 本地裁剪、重复无效证据停止；既有来源规划、融合、翻译、Whisper 与时间轴用例保留。
+- `tests/unit/i18n.test.mjs` 预期叶子键更新为 **2,500**，十语键集/占位符一致。
+
+### 真实失败场次（隔离副本）
+
+- 数据：`ses_01M9JAGZ5HXD426HYNFA`，任务 `1cb1e1e4-327e-4790-ab99-f5fb7e529675`，数据库字节一致的副本；原任务 `failed`，已保存 41 段、5 个中间汇总、`SCHEMA_MAX_LENGTH summary` 诊断。
+- 使用任务原配置 DeepSeek `deepseek-flash`（`aicfg_01M7AD13P82CF3EPZ344`），未改语言快照（`zh-CN`）、未重新识别音频、未重跑弹幕。
+- 结果：`complete`；41/41 分段与 5 个中间汇总复用；最终汇总 1 次请求，统一报告融合 5 次请求，共 **6** 次；新增输入 **8,140** / 输出 **4,140** Token；估算新增 **USD 0.00741**（累计 USD 0.0753021，价格为本地估算非账单）。
+- 报告：完整 Schema 校验通过；19 话题、13 氛围、13 讨论、10 回看，共 159 条引用全部 `available=true`、序号在字幕范围内、带真实媒体时间；摘要 342 字符（综合视角），纯语音摘要 701 字符；`currentSpeechRevision`/`savedSpeechSource` 均指向恢复任务，`sourcePlan.update=false`。
+- 数据完整性：观众画像 256 条、记忆任务 0、场次 65、事件 61,035 与恢复前副本完全一致；`sessions.ai_status` 仍为 `imported`；未写入生产数据库。
+- 未保存旧失败原始响应，因此无法逐字比较；结论基于 `part=-5` 的受控诊断、输出字节数和同任务复现。
+
+### 全量与构建
+
+- 单次 `node --test --test-isolation=none "tests/unit/*.test.mjs" "tests/integration/*.test.mjs"`：**1,435 passed / 1 failed / 2 skipped**（1,438 项，427.44 秒）。唯一失败 `api-auth.test.mjs` 的 `console-broker` 子进程被当前工作区沙箱以 `spawn EPERM` 拒绝；该文件在正常 Windows 进程权限下复跑 **15/15 passed**。没有行为断言失败。
+- Windows EXE 构建、Manifest、隔离启动、版本/健康检查与构建来源记录在下方补记；真实浏览器十语矩阵与下载信誉门禁沿用既有边界。
+
+### 未完成 / 限制
+
+- 未保存旧失败原始响应，无法逐字比较长度；结论基于字节数与同任务复现。
+- 真实压缩路径仅 Mock 覆盖；未故意制造一次真实超长压缩付费请求。
+- 生产数据库未写；运行中的 v0.21.1 需要安装新 EXE 后点一次“继续”，只有中断任务会自动恢复。
+- 真实 Provider 只验证了原任务的 DeepSeek `deepseek-flash`；其他 Provider/模型未逐一付费复测。
+
 ## 2026-12-11 · v0.21.1 安全候选
 
 - 使用已核对签名与 SHA-256 的 Node 24.24.0 运行完整回归（4 并发），1,428 项中 1,424 通过、2 跳过、2 失败，242.28 秒。两个失败发生在 Bilibili 合成凭据文件的删除及目录清理。从 v0.21.0 Tag 独立归档提取后，在同环境使用相同 Node 运行该文件，复现同样两项失败（4 通过、2 失败）。重试 Windows 用户临时目录时，工具环境拒绝创建测试目录。
