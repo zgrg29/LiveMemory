@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "正在取得直播字幕…",
       "audio": "正在取得直播音訊…"
-    }
+    },
+    "stageRecover": "正在自動恢復分析",
+    "stageRepair": "正在修正結構驗證錯誤",
+    "stageCompress": "正在壓縮過長摘要",
+    "autoRepairing": "正在自動修正：{fields}",
+    "autoContinuing": "正在自動繼續未完成的分析",
+    "reusedSegments": "已重用 {n} 個有效分段",
+    "recoverySummary": "自動續跑 {passes} 次 · 局部修正 {repairs} 次 · 摘要壓縮 {compressions} 次 · 重新啟動恢復 {autoResumes} 次",
+    "recoveryExhausted": "自動恢復預算已用完。已儲存的結果不會遺失，可稍後繼續。",
+    "validationLimit": "{path}：實際 {actual}，上限 {max}"
   }
 }

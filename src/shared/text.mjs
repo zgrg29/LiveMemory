@@ -80,3 +80,36 @@ export function graphemeCount(value) {
   }
   return [...text].length;
 }
+
+/**
+ * JSON Schema string length, measured in Unicode code points.
+ *
+ * `String.prototype.length` counts UTF-16 code units, so an emoji outside the
+ * BMP counts as two. That made character budgets language- and emoji-dependent:
+ * the same "400 characters" rejected a Japanese summary containing a few emoji
+ * earlier than an English one. JSON Schema (2020-12) defines string length as
+ * code points, so schema validation and every prompt/repair measurement use
+ * this helper.
+ */
+export function codePointLength(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return text ? [...text].length : 0;
+}
+
+/**
+ * Cut to at most `max` code points without splitting a surrogate pair. A ZWJ
+ * sequence can still be cut between its joined code points; callers that need
+ * grapheme safety use `truncateText` instead. Analysis text is compressed by AI
+ * rather than trimmed.
+ */
+export function sliceCodePoints(value, max) {
+  const text = value === null || value === undefined ? '' : String(value);
+  const limit = Number.isFinite(max) && max > 0 ? Math.trunc(max) : 0;
+  if (!text) return '';
+  const points = [...text];
+  if (points.length <= limit) return text;
+  if (limit === 0) return '';
+  let output = points.slice(0, limit).join('');
+  while (output.endsWith('\u200D')) output = output.slice(0, -1);
+  return output;
+}

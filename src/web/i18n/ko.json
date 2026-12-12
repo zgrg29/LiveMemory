@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "자막 가져오는 중…",
       "audio": "음성 가져오는 중…"
-    }
+    },
+    "stageRecover": "분석을 자동으로 복구하는 중입니다",
+    "stageRepair": "구조 검증 오류를 수정하는 중입니다",
+    "stageCompress": "너무 긴 요약을 압축하는 중입니다",
+    "autoRepairing": "자동 수정 중: {fields}",
+    "autoContinuing": "완료되지 않은 분석을 자동으로 계속합니다",
+    "reusedSegments": "유효한 세그먼트 {n}개를 재사용했습니다",
+    "recoverySummary": "자동 재개 {passes}회 · 부분 수정 {repairs}회 · 요약 압축 {compressions}회 · 재시작 복구 {autoResumes}회",
+    "recoveryExhausted": "자동 복구 예산을 모두 사용했습니다. 저장된 결과는 유지되며 나중에 계속할 수 있습니다.",
+    "validationLimit": "{path}: 실제 {actual}, 허용 {max}"
   }
 }

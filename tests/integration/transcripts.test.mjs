@@ -106,7 +106,7 @@ test('caption/joint jobs keep versions append-only and reject profile output', a
   const service = new TranscriptAnalysis({db, store, fetchImpl: async (_url, options) => {
     const {messages} = JSON.parse(options.body);
     calls.push(JSON.parse(messages.at(-1).content));
-    return response(calls.length === 3 ? {summary: 'Invalid', viewers: [{}]} : {summary: 'Topic'});
+    return response(calls.length >= 3 ? {summary: 'Invalid', viewers: [{}]} : {summary: 'Topic'});
   }});
   for (const mode of ['subtitle', 'joint', 'subtitle']) {
     const jobId = service.start(id, {mode, transcriptId, rerun: calls.length === 2}, 'ja');
@@ -115,8 +115,13 @@ test('caption/joint jobs keep versions append-only and reject profile output', a
   const jobs = service.list(id);
   assert.equal(jobs.filter(job => job.status === 'complete').length, 2);
   assert.equal(jobs.filter(job => job.status === 'failed').length, 1);
-  assert.deepEqual(jobs.find(job => job.status === 'failed').failure,
-    {stage: 'batch', part: 1, code: 'AUTO_SCHEMA_INVALID'});
+  const failed = jobs.find(job => job.status === 'failed');
+  assert.equal(failed.failure.stage, 'batch');
+  assert.equal(failed.failure.part, 1);
+  assert.equal(failed.failure.code, 'AUTO_SCHEMA_INVALID');
+  // The format failure is bounded: initial request plus at most one automatic
+  // continuation pass per run.
+  assert.equal(calls.length, 5);
   assert.equal(calls[0].chat.length, 0);
   assert.equal(calls[1].chat.length, 2);
   assert.deepEqual(db.prepare('SELECT * FROM viewer_memories').all(), before.viewers);
@@ -124,7 +129,7 @@ test('caption/joint jobs keep versions append-only and reject profile output', a
   assert.deepEqual(db.prepare('SELECT * FROM sessions WHERE id = ?').get(id), before.session);
 });
 
-test('DeepSeek transcript retry resumes the same job and preserves finished segments', async t => {
+test('DeepSeek transcript truncation auto-recovers in one run without repeating finished segments', async t => {
   const db = openDatabase({memory: true});
   t.after(() => db.close());
   migrate(db);
@@ -144,10 +149,6 @@ test('DeepSeek transcript retry resumes the same job and preserves finished segm
       const request = JSON.parse(body);
       assert.deepEqual(request.response_format, {type: 'json_object'});
       requests.push(request.messages.at(-1).content);
-      if (JSON.parse(requests.at(-1)).digests) {
-        assert.match(request.messages[0].content, /at most|under|Summarize/);
-        assert.ok(request.max_tokens >= 1000);
-      }
       if (requests.length === 2) {
         return new Response(JSON.stringify({choices: [{finish_reason: 'length', message: {content: ''}}]}));
       }
@@ -159,15 +160,56 @@ test('DeepSeek transcript retry resumes the same job and preserves finished segm
   const job = service.start(id, input, 'ja');
   assert.equal(service.start(id, input, 'ja'), job);
   await service.running.get(job).task;
-  assert.equal(service.list(id)[0].completed, 1);
-  assert.deepEqual(service.list(id)[0].failure, {stage: 'batch', part: 2, code: 'TRANSCRIPT_OUTPUT_LIMIT'});
-  assert.equal(service.start(id, input, 'ja'), job);
-  await service.running.get(job).task;
-  assert.equal(requests[1], requests[2]);
+  const done = service.list(id)[0];
+  assert.equal(done.status, 'complete');
+  assert.equal(done.completed, done.total);
+  assert.equal(done.usage.requests, 6);
+  assert.equal(done.usage.retries, 1);  // The continuation pass raises the output budget but resends the same input;
+  // it must not re-read an already finished part.
   assert.equal(requests.filter(text => text === requests[0]).length, 1);
+});
+
+test('DeepSeek transcript keeps the retry budget across manual resume', async t => {
+  const db = openDatabase({memory: true});
+  t.after(() => db.close());
+  migrate(db);
+  addBroadcaster(db);
+  const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID});
+  const text = Array.from({length: 40}, (_, i) =>
+    `00:00:${String(i).padStart(2, '0')}.000 --> 00:00:59.000\n${'日'.repeat(28)} ${i}`
+  ).join('\n\n');
+  const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text, language: 'ja'});
+  const model = {...config, providerId: 'deepseek', modelId: 'deepseek-flash',
+    baseUrl: 'https://api.deepseek.com', supportsStructuredOutputs: false};
+  const requests = [];
+  const service = new TranscriptAnalysis({
+    db,
+    store: {...store, getDefault: () => model, get: () => model},
+    fetchImpl: async (_url, {body}) => {
+      requests.push(JSON.parse(body).messages.at(-1).content);
+      if (requests.length >= 2 && requests.length <= 4) {
+        return new Response(JSON.stringify({choices: [{finish_reason: 'length', message: {content: ''}}]}));
+      }
+      return new Response(JSON.stringify({choices: [{finish_reason: 'stop',
+        message: {content: '{"summary":"Topic"}'}}]}));
+    }
+  });
+  const input = {mode: 'subtitle', transcriptId};
+  const job = service.start(id, input, 'ja');
+  await service.running.get(job).task;
+  const failed = service.list(id)[0];
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.failure.code, 'TRANSCRIPT_OUTPUT_LIMIT');
+  // Three automatic passes exhausted their bound. A manual resume continues the
+  // same request counter instead of resetting it to zero.
+  assert.equal(failed.usage.requests, 4);
+  assert.equal(failed.failure.recovery.autoPasses, 2);
   assert.equal(service.start(id, {jobId: job}, 'en'), job);
-  assert.deepEqual(service.list(id).map(({status, locale, failure}) => ({status, locale, failure})),
-    [{status: 'complete', locale: 'ja', failure: null}]);
+  await service.running.get(job).task;
+  const done = service.list(id)[0];
+  assert.equal(done.status, 'complete');
+  assert.equal(done.usage.requests, 8);
+  assert.equal(done.locale, 'ja');
 });
 
 test('structured speech survives a failed thematic fusion and reuses source knowledge on retry', async t => {
@@ -228,11 +270,13 @@ test('structured speech survives a failed thematic fusion and reuses source know
   const second = service.start(id, input, 'zh-CN');
   assert.equal(service.start(id, input, 'en'), second);
   await service.running.get(second).task;
-  const failure = service.list(id).find(job => job.id === second).failure;
-  assert.equal(failure.stage, 'fusion');
-  assert.equal(failure.code, 'TRANSCRIPT_OUTPUT_LIMIT');
-  assert.equal(failure.finishReason, 'length');
-  assert.equal(service.list(id).find(job => job.id === second).usage.retries, 1);
+  const failedJob = service.list(id).find(job => job.id === second);
+  assert.equal(failedJob.failure.stage, 'fusion');
+  assert.equal(failedJob.failure.code, 'TRANSCRIPT_OUTPUT_LIMIT');
+  assert.equal(failedJob.failure.finishReason, 'length');
+  // Two format attempts per pass, at most three bounded passes.
+  assert.equal(failedJob.usage.requests, 6);
+  assert.equal(failedJob.usage.retries, 5);
   assert.equal(speechReport(db, id).id, first);
   assert.deepEqual(memoryState(), afterChat);
   truncate = false;
@@ -365,7 +409,7 @@ test('source planning preserves chat knowledge after retention and combines it o
   assert.equal(speechReport(db, id).id, jobId);
 });
 
-test('structured speech repairs a reproduced cue-count violation and resumes after repeated invalid evidence', async t => {
+test('structured speech caps excess cues locally and stops repeated invalid evidence', async t => {
   const db = openDatabase({memory: true});
   t.after(() => db.close());
   migrate(db);
@@ -385,12 +429,11 @@ test('structured speech repairs a reproduced cue-count violation and resumes aft
     const repair = messages.length > 2 || messages[0].content.includes('Correct the previous response');
     requests.push({first, repair});
     if (first === 1 && !repair) {
-      // Real replay shape with invented text and IDs local to this fixture.
+      // More cues than the per-request ceiling; this is safely capped locally.
       return response({summary: 'Example', topics: [
-        {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1, 2, 3, 4, 5]}
+        {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1, 2, 3, 4, 5, 6, 7]}
       ]});
     }
-    if (first === 1) assert.match(messages.map(message => message.content).join(' '), /SCHEMA_MAX_ITEMS topics\[0\]\.cues/);
     if (first > 1 && !allowSecond) return response({summary: 'Example', topics: [
       {title: 'Example', description: 'Discussion', confidence: 0.8, cues: [1]}
     ]});
@@ -404,13 +447,19 @@ test('structured speech repairs a reproduced cue-count violation and resumes aft
   await service.running.get(job).task;
   const first = service.list(id)[0];
   assert.equal(first.completed, 1);
+  // One request for the locally capped first chunk, two for the invalid second
+  // chunk, and one repeated-error stop in the continuation pass.
+  assert.equal(first.usage.requests, 4);
   assert.equal(first.usage.retries, 2);
   assert.equal(first.failure.validation.code, 'EVIDENCE_OUTSIDE_INPUT');
   assert.equal(first.failure.validation.path, 'topics[0].cues[0]');
+  const capped = JSON.parse(db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = 0')
+    .get(job).digest);
+  assert.equal(capped.topics[0].cues.length, 6);
   assert.equal(service.start(id, input, 'zh-CN'), job);
   await service.running.get(job).task;
   assert.equal(service.list(id)[0].completed, 1);
-  assert.equal(service.list(id)[0].usage.retries, 3);
+  assert.equal(service.list(id)[0].usage.retries, 4);
   allowSecond = true;
   service = create();
   assert.equal(service.start(id, {jobId: job}, 'en'), job);
@@ -419,7 +468,7 @@ test('structured speech repairs a reproduced cue-count violation and resumes aft
   assert.equal(done.status, 'complete');
   assert.equal(done.completed, done.total);
   assert.ok(done.intermediates > 0);
-  assert.equal(requests.filter(row => row.first === 1).length, 2);
+  assert.equal(requests.filter(row => row.first === 1).length, 1);
   const report = speechReport(db, id);
   assert.equal(report.locale, 'zh-CN');
   assert.deepEqual(report.report.disputes, []);

@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "Untertitel werden abgerufen…",
       "audio": "Tonspur wird abgerufen…"
-    }
+    },
+    "stageRecover": "Analyse wird automatisch wiederhergestellt",
+    "stageRepair": "Schema-Validierungsfehler wird repariert",
+    "stageCompress": "Zu lange Zusammenfassung wird komprimiert",
+    "autoRepairing": "Automatische Reparatur: {fields}",
+    "autoContinuing": "Unvollständige Analyse wird automatisch fortgesetzt",
+    "reusedSegments": "{n} gültige Segmente wiederverwendet",
+    "recoverySummary": "Automatisch fortgesetzt {passes} Mal · Feldreparaturen {repairs} · Zusammenfassungskomprimierungen {compressions} · Wiederaufnahmen nach Neustart {autoResumes}",
+    "recoveryExhausted": "Das Budget für die automatische Wiederherstellung ist aufgebraucht. Gespeicherte Ergebnisse bleiben erhalten und können später fortgesetzt werden.",
+    "validationLimit": "{path}: {actual} tatsächlich, {max} erlaubt"
   }
 }

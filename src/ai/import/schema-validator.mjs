@@ -9,9 +9,20 @@
  *
  * Every error carries a stable code, the exact JSON path and parameters so the
  * console can tell the user which field is wrong, why, and how to fix it.
+ *
+ * String lengths are measured in Unicode code points, as JSON Schema defines
+ * them. The earlier `String.length` measurement counted UTF-16 code units, so
+ * emoji and supplementary-plane characters consumed two units and non-Latin
+ * reports were rejected earlier than equivalent English text.
  */
 
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function stringLength(value) {
+  let count = 0;
+  for (const _ of value) count += 1;
+  return count;
+}
 
 export const SCHEMA_LIMITS = Object.freeze({
   maxDepth: 24,
@@ -136,11 +147,12 @@ function validateNode(schema, value, path, errors, depth) {
     }
   }
   if (typeof value === 'string') {
-    if (schema.minLength !== undefined && value.length < schema.minLength) {
-      pushError(errors, path, 'SCHEMA_MIN_LENGTH', {min: schema.minLength, actual: value.length});
+    const length = stringLength(value);
+    if (schema.minLength !== undefined && length < schema.minLength) {
+      pushError(errors, path, 'SCHEMA_MIN_LENGTH', {min: schema.minLength, actual: length});
     }
-    if (schema.maxLength !== undefined && value.length > schema.maxLength) {
-      pushError(errors, path, 'SCHEMA_MAX_LENGTH', {max: schema.maxLength, actual: value.length});
+    if (schema.maxLength !== undefined && length > schema.maxLength) {
+      pushError(errors, path, 'SCHEMA_MAX_LENGTH', {max: schema.maxLength, actual: length});
     }
     if (schema.format === 'date-time' && (!DATE_TIME.test(value) || !Number.isFinite(Date.parse(value)))) {
       pushError(errors, path, 'SCHEMA_DATETIME', {actual: value.slice(0, 64)});

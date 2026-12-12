@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "Obteniendo subtítulos…",
       "audio": "Obteniendo audio…"
-    }
+    },
+    "stageRecover": "Recuperando el análisis automáticamente",
+    "stageRepair": "Reparando un error de validación del esquema",
+    "stageCompress": "Comprimiendo un resumen demasiado largo",
+    "autoRepairing": "Reparación automática: {fields}",
+    "autoContinuing": "Continuando automáticamente el análisis sin terminar",
+    "reusedSegments": "Se reutilizaron {n} segmentos válidos",
+    "recoverySummary": "Reanudado automáticamente {passes} veces · reparaciones {repairs} · compresiones {compressions} · recuperaciones tras reinicio {autoResumes}",
+    "recoveryExhausted": "El presupuesto de recuperación automática se agotó. Los resultados guardados se conservan y puede continuar más tarde.",
+    "validationLimit": "{path}: {actual} real, {max} permitido"
   }
 }

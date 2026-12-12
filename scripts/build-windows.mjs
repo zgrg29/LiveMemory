@@ -178,6 +178,11 @@ const REQUIRED_MODULES = [
   'src/monitoring/detectors/tiktok.mjs',
   'src/web/js/auth.js',
   'src/web/js/pages/help.js',
+  'src/server/index.mjs',
+  'src/transcripts/analysis.mjs',
+  'src/transcripts/limits.mjs',
+  'src/transcripts/repair.mjs',
+  'src/transcripts/response.mjs',
   'src/storage/repositories/ai-translations.mjs',
   'src/storage/repositories/ai-aggregate-nodes.mjs',
   'src/shared/build-info.mjs'

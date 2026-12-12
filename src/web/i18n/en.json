@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "Getting captions…",
       "audio": "Getting audio…"
-    }
+    },
+    "stageRecover": "Recovering the analysis automatically",
+    "stageRepair": "Repairing a schema validation error",
+    "stageCompress": "Compressing an overlong summary",
+    "autoRepairing": "Auto-repairing: {fields}",
+    "autoContinuing": "Continuing the unfinished analysis automatically",
+    "reusedSegments": "Reused {n} valid segments",
+    "recoverySummary": "Auto-continued {passes} times · field repairs {repairs} · summary compressions {compressions} · restart resumes {autoResumes}",
+    "recoveryExhausted": "The automatic recovery budget is exhausted. Saved results are preserved and can be resumed later.",
+    "validationLimit": "{path}: {actual} actual, {max} allowed"
   }
 }

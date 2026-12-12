@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "Récupération des sous-titres…",
       "audio": "Récupération de la piste audio…"
-    }
+    },
+    "stageRecover": "Récupération automatique de l’analyse",
+    "stageRepair": "Réparation d’une erreur de validation du schéma",
+    "stageCompress": "Compression d’un résumé trop long",
+    "autoRepairing": "Réparation automatique : {fields}",
+    "autoContinuing": "Reprise automatique de l’analyse inachevée",
+    "reusedSegments": "{n} segments valides réutilisés",
+    "recoverySummary": "Reprise automatique {passes} fois · réparations {repairs} · compressions {compressions} · reprises après redémarrage {autoResumes}",
+    "recoveryExhausted": "Le budget de récupération automatique est épuisé. Les résultats enregistrés sont conservés et peuvent être repris plus tard.",
+    "validationLimit": "{path} : {actual} réel, {max} autorisé"
   }
 }

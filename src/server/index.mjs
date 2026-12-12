@@ -331,6 +331,9 @@ export async function startServer({
     });
     providerConfigStore.load();
     const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl, logger, now});
+    // Production: finish a speech job that a crash/exit interrupted. Embedded
+    // tests pass `auto` (a mock provider) and decide explicitly when to resume.
+    if (!auto) setImmediate(() => transcriptAnalysis.resumeInterrupted());
     const archiveChecks = new ArchiveChecks({now});
     const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache});
     const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: [new WhisperSpeechProvider()]});

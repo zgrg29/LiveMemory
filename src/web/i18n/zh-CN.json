@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "正在获取直播字幕…",
       "audio": "正在获取直播音频…"
-    }
+    },
+    "stageRecover": "正在自动恢复分析",
+    "stageRepair": "正在修复结构校验错误",
+    "stageCompress": "正在压缩超长摘要",
+    "autoRepairing": "正在自动修复：{fields}",
+    "autoContinuing": "正在自动继续未完成的分析",
+    "reusedSegments": "已复用 {n} 个有效分段",
+    "recoverySummary": "自动续跑 {passes} 次 · 局部修复 {repairs} 次 · 摘要压缩 {compressions} 次 · 重启恢复 {autoResumes} 次",
+    "recoveryExhausted": "自动恢复预算已用完。已保存的结果不会丢失，可稍后继续。",
+    "validationLimit": "{path}：实际 {actual}，上限 {max}"
   }
 }

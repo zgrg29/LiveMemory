@@ -29,7 +29,8 @@ const webRoot = fileURLToPath(new URL('../../src/web/i18n/', import.meta.url));
 // Translation storage/internal/request diagnostics add 3 keys.
 // v0.19.3 translation diagnostics add 8 keys.
 // dev.2 removes the archive engineering controls and translates the unified workflow.
-const LEAF_KEYS = 2491;
+// v0.21.2 speech recovery adds 9 status/diagnostic keys → 2,500.
+const LEAF_KEYS = 2500;
 
 /** Legacy native-name keys kept from the three-language era. */
 const LEGACY_NAME_KEYS = {'zh-CN': 'zh', ja: 'ja', en: 'en'};

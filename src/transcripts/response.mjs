@@ -10,11 +10,39 @@ const MAX_NODE_RETRIES = 5;
 const MAX_WAIT_MS = 30_000;
 const FINISH_REASONS = new Set(['stop', 'length', 'content_filter', 'tool_calls', 'end_turn', 'max_tokens']);
 
-export async function structuredResponse({provider, request, validate, progress, recordAttempt}) {
+function describeIssue(validation) {
+  if (!validation) return '';
+  const {code, path, actual, max, min} = validation;
+  const field = path ? ` ${path}` : '';
+  if (code === 'SCHEMA_MAX_LENGTH') return `${code}${field}: actual ${actual} characters, maximum ${max}`;
+  if (code === 'SCHEMA_MAX_ITEMS') return `${code}${field}: actual ${actual} items, maximum ${max}`;
+  if (code === 'SCHEMA_MIN_LENGTH') return `${code}${field}: actual ${actual} characters, minimum ${min}`;
+  return `${code}${field}`;
+}
+
+function specificRepairInstruction(error, responseSchema) {
+  const issue = error.validation ?? {};
+  if (issue.code === 'SCHEMA_MAX_LENGTH') {
+    return `Shorten only the text field at "${issue.path}" from ${issue.actual} to at most ${issue.max} characters. ` +
+      'Preserve every fact, name, date, number and attribution; do not add new content. Keep all other fields unchanged.';
+  }
+  if (issue.code === 'SCHEMA_MAX_ITEMS') {
+    return `Reduce only the array at "${issue.path}" from ${issue.actual} to at most ${issue.max} items. ` +
+      'Merge duplicate items first; keep the most important evidence-backed items; do not invent replacements.';
+  }
+  if (issue.code === 'SCHEMA_REQUIRED') {
+    return `Add the missing required field at "${issue.path}" using only supplied evidence.`;
+  }
+  return `Correct the previous response: ${issue.code ?? error.code}${issue.path ? ` at ${issue.path}` : ''}.`;
+}
+
+export async function structuredResponse({provider, request, validate, progress, recordAttempt,
+  normalize = null, repair = null}) {
   const input = request.messages.at(-1);
   let messages = request.messages;
   let maxTokens = request.maxTokens ?? 1800;
-  let repaired = false;
+  let formatRepairs = 0;
+  let targetedRepairs = 0;
   let retriedTimeout = false;
   for (let attempt = 0; attempt <= MAX_NODE_RETRIES; attempt++) {
     request.signal.throwIfAborted();
@@ -30,10 +58,14 @@ export async function structuredResponse({provider, request, validate, progress,
       const parsed = extractJsonObject(answer.text);
       if (!parsed) throw transcriptError('AUTO_INVALID_JSON');
       const speech = request.responseSchema === speechSchema || request.responseSchema === speechExtractionSchema;
-      const result = validate(speech ? normalizeSpeech(parsed) : parsed);
+      const candidate = speech ? normalizeSpeech(parsed) : parsed;
+      const normalized = speech && normalize ? normalize(candidate) : candidate;
+      const result = validate(normalized);
       recordAttempt(attempt, answer);
       progress.retrying = false;
       progress.retry = null;
+      progress.strategy = null;
+      progress.repairing = null;
       return result;
     } catch (error) {
       if (request.signal.aborted) {
@@ -46,7 +78,7 @@ export async function structuredResponse({provider, request, validate, progress,
         PROVIDER_ERROR.EMPTY, PROVIDER_ERROR.FORMAT].includes(error.code);
       const timeout = error.kind === ERROR_KIND.TIMEOUT && !error.receivedOutput && !retriedTimeout;
       const temporary = error instanceof ProviderHttpError && (error.retryable || timeout) && !format;
-      const repair = finishReason !== 'content_filter' && (format || truncated);
+      const repairAllowed = finishReason !== 'content_filter' && (format || truncated);
       const usage = answer?.usage ?? error.usage;
       error.diagnostic = {
         ...(FINISH_REASONS.has(finishReason) ? {finishReason} : {}),
@@ -56,26 +88,78 @@ export async function structuredResponse({provider, request, validate, progress,
         inputBytes: Buffer.byteLength(input.content),
         ...(answer ? {outputBytes: Buffer.byteLength(answer.text)} : {})
       };
+      // Keep the parsed value only for in-process repair; it is never logged or
+      // written to the job diagnostics.
+      if (answer && !error.rawText) error.rawText = answer.text;
       recordAttempt(attempt, answer ?? error, error);
-      if (attempt === MAX_NODE_RETRIES || progress.retries >= MAX_SPEECH_RETRIES ||
-          (!temporary && (!repair || repaired)) || error.retryAfterMs > MAX_WAIT_MS) throw error;
+      // Repeated identical schema failures must change strategy, not repeat the
+      // same request. Truncation is a different signal and keeps its existing
+      // bounded output-budget recovery / TRANSCRIPT_OUTPUT_LIMIT diagnostic.
+      if (progress.sameErrorCount >= 3 && finishReason !== 'length') {
+        error.repeatLimit = true;
+        error.diagnostic = {...error.diagnostic, repeatLimit: true};
+        throw error;
+      }
+      if (attempt === MAX_NODE_RETRIES || progress.retries >= (progress.maxRetries ?? MAX_SPEECH_RETRIES) ||
+          (!temporary && (!repairAllowed || formatRepairs >= (targetedRepairs > 0 ? 2 : 1))) ||
+          error.retryAfterMs > MAX_WAIT_MS) throw error;
       const delay = temporary ? retryDelayMs(attempt, {
         baseMs: 1000, maxMs: MAX_WAIT_MS, retryAfterMs: error.retryAfterMs
       }) : 0;
-      progress.retrying = true;
-      progress.retry = {n: attempt + 1, total: MAX_NODE_RETRIES, at: Date.now() + delay};
       if (temporary) {
+        progress.retrying = true;
+        progress.retry = {n: attempt + 1, total: MAX_NODE_RETRIES, at: Date.now() + delay};
         retriedTimeout ||= timeout;
         await sleepWithSignal(delay, request.signal);
         continue;
       }
-      repaired = true;
+      // First try the field-aware repair supplied by the caller. It may issue one
+      // targeted compression request, so it must run before the generic prompt.
+      if (repair && error.validation && targetedRepairs < 1) {
+        targetedRepairs++;
+        progress.strategy = 'targeted-repair';
+        try {
+          const repaired = await repair({
+            value: extractJsonObject(answer?.text) ?? null,
+            error,
+            attempt: attempt + 1,
+            provider,
+            request,
+            recordAttempt,
+            progress
+          });
+          if (repaired != null) {
+            const result = validate(repaired);
+            progress.retrying = false;
+            progress.retry = null;
+            progress.strategy = null;
+            progress.repairing = null;
+            return result;
+          }
+        } catch (repairError) {
+          // A failed compression is a real output failure: keep its diagnostic
+          // and let the bounded loop decide whether another strategy is allowed.
+          if (repairError.validation) {
+            error.validation = {...error.validation, ...repairError.validation};
+            error.diagnostic.validation = error.validation;
+          }
+          repairError.validation ??= error.validation;
+          repairError.diagnostic = {...error.diagnostic, ...(repairError.diagnostic ?? {}),
+            validation: repairError.validation};
+          repairError.finishReason ??= error.finishReason;
+          throw repairError;
+        }
+      }
+      formatRepairs++;
       if (request.retryMaxTokens) maxTokens = request.retryMaxTokens;
       else if (truncated && (provider.providerId === 'deepseek' || provider.contextLength >= 16000)) maxTokens = 2400;
-      const issue = error.validation ? ` (${error.validation.code} ${error.validation.path})` : '';
-      const instruction = `Correct the previous response: ${truncated ? 'output truncated' : error.code}${issue}. ` +
-        'Keep the same evidence and claims that are supported. Remove unsupported claims. ' +
+      const issue = error.validation ? describeIssue(error.validation) : error.code;
+      const instruction = `${specificRepairInstruction(error, request.responseSchema)} ` +
+        `Violation: ${issue}. Keep the same evidence and claims that are supported. Remove unsupported claims. ` +
         'Return only the corrected JSON and keep the response concise.';
+      progress.retrying = true;
+      progress.retry = {n: attempt + 1, total: MAX_NODE_RETRIES, at: Date.now()};
+      progress.strategy = 'schema-repair';
       const exact = `${instruction} JSON schema: ${JSON.stringify(request.responseSchema)}`;
       const full = [...request.messages, {role: 'assistant', content: answer?.text ?? ''}, {role: 'user', content: exact}];
       const fits = Buffer.byteLength(JSON.stringify(full)) + maxTokens + 128 < (provider.contextLength ?? 8192);

@@ -3,23 +3,29 @@ import {transcriptError} from './store.mjs';
 import {getResult, listEvidence} from '../storage/repositories/ai-results.mjs';
 import {buildSessionAnalysisReport, __internal as analysisReport} from '../analytics/ai/report.mjs';
 import {projectReportTimeline, reportTimeline} from './timeline.mjs';
+import {SPEECH_LIMITS} from './limits.mjs';
 
-const text = {type: 'string', minLength: 1, maxLength: 220};
+const text = maxLength => ({type: 'string', minLength: 1, maxLength});
 const object = properties => ({
   type: 'object', properties, required: Object.keys(properties), additionalProperties: false
 });
 export const sections = ['topics', 'sentiment', 'disputes', 'highlights'];
 const entry = object({
-  title: text,
-  description: text,
+  title: text(SPEECH_LIMITS.title.hard),
+  description: text(SPEECH_LIMITS.description.hard),
   confidence: {type: 'number', minimum: 0, maximum: 1},
-  cues: {type: 'array', minItems: 1, maxItems: 4, items: {type: 'integer', minimum: 1}}
+  cues: {type: 'array', minItems: 1, maxItems: SPEECH_LIMITS.cues, items: {type: 'integer', minimum: 1}}
 });
+// One analysed chunk or one fusion node. The summary ceiling is the interim
+// budget; only the assembled whole-recording report may use the larger final
+// budget. Both are far above the old 400-character limit, which normal Japanese
+// and Chinese summaries exceeded.
 export const speechSchema = object({
-  summary: {...text, maxLength: 400},
-  ...Object.fromEntries(sections.map(section => [section, {type: 'array', maxItems: 2, items: entry}]))
+  summary: text(SPEECH_LIMITS.interimSummary.hard),
+  ...Object.fromEntries(sections.map(section => [section, {type: 'array', maxItems: SPEECH_LIMITS.sectionItems, items: entry}]))
 });
-const detailedEntry = object({...entry.properties, keyPoints: {type: 'array', maxItems: 3, items: text}});
+const detailedEntry = object({...entry.properties,
+  keyPoints: {type: 'array', maxItems: SPEECH_LIMITS.keyPoints, items: text(SPEECH_LIMITS.keyPoint.hard)}});
 export const speechExtractionSchema = object({
   ...speechSchema.properties,
   ...Object.fromEntries(sections.map(section => [
@@ -31,19 +37,20 @@ const diagnosticPath = /^(?:summary|(?:topics|sentiment|disputes|highlights)(?:\
 
 // A request can emit at most two entries per section. A completed report
 // assembles validated entries from up to 2048 requests.
-function knowledgeSchema(maxItems) {
+function knowledgeSchema(maxItems, summaryMax) {
   const compatibleEntry = {...detailedEntry, required: entry.required};
   return object({
     ...speechSchema.properties,
+    summary: text(summaryMax),
     ...Object.fromEntries(sections.map(section => [section, {type: 'array', maxItems, items: compatibleEntry}]))
   });
 }
-const speechPartSchema = knowledgeSchema(2);
-const speechReportSchema = knowledgeSchema(4096);
+const speechPartSchema = knowledgeSchema(SPEECH_LIMITS.sectionItems, SPEECH_LIMITS.interimSummary.hard);
+const speechReportSchema = knowledgeSchema(SPEECH_LIMITS.assembledItems, SPEECH_LIMITS.summary.hard);
 
-function invalidKnowledge(code, path = '') {
+function invalidKnowledge(code, path = '', params = {}) {
   const error = transcriptError('AUTO_SCHEMA_INVALID');
-  error.validation = {code, path: diagnosticPath.test(path) ? path : ''};
+  error.validation = {...params, code, path: diagnosticPath.test(path) ? path : ''};
   return error;
 }
 
@@ -60,15 +67,19 @@ export function normalizeSpeech(value) {
 
 export function validateSpeech(value, allowedCues, {assembled = false} = {}) {
   const [issue] = validateAgainstSchema(assembled ? speechReportSchema : speechPartSchema, value);
-  if (issue) throw invalidKnowledge(issue.code, issue.path);
-  if (!value.summary.trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', 'summary');
+  if (issue) throw invalidKnowledge(issue.code, issue.path, issue.params);
+  if (!value.summary.trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', 'summary', {min: 1, actual: 0});
   for (const section of sections) {
     for (const [index, item] of value[section].entries()) {
       const path = `${section}[${index}]`;
       for (const field of ['title', 'description']) {
-        if (!item[field].trim()) throw invalidKnowledge('SCHEMA_MIN_LENGTH', `${path}.${field}`);
+        if (!item[field].trim()) {
+          throw invalidKnowledge('SCHEMA_MIN_LENGTH', `${path}.${field}`, {min: 1, actual: 0});
+        }
       }
-      if (item.keyPoints?.some(point => !point.trim())) throw invalidKnowledge('SCHEMA_MIN_LENGTH', `${path}.keyPoints`);
+      if (item.keyPoints?.some(point => !point.trim())) {
+        throw invalidKnowledge('SCHEMA_MIN_LENGTH', `${path}.keyPoints`, {min: 1, actual: 0});
+      }
       const badCue = item.cues.findIndex(cue => !allowedCues.has(cue));
       if (badCue >= 0) throw invalidKnowledge('EVIDENCE_OUTSIDE_INPUT', `${path}.cues[${badCue}]`);
     }

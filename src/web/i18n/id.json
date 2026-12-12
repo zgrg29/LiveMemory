@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "Mengambil takarir…",
       "audio": "Mengambil audio…"
-    }
+    },
+    "stageRecover": "Memulihkan analisis secara otomatis",
+    "stageRepair": "Memperbaiki kesalahan validasi skema",
+    "stageCompress": "Memampatkan ringkasan yang terlalu panjang",
+    "autoRepairing": "Perbaikan otomatis: {fields}",
+    "autoContinuing": "Melanjutkan analisis yang belum selesai secara otomatis",
+    "reusedSegments": "{n} segmen valid digunakan ulang",
+    "recoverySummary": "Dilanjutkan otomatis {passes} kali · perbaikan {repairs} · pemampatan {compressions} · pemulihan setelah mulai ulang {autoResumes}",
+    "recoveryExhausted": "Anggaran pemulihan otomatis habis. Hasil yang tersimpan tetap ada dan dapat dilanjutkan nanti.",
+    "validationLimit": "{path}: {actual} aktual, {max} diizinkan"
   }
 }

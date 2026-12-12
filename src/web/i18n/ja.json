@@ -2764,6 +2764,15 @@
     "preparing": {
       "captions": "字幕を取得しています…",
       "audio": "音声を取得しています…"
-    }
+    },
+    "stageRecover": "分析を自動復旧しています",
+    "stageRepair": "構造検証エラーを修復しています",
+    "stageCompress": "長すぎる要約を圧縮しています",
+    "autoRepairing": "自動修復中：{fields}",
+    "autoContinuing": "未完了の分析を自動継続しています",
+    "reusedSegments": "{n} 件の有効なセグメントを再利用しました",
+    "recoverySummary": "自動再開 {passes} 回 · 部分修復 {repairs} 回 · 要約圧縮 {compressions} 回 · 再起動復旧 {autoResumes} 回",
+    "recoveryExhausted": "自動復旧の上限に達しました。保存済みの結果は失われません。後で続行できます。",
+    "validationLimit": "{path}：実際 {actual}、上限 {max}"
   }
 }
