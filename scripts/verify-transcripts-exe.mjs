@@ -126,6 +126,10 @@ try {
   }
 
   if (authorizedSpeech) {
+    const appRoots = readdirSync(join(data, 'app'), {withFileTypes: true}).filter(entry => entry.isDirectory());
+    assert.equal(appRoots.length, 1);
+    const extractedWhisper = join(data, 'app', appRoots[0].name, 'speech-assets', 'whisper-cli.exe');
+    rmSync(extractedWhisper);
     await call('/speech?engine=whisper.cpp-1.8.3-base-q5_1&language=ja', readFileSync(authorizedSpeech), 'POST', true);
     const complete = await waitFor(async () => {
       const result = await call('', undefined, 'GET');
@@ -134,7 +138,7 @@ try {
     assert.equal(complete.speech.job.status, 'complete');
     const speech = complete.tracks.find(track => track.source === 'whisper');
     assert.ok(speech?.cueCount > 0);
-    console.log(JSON.stringify({whisper: 'pass', generatedCues: speech.cueCount}));
+    console.log(JSON.stringify({whisper: 'pass', generatedCues: speech.cueCount, extractedCliRemoved: true}));
   }
   console.log(JSON.stringify({testedExeSha256: createHash('sha256').update(readFileSync(shippingExe)).digest('hex')}));
 } finally {

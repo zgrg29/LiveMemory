@@ -15,6 +15,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
+| `v0.21.4-rc.1` | Windows 独立发行测试预发布 | `v0.21.4-rc.1` → `3d24444` | `479544555` · 2026-12-12T14:36:07Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Pre-release · Latest 为 v0.21.0 |
 | `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · Latest 仍为 v0.21.0 |
 | `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release；Latest 仍为 v0.21.0 |
 | `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
@@ -31,6 +32,20 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.21.4-rc.1 · Windows 独立发行（2026-12-12）
+
+- [GitHub 测试预发布](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1)，Release `479544555`，`draft=false`、`prerelease=true`。Tag object `2c67251e57322b48f7ff9cfda480765976d2ffc9` → `3d24444f5979b64e840996c42dff5f629779758a`。Release body SHA-256 `ef76af4dfde180e7ab33d333193f734973c462430ef900360bea3f7e8f302708`。
+- Windows x64 Build `d7f9f40c2a24`，Node 24.24.0，`requireAdministrator`，Schema 18。本地目录 `dist/release-v0.21.4-rc.1/`。以下三个公开资产已重新下载，大小与 SHA-256 均等于本地文件。
+
+| 资产 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `LiveMemory.exe` | 161,260,544 | `ba7738b89e1a8db10bb01ec8e5237a81f701067c240a2c74fc0cbb11ebc60b0b` |
+| `SHA256SUMS.txt` | 81 | `3103a58fc2fd9a05ea2cfef297b7cbf706a1ad4e2ae76a77f9cbb8415ed06889` |
+| `build-provenance.json` | 35,178 | `8419e01feb564db9c975a005b7c24a13fdedaff81e787ef54c87178b762ef687` |
+
+- 回归 1,611 通过、2 个旧基线同样复现的 ACL 删除失败、2 跳过。启动 11/11、帮助 14/14、真实字幕和音轨、组件修复及 Whisper 通过。干净 Windows 和人工门禁仍未完成，正式 Latest 仍为 v0.21.0。见 [测试计划](TEST_PLAN.md)。
+- 重新核查旧 `v0.21.3-rc.3`。Tag 指向 `ae7e2ff`，公开 EXE 等于本地 `release-v0.21.3-rc.4` 中的验收文件。旧同名 `release-v0.21.3-rc.3` 本地文件的 SHA-256 则以 `dc1edc86` 开头，与公开 EXE 不同。新版发布前同时核对目录、Tag、来源与验收摘要。
 
 ## v0.21.3-rc.3 · 长直播汇总恢复（2026-12-12）
 
