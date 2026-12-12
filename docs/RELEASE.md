@@ -116,6 +116,7 @@ dist/
 - `SHA256SUMS.txt` 必须覆盖实际发布的 EXE；校验文件本身的大小与 SHA-256 也记录下来。
 - 不要把 `dist/`、`build/`、测试数据、数据库或凭据提交到 Git。
 - 正式构建需要干净的已提交工作区与固定摘要的 Whisper 文件。使用 `LIVEMEMORY_WHISPER_ASSETS` 指定语音资产目录。离线构建可用 `LIVEMEMORY_NODE_EXE` 和 `LIVEMEMORY_POSTJECT_TGZ` 提供官方文件，固定摘要校验仍执行。构建从同一提交归档取源码、使用提交时间与独立 staging。需要字节级复现时，在另一新目录重复构建并核对摘要。
+- 构建测试预发布时传入 `--release --release-tag=vX.Y.Z-rc.N`。目录名和来源清单均绑定该 Tag。静态 Whisper 的构建输入和校验值见 `scripts/build-whisper-windows.mjs`。将固定来源的模型放入脚本输出的目录后作为语音资产输入。
 - 用来源清单所记 Node 运行全量回归，并运行 `scripts/verify-exe.mjs` 与 `scripts/verify-transcripts-exe.mjs` 指向候选。以供应商公告核对 Node、Whisper、yt-dlp 及构建工具，审查运行时可达性。报告应区分固定摘要、上游签名和本机安全扫描的结果。
 - 公开开源项目可评估 SignPath Foundation 免费签名。资格、CI 来源、签名审批与项目声明以其条款为准。Azure Artifact Signing 可作为有预算和符合身份验证条件时的选项。代码签名之外仍需完成下载检测。 [SignPath 条件](https://signpath.org/terms) · [Microsoft 代码签名选项](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options)
 
@@ -154,7 +155,7 @@ RELEASE_NOTES、SHA256SUMS）。是否重新启用压缩包由用户决定；不
 2. 提交发布文档与版本变化（本地 Commit）。
 3. 获得用户明确授权后 Push 目标分支。
 4. 创建 annotated Tag `vX.Y.Z`，指向包含最终 `src/` 的发布提交。
-5. 创建 GitHub Release（Draft 或直接 Published，按用户决定），上传 EXE 与 `SHA256SUMS.txt`。
+5. 用 `node scripts/verify-release-assets.mjs dist/release-<TAG> <TAG> <验收记录中的EXE-SHA256>` 核对构建来源、Tag 指向、Manifest 和验收文件摘要。创建 GitHub Release 并从此目录上传 EXE、`SHA256SUMS.txt` 和 `build-provenance.json`。
 6. 将 Release body 设置为 `docs/release-notes/vX.Y.Z.md` 的内容。
 7. 发布后核对：Tag 指向、Release 状态、资产大小与 SHA-256、`/releases/latest`、
    旧版本页面仍可访问。

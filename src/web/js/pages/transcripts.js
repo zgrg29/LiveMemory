@@ -5,6 +5,12 @@ import {prepareSpeechWave} from './speech-wave.js';
 
 const FAILED = new Set(['failed', 'cancelled']);
 const ARCHIVE_STATES = new Set(['processing', 'live', 'temporary', 'rateLimited', 'restricted', 'unavailable']);
+const COMPONENT_ERRORS = {
+  ARCHIVE_COMPONENT_DOWNLOAD: 'transcripts.componentDownloadFailed',
+  ARCHIVE_COMPONENT_INTEGRITY: 'transcripts.componentIntegrityFailed',
+  ARCHIVE_COMPONENT_STORAGE: 'transcripts.componentStorageFailed',
+  ARCHIVE_COMPONENT_START: 'transcripts.componentStartFailed'
+};
 const ANALYSIS_STAGES = {batch: 'transcripts.batchStage', merge: 'ai.center.recovery.aggregate',
   assemble: 'transcripts.stageAssemble',
   fusion: 'transcripts.updateReport', save: 'settings.saving', recover: 'transcripts.stageRecover',
@@ -120,8 +126,14 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
         message = 'ai.center.running';
       }
     } else if (speech?.status === 'running') message = 'transcripts.recognizing';
-    else if (transfer?.status === 'running') message = `transcripts.preparing.${transfer.kind}`;
+    else if (transfer?.status === 'running') message = transfer.phase === 'download'
+      ? 'transcripts.componentInitializing' : `transcripts.preparing.${transfer.kind}`;
     progress.textContent = message ? t(message, messageParams) : '';
+    if (transfer?.diagnostic && failure === COMPONENT_ERRORS[transfer.diagnostic.code]) {
+      const {name, version, appVersion, buildId, code, processCode} = transfer.diagnostic;
+      progress.append(' · ', [`${name} ${version}`, `LiveMemory ${appVersion} / ${buildId}`, code, processCode]
+        .filter(value => value != null).join(' · '));
+    }
     if (analysis) {
       progress.append(' · ', t('transcripts.savedParts', {n: analysis.completed, total: analysis.total}));
       if (analysis.progress?.reusedSegments) {
@@ -271,8 +283,9 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
     if (!transfer || transfer.status === 'running' || speech?.status === 'running') return;
     if (transfer.status !== 'complete' || !data.transfer.audioReady || input.recognizing) {
       afterTransfer = null;
-      failure = ARCHIVE_STATES.has(transfer.status) ? `transcripts.state.${transfer.status}`
-        : transfer.status === 'missing' ? 'transcripts.job.missing' : 'transcripts.prepareFailed';
+      failure = COMPONENT_ERRORS[transfer.diagnostic?.code]
+        ?? (ARCHIVE_STATES.has(transfer.status) ? `transcripts.state.${transfer.status}`
+          : transfer.status === 'missing' ? 'transcripts.job.missing' : 'transcripts.prepareFailed');
       return;
     }
     const engine = data.speech.engines.find(id => id.startsWith('whisper.cpp-'));

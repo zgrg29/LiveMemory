@@ -50,7 +50,7 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 
 In the AI analysis center, analyze chat, speech, or both. Add a source later and reuse completed work. Switch among saved chat, speech, and combined views without an AI request. Translations are cached per report revision. The app shows token usage and estimated fees when rates are available.
 
-For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. For online retrieval, place the [matching yt-dlp executable](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) beside LiveMemory. Long recordings are processed in segments and summarized in stages. The final summary prompt targets a readable range well below the schema ceiling, so Chinese, Japanese and English reports have room for complete facts. If a field is still too long, only that field is compressed; verified segments, intermediate summaries and other fields are reused. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
+For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. Starting in v0.21.4, the first online retrieval automatically downloads and verifies a pinned yt-dlp build from GitHub. Long recordings are processed in segments and summarized in stages. The final summary prompt targets a readable range well below the schema ceiling, so Chinese, Japanese and English reports have room for complete facts. If a field is still too long, only that field is compressed; verified segments, intermediate summaries and other fields are reused. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
 
 ### Platform support
 
@@ -258,7 +258,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 在 AI 分析中心可以分别处理弹幕、语音，或生成综合报告。稍后追加来源会复用已完成的知识。切换三种已保存的报告视角无需调用 AI。译文按报告修订缓存，有可用费率时显示 Token 用量和费用估算。
 
-对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。需要在线获取时，将[匹配版本的 yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) 放在 EXE 同目录。长直播分段处理、多级汇总。最终摘要的目标长度明显低于 Schema 上限，为中文、日文和英文报告保留完整事实的空间；个别字段仍然超长时只压缩该字段，已验证的分段、中间汇总和其他字段继续复用。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
+对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。从 v0.21.4 起，首次在线获取时会从 GitHub 自动下载并验证固定版本的 yt-dlp。长直播分段处理、多级汇总。最终摘要的目标长度明显低于 Schema 上限，为中文、日文和英文报告保留完整事实的空间；个别字段仍然超长时只压缩该字段，已验证的分段、中间汇总和其他字段继续复用。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
 
 ### 平台支持
 
@@ -463,7 +463,7 @@ LiveMemory は、**配信者のためのローカル優先 Windows アプリ**�
 
 AI 分析センターでチャット、音声、または両方を分析できます。後から情報源を追加すると、完了済みの分析を再利用します。保存したチャット・音声・統合の各レポートは追加の AI リクエストなしで切り替えられます。翻訳はレポートの版ごとに保存され、利用トークン数と、単価がある場合は概算費用を確認できます。
 
-処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。オンライン取得には[対応する yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26) を EXE と同じフォルダーに置いてください。長時間の配信は分割して段階的に要約します。最終要約の目標長はスキーマ上限より十分低く、日本語・中国語・英語のレポートでも事実を省略しにくくしています。それでも一部のフィールドが長すぎる場合は、そのフィールドだけを圧縮し、検証済みのセグメント、中間要約、他のフィールドは再利用します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
+処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。v0.21.4 以降、初回のオンライン取得時に GitHub から固定バージョンの yt-dlp を自動でダウンロードして検証します。長時間の配信は分割して段階的に要約します。最終要約の目標長はスキーマ上限より十分低く、日本語・中国語・英語のレポートでも事実を省略しにくくしています。それでも一部のフィールドが長すぎる場合は、そのフィールドだけを圧縮し、検証済みのセグメント、中間要約、他のフィールドは再利用します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
 
 ### 対応プラットフォーム
 

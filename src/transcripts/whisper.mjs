@@ -5,6 +5,7 @@ import {existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {getAsset, getAssetKeys, isSea} from 'node:sea';
 import {WHISPER_FILES, WHISPER_MODEL} from './whisper-assets.mjs';
 
 const execute = promisify(execFile);
@@ -60,11 +61,14 @@ export class WhisperSpeechProvider {
 
   constructor({assetRoot = ASSET_ROOT} = {}) {
     this.assetRoot = assetRoot;
+    this.embedded = isSea();
   }
 
   available() {
-    return process.platform === 'win32' && Object.keys(WHISPER_FILES).every(name =>
-      existsSync(join(this.assetRoot, name)));
+    if (process.platform !== 'win32') return false;
+    const embedded = this.embedded ? new Set(getAssetKeys()) : null;
+    return Object.keys(WHISPER_FILES).every(name => embedded
+      ? embedded.has(`speech-assets/${name}`) : existsSync(join(this.assetRoot, name)));
   }
 
   async open(cache) {
@@ -72,7 +76,9 @@ export class WhisperSpeechProvider {
     const close = () => rm(work, {recursive: true, force: true});
     try {
       for (const [name, expected] of Object.entries(WHISPER_FILES)) {
-        const asset = await readFile(join(this.assetRoot, name));
+        const asset = this.embedded
+          ? Buffer.from(getAsset(`speech-assets/${name}`))
+          : await readFile(join(this.assetRoot, name));
         if (createHash('sha256').update(asset).digest('hex') !== expected) {
           throw new Error('Speech asset integrity check failed');
         }
@@ -88,8 +94,8 @@ export class WhisperSpeechProvider {
           await rm(`${output}.json`, {force: true});
           await writeFile(input, wrapPcm(pcm));
           await execute(exe, [
-            '-m', join(work, WHISPER_MODEL), '-f', input,
-            '-l', language, '-t', '4', '-ng', '-oj', '-of', output
+            '-m', WHISPER_MODEL, '-f', 'input.wav',
+            '-l', language, '-t', '4', '-ng', '-oj', '-of', 'result'
           ], {
             cwd: dirname(exe), windowsHide: true, signal, timeout: 240000, maxBuffer: 512 * 1024,
             env: {SystemRoot: systemRoot, PATH: join(systemRoot, 'System32'), TEMP: work, TMP: work}

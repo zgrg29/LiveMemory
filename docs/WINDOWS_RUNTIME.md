@@ -4,7 +4,8 @@
 
 ## 1. 交付形态
 
-- 单一可执行文件 `LiveMemory.exe`，包含 Node.js 与正式构建的 Whisper 语音组件。
+- 单一可执行文件 `LiveMemory.exe`，正式构建包含 Node.js、静态 Whisper CLI、语音模型和许可证。Windows 提供系统 UCRT。Whisper 每次使用时从已嵌入资源写入独立任务目录并核对 SHA-256。
+- 首次在线获取 YouTube 归档时，从 yt-dlp 官方 GitHub Release 取得固定版本。只接收预期长度和 SHA-256 的文件，原子安装到数据目录的内容寻址缓存。启动任务时重新校验并使用隔离副本，再执行版本探测。文件缺失或损坏时重新获取。归档工具发现与 EXE 名称、所在目录、工作目录和系统 PATH 无关。
 - 用户无需安装 Python、Node.js、npm、数据库或任何开发依赖。
 - 正式 EXE 的 PE RT_MANIFEST 为 `requireAdministrator`。双击由 Windows 显示标准 UAC 提示，确认后以管理员权限启动。
 - 安装目录可以只读；用户数据仍写入 `%LOCALAPPDATA%\LiveMemory\`（或显式指定的可写目录）。

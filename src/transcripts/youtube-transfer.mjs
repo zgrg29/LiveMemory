@@ -5,19 +5,19 @@ import {pipeline} from 'node:stream/promises';
 import {mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {isSea} from 'node:sea';
-import {dirname, join} from 'node:path';
+import {join} from 'node:path';
+import {ARCHIVE_COMPONENT, componentError, prepareArchiveComponent} from './archive-component.mjs';
 import {parseSubtitles} from './parse.mjs';
 import {requireYouTubeSession, saveSubtitleCues, transcriptError} from './store.mjs';
 
 const execute = promisify(execFile);
-const EXTRACTOR_HASH = 'f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d';
 const LANGUAGE = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/;
 const MAX_AUDIO = 64 * 1024 * 1024;
 const ARGUMENTS = [
   '--ignore-config', '--no-plugin-dirs', '--no-js-runtimes', '--no-remote-components',
   '--no-playlist', '--socket-timeout', '15', '--retries', '0', '--fragment-retries', '0',
-  '--extractor-retries', '0', '--no-progress', '--no-cache-dir', '--abort-on-unavailable-fragments'
+  '--extractor-retries', '0', '--no-progress', '--no-cache-dir', '--abort-on-unavailable-fragments',
+  '--match-filter', 'live_status=was_live'
 ];
 
 export function originalAudioLanguage(reported, formats) {
@@ -57,10 +57,10 @@ async function transfer(url, destination, maximum, signal, timeout) {
   return size;
 }
 export class ArchiveTransfers {
-  constructor({db, cache, binary = isSea() ? join(dirname(process.execPath), 'yt-dlp.exe') : null}) {
+  constructor({db, cache, buildInfo}) {
     this.db = db;
     this.cache = cache;
-    this.binary = binary;
+    this.buildInfo = buildInfo;
     this.active = null;
     this.results = new Map();
     this.cooldown = 0;
@@ -69,7 +69,7 @@ export class ArchiveTransfers {
 
   state(id) {
     return {
-      enabled: Boolean(this.binary && existsSync(this.binary)),
+      enabled: process.platform === 'win32' && process.arch === 'x64',
       job: this.results.get(id) ?? null,
       audioReady: this.results.get(id)?.kind === 'audio' && this.results.get(id)?.status === 'complete'
     };
@@ -109,18 +109,37 @@ export class ArchiveTransfers {
     this.results.set(id, result);
     const task = (async () => {
       if (automatic) return this.run(id, videoId, 'captions', null, controller.signal, result, kind === 'auto');
-      if (kind !== 'preferred') return this.run(id, videoId, kind, language, controller.signal);
+      if (kind !== 'preferred') return this.run(id, videoId, kind, language, controller.signal, result);
       const cached = this.db.prepare(`
         SELECT 1 FROM session_transcripts WHERE session_id = ? AND language = ?
           AND source IN ('youtubeManual','youtubeAutomatic')
       `).get(id, language);
-      if (cached || await this.run(id, videoId, 'captions', language, controller.signal)) return true;
+      if (cached || await this.run(id, videoId, 'captions', language, controller.signal, result)) return true;
       controller.signal.throwIfAborted();
       result.kind = 'audio';
-      return this.run(id, videoId, 'audio', language, controller.signal);
+      return this.run(id, videoId, 'audio', language, controller.signal, result);
     })().then(found => {
       result.status = found ? 'complete' : 'missing';
     }).catch(error => {
+      if (controller.signal.aborted) {
+        result.status = 'cancelled';
+        return;
+      }
+      if (error.componentCode) {
+        result.status = 'componentFailed';
+        result.diagnostic = {
+          name: ARCHIVE_COMPONENT.name,
+          version: ARCHIVE_COMPONENT.version,
+          appVersion: this.buildInfo?.version ?? null,
+          buildId: this.buildInfo?.buildId ?? null,
+          stage: result.phase,
+          code: error.componentCode,
+          recoveryAttempted: result.recoveryAttempted === true,
+          processCode: Number.isInteger(error.cause?.code) || /^[A-Z][A-Z0-9_]{1,30}$/.test(error.cause?.code ?? '')
+            ? error.cause.code : null
+        };
+        return;
+      }
       const diagnostics = String(error.stderr ?? '');
       if (error.status === 429 || /\b429\b|too many requests/i.test(diagnostics)) {
         result.status = 'rateLimited';
@@ -132,24 +151,44 @@ export class ArchiveTransfers {
       } else {
         result.status = controller.signal.aborted ? 'cancelled' : (['TimeoutError', 'TypeError'].includes(error.name) || error.killed ? 'temporary' : 'failed');
       }
-    }).finally(() => { this.active = null; });
+    }).finally(() => {
+      delete result.phase;
+      this.active = null;
+    });
     this.active = {id, controller, task};
   }
 
-  async run(id, videoId, kind, language, signal, automatic = null, allowAudio = false) {
-    const work = await mkdtemp(join(this.cache, 'youtube-transfer-'));
+  async run(id, videoId, kind, language, signal, result, allowAudio = false) {
+    result.phase = 'prepare';
+    const work = await mkdtemp(join(this.cache, 'youtube-transfer-'))
+      .catch(error => { throw componentError('ARCHIVE_COMPONENT_STORAGE', error); });
     try {
-      const binary = await readFile(this.binary);
-      if (createHash('sha256').update(binary).digest('hex') !== EXTRACTOR_HASH) {
-        throw new Error('Unexpected extractor digest');
-      }
       const exe = join(work, 'yt-dlp.exe');
-      await writeFile(exe, binary, {flag: 'wx'});
+      const binary = await prepareArchiveComponent(this.cache, {signal, onRecovery: () => {
+        result.phase = 'download';
+        result.recoveryAttempted = true;
+      }});
+      result.phase = 'prepare';
+      await writeFile(exe, binary, {flag: 'wx'})
+        .catch(error => { throw componentError('ARCHIVE_COMPONENT_STORAGE', error); });
       signal.throwIfAborted();
-      const invoke = flags => execute(exe, [...ARGUMENTS, ...flags, '--', `https://www.youtube.com/watch?v=${videoId}`], {
+      const systemRoot = process.env.SystemRoot;
+      const options = {
         cwd: work, signal, windowsHide: true, maxBuffer: 1024 * 1024,
-        timeout: kind === 'audio' ? 240000 : 45000,
-        env: {SystemRoot: process.env.SystemRoot, PATH: join(process.env.SystemRoot, 'System32'), TEMP: work, TMP: work}
+        env: {SystemRoot: systemRoot, PATH: join(systemRoot, 'System32'), TEMP: work, TMP: work}
+      };
+      result.phase = 'start';
+      const probe = await execute(exe, ['--ignore-config', '--no-plugin-dirs', '--version'], {...options, timeout: 30000})
+        .catch(error => { throw componentError('ARCHIVE_COMPONENT_START', error); });
+      if (probe.stdout.trim() !== ARCHIVE_COMPONENT.version) throw componentError('ARCHIVE_COMPONENT_INTEGRITY');
+      result.phase = 'transfer';
+      const invoke = flags => execute(exe, [...ARGUMENTS, ...flags, '--', `https://www.youtube.com/watch?v=${videoId}`], {
+        ...options, timeout: kind === 'audio' ? 240000 : 45000
+      }).catch(error => {
+        if (typeof error.code === 'string' && !error.killed || Number.isInteger(error.code) && (error.code >>> 0) >= 0xc0000000) {
+          throw componentError('ARCHIVE_COMPONENT_START', error);
+        }
+        throw error;
       });
       const metadata = async flags => {
         const {stdout} = await invoke(flags);
@@ -157,6 +196,7 @@ export class ArchiveTransfers {
         if (text === 'NA' || !text) return null;
         return JSON.parse(text);
       };
+      const automatic = language === null;
       if (automatic) {
         const {stdout} = await invoke(['--skip-download', '--print', '%(language)j',
           '--print', '%(formats.:.{language,format_note,acodec,vcodec})j']);
@@ -165,7 +205,7 @@ export class ArchiveTransfers {
         const formats = rawFormats && rawFormats !== 'NA' ? JSON.parse(rawFormats) : [];
         language = originalAudioLanguage(reported, formats);
         if (!language) return false;
-        automatic.language = language;
+        result.language = language;
       }
       if (kind === 'audio') {
         const previous = this.audioFile(id, language);
@@ -220,8 +260,8 @@ export class ArchiveTransfers {
       }
       if (!automatic || !allowAudio) return false;
       signal.throwIfAborted();
-      automatic.kind = 'audio';
-      return this.run(id, videoId, 'audio', language, signal);
+      result.kind = 'audio';
+      return await this.run(id, videoId, 'audio', language, signal, result);
     } finally {
       await rm(work, {recursive: true, force: true}).catch(() => {});
     }

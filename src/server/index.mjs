@@ -335,7 +335,7 @@ export async function startServer({
     // tests pass `auto` (a mock provider) and decide explicitly when to resume.
     if (!auto) setImmediate(() => transcriptAnalysis.resumeInterrupted());
     const archiveChecks = new ArchiveChecks({now});
-    const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache});
+    const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache, buildInfo});
     const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: [new WhisperSpeechProvider()]});
     const analysisRunner = new AnalysisRunner({
       db,

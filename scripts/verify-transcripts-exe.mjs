@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -9,18 +10,23 @@ import {MIGRATIONS} from '../src/storage/database/migrations/index.mjs';
 import {createSession, endSession} from '../src/storage/repositories/sessions.mjs';
 import {VIDEO_ID_PATTERN} from '../src/platforms/youtube/link.mjs';
 import {prepareTestExe} from './test-exe-copy.mjs';
+import {archiveComponentCache} from '../src/transcripts/archive-component.mjs';
 
-const [shippingExe, companionExe, videoId = 'abcdefghijk', authorizedSpeech] = process.argv.slice(2);
+const [shippingExe, publicArchive, authorizedSpeech] = process.argv.slice(2);
+const videoId = publicArchive && publicArchive !== '-' ? publicArchive : 'abcdefghijk';
 if (!shippingExe || !VIDEO_ID_PATTERN.test(videoId)) {
-  throw new Error('Usage: node scripts/verify-transcripts-exe.mjs EXE [COMPANION VIDEO_ID AUTHORIZED_WAV]');
+  throw new Error('Usage: node scripts/verify-transcripts-exe.mjs EXE [AUTHORIZED_JAPANESE_VIDEO_ID_OR_DASH AUTHORIZED_WAV]');
 }
-const scratch = resolve('tests/.tmp');
+const scratch = resolve(process.env.LIVEMEMORY_EXE_TEST_ROOT || 'tests/.tmp');
 mkdirSync(scratch, {recursive: true});
-const root = mkdtempSync(join(scratch, 'lm-transcript-exe-'));
-const data = join(root, 'data');
+const root = mkdtempSync(join(scratch, 'lm 归档 日本語 é-'));
+const data = join(root, '用户 数据');
+const working = join(root, '工作 フォルダー');
+const profile = join(root, 'Local App Data');
+mkdirSync(working);
+mkdirSync(profile);
 const bootstrap = join(root, 'bootstrap.url');
-const exe = prepareTestExe({source: resolve(shippingExe), target: join(root, 'LiveMemory-asInvoker.exe')});
-if (companionExe) copyFileSync(companionExe, join(root, 'yt-dlp.exe'));
+const exe = prepareTestExe({source: resolve(shippingExe), target: join(root, 'Portable 検証.exe')});
 const db = openDatabase({file: join(data, 'database', 'livememory.db')});
 db.exec('CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)');
 const targetSchema = MIGRATIONS.at(-1).version;
@@ -35,8 +41,10 @@ endSession(db, session.id);
 closeDatabase(db);
 
 const app = spawn(exe, ['--no-open', '--data-dir', data, '--lang', 'en'], {
-  windowsHide: true, stdio: 'ignore', env: {
-    ...process.env, LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrap, LIVE_MEMORY_DATA_DIR: data, TEMP: root, TMP: root
+  cwd: working, windowsHide: true, stdio: 'ignore', env: {
+    SystemRoot: process.env.SystemRoot, PATH: join(process.env.SystemRoot, 'System32'),
+    LOCALAPPDATA: profile, USERPROFILE: root,
+    LIVE_MEMORY_TEST_BOOTSTRAP_FILE: bootstrap, LIVE_MEMORY_DATA_DIR: data, TEMP: root, TMP: root
   }
 });
 let launchError;
@@ -76,6 +84,7 @@ try {
   }
   const health = await (await fetch(url + '/api/health')).json();
   const before = await call('', undefined, 'GET');
+  assert.equal(before.transfer.enabled, true, 'A standalone x64 EXE must expose archive retrieval without a sidecar');
   assert.equal(before.tracks.length, 0);
   assert.equal(before.speech.engines.length, 1);
   assert.equal(readdirSync(join(data, 'backups')).filter(name => name.startsWith(`before-schema-${targetSchema}-`)).length, 1);
@@ -86,7 +95,9 @@ try {
   console.log(JSON.stringify({buildId: health.buildId, version: health.version, auth: 'pass',
     migrationBackup: 'pass', localImport: 'pass'}));
 
-  if (companionExe) {
+  if (publicArchive && publicArchive !== '-') {
+    const cached = archiveComponentCache(join(data, 'cache'));
+    assert.equal(existsSync(cached), false);
     const archive = await call('/check', {});
     assert.equal(archive.state, 'tracks');
     await call('/transfer', {kind: 'captions', language: 'ja', authorized: true});
@@ -94,16 +105,20 @@ try {
       const result = await call('', undefined, 'GET');
       return result.transfer.job?.status !== 'running' && result;
     });
-    assert.equal(captions.transfer.job.status, 'complete');
+    assert.equal(captions.transfer.job.status, 'complete', JSON.stringify(captions.transfer.job));
     const track = captions.tracks.find(item => item.source === 'youtubeAutomatic' && item.language === 'ja');
     assert.ok(track?.cueCount > 0);
     console.log(JSON.stringify({youtubeCaptions: 'pass', automaticCues: track.cueCount}));
+    assert.equal(existsSync(cached), true);
+    rmSync(cached);
     await call('/transfer', {kind: 'audio', language: 'ja', authorized: true});
     const audio = await waitFor(async () => {
       const result = await call('', undefined, 'GET');
       return result.transfer.job?.status !== 'running' && result;
     }, 240000);
-    assert.equal(audio.transfer.job.status, 'complete');
+    assert.equal(audio.transfer.job.status, 'complete', JSON.stringify(audio.transfer.job));
+    assert.equal(existsSync(cached), true);
+    assert.equal(audio.transfer.job.recoveryAttempted, true);
     const download = await fetch(url + path + '/audio?language=ja', {headers: {cookie}});
     assert.equal(download.status, 200);
     const bytes = (await download.arrayBuffer()).byteLength;
@@ -121,6 +136,7 @@ try {
     assert.ok(speech?.cueCount > 0);
     console.log(JSON.stringify({whisper: 'pass', generatedCues: speech.cueCount}));
   }
+  console.log(JSON.stringify({testedExeSha256: createHash('sha256').update(readFileSync(shippingExe)).digest('hex')}));
 } finally {
   if (app.exitCode === null && !launchError) {
     const exited = new Promise(done => app.once('exit', done));

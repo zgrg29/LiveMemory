@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {APP_VERSION} from '../src/shared/app-info.mjs';
+import {ARCHIVE_COMPONENT} from '../src/transcripts/archive-component.mjs';
 import {WHISPER_FILES} from '../src/transcripts/whisper-assets.mjs';
 import {manifestLevel, setManifestLevel, setVersionInfo} from './pe-manifest.mjs';
 
@@ -34,6 +35,12 @@ await mkdir('build', {recursive: true});
 const staging = await mkdtemp(path.resolve('build', 'windows-'));
 const formal = process.argv.includes('--release');
 const asInvoker = process.argv.includes('--as-invoker');
+const releaseTag = process.argv.find(arg => arg.startsWith('--release-tag='))?.slice('--release-tag='.length)
+  ?? `v${APP_VERSION}`;
+if (releaseTag !== `v${APP_VERSION}` &&
+    !new RegExp(`^v${APP_VERSION.replaceAll('.', '\\.')}-rc\\.[1-9][0-9]*$`).test(releaseTag)) {
+  throw new Error('Release tag must match the product version');
+}
 if (formal && asInvoker) throw new Error('Release builds require the administrator manifest');
 const manifestTarget = asInvoker ? 'asInvoker' : 'requireAdministrator';
 const git = args => execFileSync('git', args, {encoding: 'utf8'}).trimEnd();
@@ -179,6 +186,11 @@ const REQUIRED_MODULES = [
   'src/web/js/auth.js',
   'src/web/js/pages/help.js',
   'src/server/index.mjs',
+  'src/transcripts/archive.mjs',
+  'src/transcripts/archive-component.mjs',
+  'src/transcripts/parse.mjs',
+  'src/transcripts/whisper.mjs',
+  'src/transcripts/youtube-transfer.mjs',
   'src/transcripts/analysis.mjs',
   'src/transcripts/limits.mjs',
   'src/transcripts/repair.mjs',
@@ -276,7 +288,7 @@ execFileSync(runtime, ['--experimental-sea-config', config], {cwd: inputs, stdio
 const binary = await readFile(runtime);
 if (hash(binary) !== nodeHash) throw new Error('Node runtime changed during the build');
 const output = process.env.LIVEMEMORY_BUILD_OUTPUT ||
-  (formal ? `dist/release-v${APP_VERSION}/LiveMemory.exe` : asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
+  (formal ? `dist/release-${releaseTag}/LiveMemory.exe` : asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
 const exe = path.join(staging, 'LiveMemory.exe');
 setManifestLevel(binary, manifestTarget);
 setVersionInfo(binary, APP_VERSION);
@@ -345,6 +357,14 @@ if (manifestLevel(exeBytes) !== manifestTarget) {
 const outputDir = path.dirname(output);
 if (formal) {
   if (path.basename(output) !== 'LiveMemory.exe') throw new Error('Release asset must be named LiveMemory.exe');
+  if (path.basename(outputDir) !== `release-${releaseTag}`) throw new Error('Release directory must match the release tag');
+  for (const [name, digest] of Object.entries(WHISPER_FILES)) {
+    const key = `speech-assets/${name}`;
+    const bytes = await readFile(assetSources.get(key));
+    if (fileHashes[key] !== digest || !payload.includes(Buffer.from(key)) || !payload.includes(bytes)) {
+      throw new Error(`Missing or invalid embedded Whisper component: ${name}`);
+    }
+  }
   await mkdir(path.dirname(outputDir), {recursive: true});
   await mkdir(outputDir);
 } else {
@@ -357,6 +377,7 @@ if (formal) {
   await writeFile(path.join(outputDir, 'build-provenance.json'), JSON.stringify({
     ...buildInfo,
     product: 'LiveMemory',
+    releaseTag,
     manifest: manifestTarget,
     executable: {size, sha256},
     tooling: {
@@ -365,7 +386,9 @@ if (formal) {
       buildHost: {platform: process.platform, architecture: process.arch, node: process.versions.node}
     },
     dependencies: {
+      archive: {...ARCHIVE_COMPONENT, delivery: 'pinned-upstream-download'},
       whisper: {version: '1.8.3', url: 'https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3', files: WHISPER_FILES,
+        delivery: 'embedded-static-cli', buildRecipe: 'scripts/build-whisper-windows.mjs',
         modelRevision: '5359861c739e955e79d9a303bcbc70fb988958b1'}
     },
     assetHashes: fileHashes

@@ -156,14 +156,21 @@ behaviour documented in the G0/G1 reports; the implementation was written for
 this repository under MIT. The integration ships with collection disabled
 pending Kuaishou's written permission; see `docs/KUAISHOU_H5_INTEGRATION.md`.
 
-## Optional Windows speech assets — MIT
+## Windows speech assets — MIT and native runtime notices
 
-The development EXE can include whisper.cpp v1.8.3 and the quantized
+The Windows release includes a static build of whisper.cpp v1.8.3 and the quantized
 multilingual OpenAI Whisper base model. The build verifies the exact files against
-the SHA-256 values in `src/transcripts/whisper-assets.mjs`. The native files are
-from the [official v1.8.3 x64 archive](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3).
+the SHA-256 values in `src/transcripts/whisper-assets.mjs`. The native CLI is
+built from the [v1.8.3 source release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3)
+with [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202).
+The embedded `whisper-runtime-licenses.txt` contains the upstream notices,
+including the LLVM exception and MinGW-w64 runtime terms.
 The model is from [revision 5359861c739e955e79d9a303bcbc70fb988958b1](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1).
-The FFmpeg research binaries are excluded.
+Browser Web Audio handles decoding and resampling. For online retrieval,
+LiveMemory fetches the separately licensed Windows executable from the
+[yt-dlp upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26).
+That executable, its license information and corresponding upstream source
+are provided by [yt-dlp](https://github.com/yt-dlp/yt-dlp#licensing).
 
 MIT License
 
