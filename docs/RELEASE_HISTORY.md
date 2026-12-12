@@ -15,6 +15,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
+| `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · Latest 仍为 v0.21.0 |
 | `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release；Latest 仍为 v0.21.0 |
 | `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
 | `v0.20.0` | 正式功能版（AI Provider 扩展与模型目录） | `v0.20.0` → `bb32cd9` | `473871490` · 2026-12-08T14:39:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
@@ -30,6 +31,13 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.21.3-rc.3 · 长直播汇总恢复（2026-12-12）
+
+- [v0.21.3-rc.3](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.3-rc.3) 为测试预发布，Release `479432684`，Tag 指向源码 `ae7e2ff`，公共下载和 SHA-256 文件已重新核验。正式 Latest 为 `v0.21.0`。
+- Windows x64 Build `264218438a76`，Node 24.24.0，`requireAdministrator`。EXE 159,452,160 B，SHA-256 `7724ac507b737dd419f244e695fb87e1b5d136dd853eda7ae385e78ed1a5ed18`。本地资产及来源记录位于 `dist/release-v0.21.3-rc.4/`。
+- 指定 197 段真实 DeepSeek 任务在隔离 EXE 上恢复完成，Chrome 三视角通过。EXE 启动 11/11，帮助 14/14，字幕鉴权、备份升级与导入通过。自动化验证使用仅修改 Manifest 的执行副本。
+- Edge 下载信誉、人工 UAC 与干净 Windows 尚待验收。测试预发布保持 Latest 不变。
 
 ## v0.21.2-download-test.1 · 语音最终汇总与自动恢复测试（2026-12-12）
 
