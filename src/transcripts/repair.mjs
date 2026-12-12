@@ -272,8 +272,11 @@ export async function repairSummaryResponse({value, validate, provider, request,
     const text = normalized.summary;
     const length = typeof text === 'string' ? [...text].length : 0;
     const exceedsBytes = maxBytes && typeof text === 'string' && Buffer.byteLength(JSON.stringify(text)) > maxBytes;
-    const fields = length > limit.hard || exceedsBytes
-      ? [{path: 'summary', text, length, limit, maxBytes}] : [];
+    const safeCharacters = exceedsBytes ? Math.floor(length * maxBytes / Buffer.byteLength(JSON.stringify(text)) * 0.85)
+      : limit.soft;
+    const soft = Math.max(1, Math.min(limit.soft, safeCharacters));
+    const fields = length > limit.hard || exceedsBytes ? [{path: 'summary', text, length, maxBytes,
+      limit: {...limit, soft, target: Math.max(1, Math.min(limit.target, Math.floor(soft * 0.85)))}}] : [];
     if (!fields.length) return null;
     const compressed = await compressOverlongFields({value: normalized, fields, provider, request,
       recordAttempt, attempt, progress});

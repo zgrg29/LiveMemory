@@ -98,6 +98,17 @@ test('a summary node splits and persists both children when the targeted compres
   assert.equal(calls, 5);
 });
 
+test('a non-converging level can assemble an intact final summary without another request', async () => {
+  const summaries = ['朝'.repeat(1290), '夜'.repeat(1290)];
+  const summary = await reduceSpeechSummaries({
+    summaries, budget: 5992, provider, locale: 'ja', progress: {}, location: {},
+    read: () => undefined, write: () => assert.fail('no AI node was generated'),
+    recordAttempt: () => assert.fail('local assembly must not send a request'),
+    request: {signal: new AbortController().signal}
+  });
+  assert.equal(summary, summaries.join('\n\n'));
+});
+
 test('speech assembly merges nearby equivalent claims with their details and keeps a later recurrence', () => {
   const item = (seq, title, detail) => ({title, description: 'The speaker announced a change.',
     cues: [seq], keyPoints: [detail], confidence: 0.8});

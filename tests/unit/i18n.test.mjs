@@ -30,7 +30,7 @@ const webRoot = fileURLToPath(new URL('../../src/web/i18n/', import.meta.url));
 // v0.19.3 translation diagnostics add 8 keys.
 // dev.2 removes the archive engineering controls and translates the unified workflow.
 // v0.21.2 speech recovery adds 9 status/diagnostic keys → 2,500.
-const LEAF_KEYS = 2500;
+const LEAF_KEYS = 2506;
 
 /** Legacy native-name keys kept from the three-language era. */
 const LEGACY_NAME_KEYS = {'zh-CN': 'zh', ja: 'ja', en: 'en'};
@@ -86,7 +86,7 @@ test('web dictionaries share exactly the same keys', async () => {
   }
 });
 
-test('the shipped dictionaries keep all 2,491 leaf translation keys', async () => {
+test('the shipped dictionaries keep the complete leaf translation key set', async () => {
   for (const locale of AVAILABLE_LOCALES) {
     assert.equal(flatten(await loadWeb(locale)).size, LEAF_KEYS, `${locale} leaf key count changed`);
   }

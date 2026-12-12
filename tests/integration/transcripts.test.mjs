@@ -164,8 +164,9 @@ test('DeepSeek transcript truncation auto-recovers in one run without repeating 
   assert.equal(done.status, 'complete');
   assert.equal(done.completed, done.total);
   assert.equal(done.usage.requests, 6);
-  assert.equal(done.usage.retries, 1);  // The continuation pass raises the output budget but resends the same input;
-  // it must not re-read an already finished part.
+  assert.equal(done.usage.recovery.autoPasses, 1);
+  assert.equal(done.usage.retries, 0);
+  // The continuation pass raises the output budget and skips already finished parts.
   assert.equal(requests.filter(text => text === requests[0]).length, 1);
 });
 
@@ -276,7 +277,8 @@ test('structured speech survives a failed thematic fusion and reuses source know
   assert.equal(failedJob.failure.finishReason, 'length');
   // Two format attempts per pass, at most three bounded passes.
   assert.equal(failedJob.usage.requests, 6);
-  assert.equal(failedJob.usage.retries, 5);
+  assert.equal(failedJob.usage.retries, 3);
+  assert.equal(failedJob.usage.recovery.autoPasses, 2);
   assert.equal(speechReport(db, id).id, first);
   assert.deepEqual(memoryState(), afterChat);
   truncate = false;
@@ -450,7 +452,8 @@ test('structured speech caps excess cues locally and stops repeated invalid evid
   // One request for the locally capped first chunk, two for the invalid second
   // chunk, and one repeated-error stop in the continuation pass.
   assert.equal(first.usage.requests, 4);
-  assert.equal(first.usage.retries, 2);
+  assert.equal(first.usage.retries, 1);
+  assert.equal(first.usage.recovery.autoPasses, 1);
   assert.equal(first.failure.validation.code, 'EVIDENCE_OUTSIDE_INPUT');
   assert.equal(first.failure.validation.path, 'topics[0].cues[0]');
   const capped = JSON.parse(db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = 0')
@@ -459,7 +462,7 @@ test('structured speech caps excess cues locally and stops repeated invalid evid
   assert.equal(service.start(id, input, 'zh-CN'), job);
   await service.running.get(job).task;
   assert.equal(service.list(id)[0].completed, 1);
-  assert.equal(service.list(id)[0].usage.retries, 4);
+  assert.equal(service.list(id)[0].usage.retries, 2);
   allowSecond = true;
   service = create();
   assert.equal(service.start(id, {jobId: job}, 'en'), job);
