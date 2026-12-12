@@ -40,17 +40,18 @@ Build `da6631fbf3dd` 已核实来自 Tag 对应源码。公开下载与本地 `d
 
 | 项目 | 当前值 |
 | --- | --- |
-| 产品版本 | **`0.21.2`（语音分析恢复候选，待构建验收）** |
+| 产品版本 | **`0.21.2`（语音分析恢复候选，已构建本地 EXE）** |
 | 当前正式版 | `v0.21.1` 仅为下载测试预发布；正式 Latest 仍为 `v0.21.0` |
+| 当前本地构建 | Build `355f7f374aaa`，源码提交 `653fc2f`，`requireAdministrator` |
 | 当前正式构建 | v0.21.0：Build `679b40d6e74e`，源码 `a692b1c` |
 | 最新正式发布 | **`v0.21.0`** · Release ID `476641267` · Published `2026-12-10T12:32:35Z` |
 | 发布性质 | YouTube 直播语音、双来源分析与报告功能版 |
 | 最新 Release 资产 | `LiveMemory.exe` 162,105,344 B · SHA-256 `b4125f51e975615504f8a2d73fc032add3871fd2a5415f71e9510c4142c0cc49`，另有 `SHA256SUMS.txt` |
 | 当前分支 | `main` |
-| 当前 Tag | `v0.21.0`（annotated，object `7be0a6e` → commit `a692b1c`） |
+| 当前 Tag | `v0.21.0`（annotated，object `7be0a6e` → commit `a692b1c`）；v0.21.2 未打 Tag |
 | 数据库 Schema | **18**（v0.21.2 无迁移） |
 | 当前开发里程碑 | v0.21.2 语音最终汇总与自动恢复 |
-| 最近文档整理 | 2026-12-12 · 长度预算、字段级修复、真实场次恢复证据 |
+| 最近文档整理 | 2026-12-12 · 长度预算、字段级修复、真实场次与 EXE 恢复证据 |
 
 ### 0.2 平台状态
 
@@ -97,6 +98,8 @@ Build `da6631fbf3dd` 已核实来自 Tag 对应源码。公开下载与本地 `d
 | --- | --- |
 | 全量自动化（2026-12-12 v0.21.2） | 单次 `--test-isolation=none` **1,435 passed / 1 environment failure / 2 skipped**（1,438 项，427.4 秒）。唯一失败为沙箱禁止 `console-broker` 子进程（spawn EPERM），该文件在正常进程权限下复跑 **15/15 passed**；无断言失败。 |
 | 真实场次隔离恢复（v0.21.2） | `ses_01M9JAGZ5HXD426HYNFA` 完成；41/41 分段 + 5 中间汇总复用；新增 6 请求 / 8,140 输入 / 4,140 输出 / 估算 USD 0.00741；生产库未写 |
+| 真实 EXE 恢复验收（v0.21.2） | 发布 EXE Build `355f7f374aaa` 在隔离副本完成同一场次：失败 41/5 → complete；66 请求 / 151,175 输入 / 24,783 输出；语音摘要 702 字符、综合摘要 362 字符、19/18 话题；事件/场次/画像计数不变 |
+| Windows EXE 回归（v0.21.2） | `verify-exe` **11/11**、`verify-help-exe` **14/14**（修正陈旧 Schema 16 断言为 18 后）、`verify-transcripts-exe` 通过；Manifest `requireAdministrator`，`--version 0.21.2` |
 | 全量自动化（2026-11-18 v0.19.0） | **1,269 passed / 0 failed / 0 skipped**（871 unit + 398 integration；单次全量 `--test-isolation=none`，365,726 ms） |
 | 全量自动化（2026-11-19 v0.19.1） | **1,294 passed / 0 failed / 2 skipped**（889 unit + 407 integration；skip 为 opt-in 真实 CredMan） |
 | 真实 CredMan（opt-in） | **2/2 passed**：保存/读取/更新/大 Key 分块/删除/旧 AES 迁移；随机 target 自动清理 |

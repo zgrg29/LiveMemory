@@ -21,7 +21,9 @@
 ### 全量与构建
 
 - 单次 `node --test --test-isolation=none "tests/unit/*.test.mjs" "tests/integration/*.test.mjs"`：**1,435 passed / 1 failed / 2 skipped**（1,438 项，427.44 秒）。唯一失败 `api-auth.test.mjs` 的 `console-broker` 子进程被当前工作区沙箱以 `spawn EPERM` 拒绝；该文件在正常 Windows 进程权限下复跑 **15/15 passed**。没有行为断言失败。
-- Windows EXE 构建、Manifest、隔离启动、版本/健康检查与构建来源记录在下方补记；真实浏览器十语矩阵与下载信誉门禁沿用既有边界。
+- 发布 EXE：`dist/release-v0.21.2/LiveMemory.exe`，**159,436,800 B**，SHA-256 `d087779467d1d878619e1ba0c763adbd861a93f00bf8faaa8751fdeabe721e3d`，Build `355f7f374aaa`，源码提交 `653fc2f`，builtAt `2026-12-12T03:36:35.000Z`，`requireAdministrator`，286 assets / 78 required modules。
+- `verify-exe` **11/11**（启动、SQLite、认证、十语、CLI、不可写目录、另一目录、复用已解压应用）；`verify-help-exe` **14/14**（修正自 v0.16 遗留的 Schema 16 断言为当前 Schema 18 后）；`verify-transcripts-exe` 通过（`buildId=355f7f374aaa`、`version=0.21.2`、认证、迁移备份、本地字幕导入）。
+- **真实 EXE 恢复**：同一发布 EXE 的隔离副本（`tests/.tmp`）读取真实失败任务，先验证 `failed / 41 / 5`，调用 `/analyze` 后变为 `complete`：66 请求、151,175 输入、24,783 输出；语音摘要 702 字符，综合摘要 362 字符，话题 19/18，引用全部可用；事件、场次、画像、记忆任务计数与恢复前一致。使用原 DeepSeek 配置和 Credential Manager 中的原 Key，仅写隔离副本。
 
 ### 未完成 / 限制
 
@@ -29,6 +31,7 @@
 - 真实压缩路径仅 Mock 覆盖；未故意制造一次真实超长压缩付费请求。
 - 生产数据库未写；运行中的 v0.21.1 需要安装新 EXE 后点一次“继续”，只有中断任务会自动恢复。
 - 真实 Provider 只验证了原任务的 DeepSeek `deepseek-flash`；其他 Provider/模型未逐一付费复测。
+- 真实人工 UAC、干净 Windows、十语真实浏览器布局矩阵与 Edge/Defender 下载信誉门禁仍未完成；不因本轮 AI 修复通过而降低发布标准。
 
 ## 2026-12-11 · v0.21.1 安全候选
 

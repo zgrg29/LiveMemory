@@ -176,8 +176,8 @@ async function main() {
     await authenticate(base, app.bootstrapFile);
 
     const bootstrap = await httpGet(new URL('/api/bootstrap', base).href);
-    record('authenticated bootstrap keeps schema 16 and the build identity', bootstrap.status === 200
-      && bootstrap.json?.status?.database?.schemaVersion === 16
+    record('authenticated bootstrap keeps schema 18 and the build identity', bootstrap.status === 200
+      && bootstrap.json?.status?.database?.schemaVersion === 18
       && bootstrap.json?.app?.version === APP_VERSION
       && Boolean(bootstrap.json?.app?.build?.buildId), [
       `schema: ${bootstrap.json?.status?.database?.schemaVersion}`,
