@@ -15,7 +15,7 @@ const config = {id: 'fixture', providerId: 'deepseek', modelId: 'deepseek-flash'
 const store = {getDefault: () => config, get: () => config, secret: () => 'fixture'};
 
 function vtt(cueCount, chars = 1000) {
-  const stamp = seconds => `00:${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}.000`;
+  const stamp = seconds => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => String(value).padStart(2, '0')).join(':') + '.000';
   return Array.from({length: cueCount}, (_, index) =>
     `${stamp(index * 2)} --> ${stamp(index * 2 + 1)}\n${'a'.repeat(chars)}`).join('\n\n');
 }
@@ -56,7 +56,8 @@ test('41 saved segments and 5 intermediate summaries are reused when a failed fi
     if (input.summaries) {
       if (messages[0].content.includes('final whole-recording summary')) {
         requests.final++;
-        return reply({summary: '終'.repeat(phase === 'fail' ? 4000 : 600)});
+        if (phase === 'fail') return new Response(null, {status: 401});
+        return reply({summary: '終'.repeat(600)});
       }
       requests.intermediates++;
       return reply({summary: '中'.repeat(150)});
@@ -70,13 +71,11 @@ test('41 saved segments and 5 intermediate summaries are reused when a failed fi
 
   const failed = service.list(id)[0];
   assert.equal(failed.status, 'failed');
-  assert.equal(failed.failure.code, 'AUTO_SCHEMA_INVALID');
-  assert.equal(failed.failure.validation.code, 'SCHEMA_MAX_LENGTH');
-  assert.equal(failed.failure.validation.path, 'summary');
-  assert.ok(failed.failure.validation.actual > failed.failure.validation.max);
+  assert.equal(failed.failure.httpStatus, 401);
   assert.equal(requests.segments, 41);
   assert.equal(requests.intermediates, 5);
-  assert.ok(failed.usage.requests >= 41 + 5 + 3);
+  assert.equal(failed.usage.requests, 41 + 5 + 1);
+  assert.ok(failed.preview.topics.length > 0);
   assert.equal(failed.completed, 41);
   assert.equal(failed.intermediates, 5);
 
@@ -93,7 +92,7 @@ test('41 saved segments and 5 intermediate summaries are reused when a failed fi
   assert.ok(done.intermediates >= 5);
   // Only the unfinished final merge is bought again.
   assert.equal(done.usage.requests - before, 1);
-  assert.equal(requests.final, 4);
+  assert.equal(requests.final, 2);
   const report = speechReport(db, id);
   assert.ok(report);
   assert.equal([...report.report.summary].length, 600);
@@ -140,3 +139,50 @@ test('a crash-interrupted speech job auto-resumes once and reuses saved segments
     .get(job).digest);
   assert.equal(state.autoResumes, 1);
 });
+
+for (const count of [10, 41, 60, 103, 136, 197, 300, 600, 1000]) {
+  test(`${count} saved segments survive truncation followed by an overlong merge response`, async t => {
+    const db = openDatabase({memory: true});
+    t.after(() => db.close());
+    migrate(db);
+    addBroadcaster(db);
+    const {id} = seedSession(db, {simulated: false, roomId: VIDEO_ID});
+    const [{id: transcriptId}] = saveLocalSubtitles(db, id, {text: vtt(count, 3900), language: 'ja'});
+    let mergeRequests = 0;
+    let compressionRequests = 0;
+    const service = new TranscriptAnalysis({db, store, fetchImpl: async (_url, {body}) => {
+      const {messages} = JSON.parse(body);
+      const input = JSON.parse(messages[1].content);
+      if (input.fields) {
+        compressionRequests++;
+        assert.equal(input.fields[0].actual, 1800);
+        return reply({fields: [{path: 'summary', text: '補正済みの要約'}]});
+      }
+      assert.ok(input.summaries, 'saved transcript segment must not be requested');
+      if (++mergeRequests === 1) return Response.json({choices: [
+        {finish_reason: 'length', message: {content: '{"summary":"'}}]});
+      return reply({summary: '要'.repeat(mergeRequests === 2 ? 1800 : 200)});
+    }});
+    const job = service.start(id, {mode: 'subtitle', structured: true, transcriptId}, 'ja');
+    const plan = planTranscript(db, id, transcriptId, 'subtitle', config);
+    assert.equal(plan.parts.length, count);
+    const insert = db.prepare('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, ?, ?)');
+    for (const [index, part] of plan.parts.entries()) {
+      insert.run(job, index, JSON.stringify({summary: `区間 ${index} ${'話'.repeat(220)}`,
+        topics: [{title: `話題 ${index}`, description: '説明', confidence: 0.9, cues: [part.captions[0].seq]}],
+        sentiment: [], disputes: [], highlights: []}));
+    }
+    await service.running.get(job).task;
+    const done = service.list(id)[0];
+    assert.equal(done.status, 'complete', JSON.stringify(done.failure));
+    assert.equal(done.completed, count);
+    assert.equal(compressionRequests, 1);
+    assert.equal(done.usage.recovery.compressions, 1);
+    const firstMerge = db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = 1000000').get(job);
+    assert.equal(JSON.parse(firstMerge.digest).summary, '補正済みの要約');
+    assert.equal(done.usage.requests, mergeRequests + compressionRequests);
+    assert.ok(done.usage.requests < count);
+    const report = speechReport(db, id).report;
+    assert.ok(report.topics.some(topic => topic.refs[0].seq > count * 0.5));
+  });
+}

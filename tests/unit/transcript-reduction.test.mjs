@@ -73,6 +73,31 @@ test('legacy summaries require child evidence and report assembly retains distin
   assert.equal(progress.modulesCompleted, 4);
 });
 
+test('a summary node splits and persists both children when the targeted compression fails', async () => {
+  const cache = new Map();
+  const progress = {retries: 0};
+  let calls = 0;
+  const run = () => reduceSpeechSummaries({
+    summaries: Array.from({length: 6}, (_, i) => `${i}: ${'x'.repeat(650)}`),
+    budget: 4800, provider, locale: 'en', progress, location: {},
+    read: key => cache.get(key), write: (key, value) => cache.set(key, value),
+    recordAttempt: () => {},
+    request: {apiKey: 'fixture', signal: new AbortController().signal, responseFormat: 'json_object',
+      fetchImpl: async (_url, {body}) => {
+        const input = JSON.parse(JSON.parse(body).messages[1].content);
+        calls++;
+        if (input.fields) return answer('Bad field envelope');
+        if (input.summaries.length === 6) return answer('x'.repeat(4100));
+        return answer(input.summaries.length === 3 ? 'Verified child' : 'Rejoined summary');
+      }}
+  });
+  assert.equal(await run(), 'Rejoined summary');
+  assert.equal(progress.recovery.splits, 1);
+  assert.equal(calls, 5);
+  assert.equal(await run(), 'Rejoined summary');
+  assert.equal(calls, 5);
+});
+
 test('speech assembly merges nearby equivalent claims with their details and keeps a later recurrence', () => {
   const item = (seq, title, detail) => ({title, description: 'The speaker announced a change.',
     cues: [seq], keyPoints: [detail], confidence: 0.8});

@@ -95,13 +95,8 @@ export async function structuredResponse({provider, request, validate, progress,
       // Repeated identical schema failures must change strategy, not repeat the
       // same request. Truncation is a different signal and keeps its existing
       // bounded output-budget recovery / TRANSCRIPT_OUTPUT_LIMIT diagnostic.
-      if (progress.sameErrorCount >= 3 && finishReason !== 'length') {
-        error.repeatLimit = true;
-        error.diagnostic = {...error.diagnostic, repeatLimit: true};
-        throw error;
-      }
       if (attempt === MAX_NODE_RETRIES || progress.retries >= (progress.maxRetries ?? MAX_SPEECH_RETRIES) ||
-          (!temporary && (!repairAllowed || formatRepairs >= (targetedRepairs > 0 ? 2 : 1))) ||
+          (!temporary && !repairAllowed) ||
           error.retryAfterMs > MAX_WAIT_MS) throw error;
       const delay = temporary ? retryDelayMs(attempt, {
         baseMs: 1000, maxMs: MAX_WAIT_MS, retryAfterMs: error.retryAfterMs
@@ -120,7 +115,7 @@ export async function structuredResponse({provider, request, validate, progress,
         progress.strategy = 'targeted-repair';
         try {
           const repaired = await repair({
-            value: extractJsonObject(answer?.text) ?? null,
+            value: answer ? extractJsonObject(answer.text) : null,
             error,
             attempt: attempt + 1,
             provider,
@@ -147,9 +142,17 @@ export async function structuredResponse({provider, request, validate, progress,
           repairError.diagnostic = {...error.diagnostic, ...(repairError.diagnostic ?? {}),
             validation: repairError.validation};
           repairError.finishReason ??= error.finishReason;
+          if (!(repairError instanceof ProviderHttpError)) repairError.repeatLimit = true;
           throw repairError;
         }
       }
+      if (error.validation?.code === 'SCHEMA_MAX_LENGTH' || error.validation?.code === 'SCHEMA_MAX_BYTES' ||
+          (progress.sameErrorCount >= 3 && !truncated)) {
+        error.repeatLimit = true;
+        error.diagnostic = {...error.diagnostic, repeatLimit: true};
+        throw error;
+      }
+      if (formatRepairs >= 1) throw error;
       formatRepairs++;
       if (request.retryMaxTokens) maxTokens = request.retryMaxTokens;
       else if (truncated && (provider.providerId === 'deepseek' || provider.contextLength >= 16000)) maxTokens = 2400;

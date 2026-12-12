@@ -17,6 +17,7 @@ import {groupByBudget as chunks, legacySummaryInputs, reduceSpeechSummaries, sel
 
 const MAX_CHUNKS = 2048;
 const AUTO_RECOVERY_PASSES = 2;
+const MAX_NEW_FUSION_NODES = 7;
 const RECOVERY_STATE_PART = -6;
 const REPORT_SCHEMA = {type: 'object', properties: {summary: {type: 'string', minLength: 1,
   maxLength: SPEECH_LIMITS.summary.hard}}, required: ['summary'], additionalProperties: false};
@@ -142,10 +143,13 @@ export class TranscriptAnalysis {
         (SELECT count(*) FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part >= j.total) AS intermediates,
         (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -5) AS rejectionJson,
         (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -4) AS usageJson,
-        (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -6) AS recoveryJson
+        (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -6) AS recoveryJson,
+        (SELECT digest FROM transcript_job_parts p WHERE p.job_id = j.id AND p.part = -7
+            AND j.status <> 'complete') AS previewJson
       FROM transcript_jobs j WHERE j.session_id = ? ORDER BY j.created_at DESC, j.rowid DESC
-    `).all(sessionId).map(({failureJson, usageJson, rejectionJson, recoveryJson, ...job}) => ({
+    `).all(sessionId).map(({failureJson, usageJson, rejectionJson, recoveryJson, previewJson, ...job}) => ({
       ...job, failure: JSON.parse(failureJson), usage: JSON.parse(usageJson),
+      preview: JSON.parse(previewJson),
       recovery: JSON.parse(recoveryJson ?? '{}'),
       recentRejection: JSON.parse(rejectionJson)?.at(-1) ?? null,
       progress: this.running.get(job.id)?.progress ?? null
@@ -355,6 +359,9 @@ export class TranscriptAnalysis {
         autoPasses: progress.recovery?.autoPasses ?? 0,
         repairs: progress.recovery?.repairs ?? 0,
         compressions: progress.recovery?.compressions ?? 0,
+        splits: progress.recovery?.splits ?? 0,
+        remainingRequests: Math.max(0, progress.maxRequests - (usage.requests ?? progress.requests)),
+        remainingRetries: Math.max(0, progress.maxRetries - (usage.retries ?? progress.retries)),
         exhausted: failure.code === 'AUTO_RECOVERY_EXHAUSTED'
       };
       this.db.prepare('UPDATE transcript_jobs SET status = ?, failure_json = ? WHERE id = ?')
@@ -380,7 +387,9 @@ export class TranscriptAnalysis {
         return;
       } catch (error) {
         controller.signal.throwIfAborted();
-        if (!isRecoverableError(error) || pass >= AUTO_RECOVERY_PASSES) throw error;
+        const savedRecovery = this.readRecoveryState(args.id);
+        if (!isRecoverableError(error) || pass >= AUTO_RECOVERY_PASSES ||
+            (savedRecovery.continuationsV4 ?? 0) >= AUTO_RECOVERY_PASSES) throw error;
         const usage = this.readUsage(args.id);
         if ((usage.requests ?? progress.requests) >= progress.maxRequests) {
           const exhausted = transcriptError('AUTO_RECOVERY_EXHAUSTED', 409);
@@ -389,13 +398,9 @@ export class TranscriptAnalysis {
         }
         const recovery = progress.recovery ??= {sameErrorCount: 0, lastSignature: null, autoPasses: 0};
         recovery.autoPasses = (recovery.autoPasses ?? 0) + 1;
-        // An automatic continuation is a retry and must consume the same budget
-        // shown to the user, not a free extra pass.
         const stats = this.readUsage(args.id);
-        stats.retries = (stats.retries ?? 0) + 1;
         stats.recovery ??= {};
         stats.recovery.autoPasses = recovery.autoPasses;
-        progress.retries = Math.max(progress.retries ?? 0, stats.retries);
         this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)
           ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`,
         args.id, JSON.stringify(stats));
@@ -407,8 +412,8 @@ export class TranscriptAnalysis {
         }
         progress.stage = 'recover';
         progress.strategy = 'auto-continue';
-        this.writeRecoveryState(args.id, {...this.readRecoveryState(args.id),
-          ...recovery, lastAutoPassAt: this.now()});
+        this.writeRecoveryState(args.id, {...savedRecovery, ...recovery,
+          continuationsV4: (savedRecovery.continuationsV4 ?? 0) + 1, lastAutoPassAt: this.now()});
         this.logger?.warn({event: 'transcript.autoContinue', jobId: args.id, pass: pass + 1,
           code: error.code, validation: error.validation ?? null});
         await sleepWithSignal(250, controller.signal);
@@ -549,6 +554,8 @@ export class TranscriptAnalysis {
         progress.modulesCompleted = 0;
         const selected = selectSpeechSections(digests, plan.parts.flatMap(part =>
           part.captions.map(({seq, startMs, endMs}) => ({seq, startMs, endMs}))), progress);
+        this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -7, ?)
+          ON CONFLICT(job_id, part) DO UPDATE SET digest = excluded.digest`, id, JSON.stringify(selected));
         const summary = await reduceSpeechSummaries({summaries, budget: plan.budget, provider, locale, location,
           progress, recordAttempt, read, request: {
             apiKey: this.store.secret(provider.configId), fetchImpl: this.fetchImpl, signal,
@@ -572,6 +579,9 @@ export class TranscriptAnalysis {
       }
       knowledge = digests[0];
       if (structured) {
+        location.stage = progress.stage = 'assemble';
+        knowledge = validateSpeech(knowledge,
+          new Set(plan.parts.flatMap(part => part.captions.map(cue => cue.seq))), {assembled: true});
         // Store the format with the cached knowledge, including runs whose
         // fusion fails before a report revision can be published.
         this.db.exec('BEGIN IMMEDIATE');
@@ -592,8 +602,10 @@ export class TranscriptAnalysis {
     location.stage = progress.stage = 'merge';
     delete location.part;
     delete location.level;
+    delete location.summaryKind;
     delete progress.part;
     delete progress.level;
+    delete progress.summaryKind;
     let fusion = null;
     let fusionFormat;
     if (chatResultId) {
@@ -657,14 +669,28 @@ export class TranscriptAnalysis {
     const bySource = Object.fromEntries(sections.map(section => [section,
       ['speech', 'chat'].map(source => candidates[section].filter(item => item.source === source))
     ]));
-    const nodes = Math.max(1, ...sections.flatMap(section =>
+    const fullNodeCount = Math.max(1, ...sections.flatMap(section =>
       bySource[section].map(items => Math.ceil(items.length / 4))));
+    // Historic jobs with saved fusion results keep their original partition.
+    // New fusions sample association candidates across each source; projection
+    // still carries every independent source item that was not associated.
+    const savedNodes = this.db.prepare(`SELECT 1 FROM transcript_job_parts
+      WHERE job_id = ? AND part >= 2000000 AND part < 10000000 LIMIT 1`).get(id);
+    const savedPlan = this.db.prepare('SELECT digest FROM transcript_job_parts WHERE job_id = ? AND part = -8').get(id);
+    const nodes = savedPlan ? JSON.parse(savedPlan.digest) :
+      savedNodes ? fullNodeCount : Math.min(fullNodeCount, MAX_NEW_FUSION_NODES);
+    if (!savedPlan) this.save('INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -8, ?)',
+      id, JSON.stringify(nodes));
     const merged = Object.fromEntries(sections.map(section => [section, []]));
     for (let index = 0; index < nodes; index++) {
       signal.throwIfAborted();
       const allowed = Object.fromEntries(sections.map(section => [section,
-        bySource[section].flatMap(items => items.slice(Math.floor(index * items.length / nodes),
-          Math.floor((index + 1) * items.length / nodes)))
+        bySource[section].flatMap(items => {
+          const slice = items.slice(Math.floor(index * items.length / nodes),
+            Math.floor((index + 1) * items.length / nodes));
+          return slice.length <= 4 ? slice : Array.from({length: 4}, (_, slot) =>
+            slice[Math.round(slot * (slice.length - 1) / 3)]);
+        })
       ]));
       const part = 2_000_000 + index;
       const hash = createHash('sha256').update(JSON.stringify(
@@ -765,6 +791,10 @@ export class TranscriptAnalysis {
     progress.retries = Math.max(progress.retries ?? 0, stats.retries ?? 0);
     progress.requests = stats.requests ?? 0;
     return (attempt, response, error) => {
+      if (!response && !error && ((stats.requests ?? 0) >= progress.maxRequests ||
+          (attempt > 0 && (stats.retries ?? 0) >= progress.maxRetries))) {
+        throw transcriptError('AUTO_RECOVERY_EXHAUSTED', 409);
+      }
       stats.stages ??= {};
       const stage = stats.stages[location.stage] ??= {requests: 0, unknownUsageRequests: 0, retries: 0};
       if (response) {
@@ -796,6 +826,9 @@ export class TranscriptAnalysis {
         }
       }
       progress.requests = stats.requests;
+      stats.recovery.repairs = progress.recovery?.repairs ?? stats.recovery.repairs ?? 0;
+      stats.recovery.compressions = progress.recovery?.compressions ?? stats.recovery.compressions ?? 0;
+      stats.recovery.splits = progress.recovery?.splits ?? stats.recovery.splits ?? 0;
       if (error) {
         const signature = [location.stage ?? '', location.part ?? location.level ?? '',
           error.code ?? '', error.validation?.code ?? '', error.validation?.path ?? ''].join('|');
@@ -810,7 +843,7 @@ export class TranscriptAnalysis {
         progress.recovery = {...recovery};
         progress.sameErrorCount = recovery.sameErrorCount;
         const rejection = {...location, at: this.now(), attempt: attempt + 1,
-          providerId: provider.providerId, code: error.code, ...error.diagnostic};
+          providerId: provider.providerId, code: error.code, strategy: progress.strategy, ...error.diagnostic};
         rejections.push(rejection);
         if (rejections.length > 32) rejections.shift();
         this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -5, ?)
@@ -820,9 +853,6 @@ export class TranscriptAnalysis {
         // A validated response means the strategy worked. Keep the historical
         // signature for audit but reset the consecutive counter.
         stats.recovery.sameErrorCount = 0;
-        stats.recovery.repairs = Math.max(stats.recovery.repairs ?? 0, progress.recovery?.repairs ?? 0);
-        stats.recovery.compressions = Math.max(stats.recovery.compressions ?? 0,
-          progress.recovery?.compressions ?? 0);
         progress.sameErrorCount = 0;
       }
       this.save(`INSERT INTO transcript_job_parts (job_id, part, digest) VALUES (?, -4, ?)

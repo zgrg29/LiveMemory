@@ -6,6 +6,7 @@ import {prepareSpeechWave} from './speech-wave.js';
 const FAILED = new Set(['failed', 'cancelled']);
 const ARCHIVE_STATES = new Set(['processing', 'live', 'temporary', 'rateLimited', 'restricted', 'unavailable']);
 const ANALYSIS_STAGES = {batch: 'transcripts.batchStage', merge: 'ai.center.recovery.aggregate',
+  assemble: 'transcripts.stageAssemble',
   fusion: 'transcripts.updateReport', save: 'settings.saving', recover: 'transcripts.stageRecover',
   repair: 'transcripts.stageRepair', compress: 'transcripts.stageCompress'};
 const ANALYSIS_ERRORS = {
@@ -109,6 +110,10 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
         message = 'transcripts.stageRepair';
       } else if (progressState.strategy === 'auto-continue') {
         message = 'transcripts.autoContinuing';
+      } else if (progressState.strategy === 'split') {
+        message = 'transcripts.stageSplit';
+      } else if (progressState.stage === 'merge' && progressState.summaryKind === 'final') {
+        message = 'transcripts.stageFinalSummary';
       } else if (progressState.part || progressState.stage !== 'batch') {
         message = ANALYSIS_STAGES[progressState.stage] ?? 'ai.center.running';
       } else {
@@ -183,11 +188,13 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
       const code = job.failure?.code ?? 'ANALYSIS_FAILED';
       const reason = code === 'TRANSCRIPT_OUTPUT_LIMIT' ? 'transcripts.outputLimit' : `ai.center.reason.${code}`;
       const stage = ANALYSIS_STAGES[job.failure?.stage];
-      const diagnostics = item => [item.code, item.part, item.validation?.code, item.validation?.path,
+      const diagnostics = item => [item.level ? t('transcripts.summaryNode', {level: item.level, node: item.part}) : item.part,
+        item.summaryKind === 'final' ? t('transcripts.stageFinalSummary') : '', item.code,
+        item.validation?.code, item.validation?.path,
         item.validation?.actual != null && item.validation?.max != null
           ? t('transcripts.validationLimit', {path: item.validation.path || 'summary',
             actual: item.validation.actual, max: item.validation.max})
-          : '',
+          : '', item.validation?.target != null ? t('transcripts.summaryLimits', item.validation) : '',
         item.httpStatus ? `HTTP ${item.httpStatus}` : '', item.finishReason].filter(Boolean).join(' · ');
       const title = [t(`transcripts.${job.mode}`), formatDateTime(job.createdAt, ctx.locale),
         t(`transcripts.job.${job.status}`)].join(' · ');
@@ -197,6 +204,12 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
           el('summary', {className: 'card-head speech-report-summary', text: title}),
           el('div', {className: 'card-body'},
             job.report ? el('div', {className: 'ai-body', text: reportText(job.report)}) : null,
+            job.preview ? el('details', {},
+              el('summary', {text: t('transcripts.partialKnowledge')}),
+              ...Object.values(job.preview).flatMap(items => items.map(item =>
+                el('div', {className: 'ai-body'}, el('strong', {text: item.title}),
+                  el('p', {text: item.description}),
+                  ...(item.keyPoints ?? []).map(point => el('p', {text: point})))))) : null,
             failed ? el('p', {text: [stage && t(stage, {n: job.failure?.part}), t(reason)].filter(Boolean).join(' · ')}) : null,
             !job.report ? el('p', {className: 'small tertiary',
               text: t('transcripts.savedParts', {n: job.completed, total: job.total})}) : null,
