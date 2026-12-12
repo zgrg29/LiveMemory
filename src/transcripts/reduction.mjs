@@ -82,9 +82,10 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
   recordAttempt, read, write}) {
   const inputBudget = budget - 32;
   const preferredBudget = Math.min(inputBudget, 4800 - 32);
-  // Reserve a slot for a second result in the next request. JSON length
-  // includes UTF-8 and escaping, so the bound applies across output languages.
-  const carryBytes = Math.floor((inputBudget - 4) / 2);
+  // A dense node can share the next request with a shorter sibling. Reserve
+  // equal slots only when a whole level cannot otherwise make progress.
+  const pairBytes = Math.floor((inputBudget - 4) / 2);
+  const carryBytes = Math.floor(inputBudget * 0.6);
   let level = 0;
   let part = 1_000_000;
   const summarize = async (group, final, key, maySplit = true) => {
@@ -211,7 +212,41 @@ export async function reduceSpeechSummaries({summaries, budget, provider, reques
     let groups = summaries.every(summary => bytes(summary) + 3 <= preferredBudget)
       ? groupByBudget(summaries, preferredBudget, 8) : [];
     if (!groups.length || groups.length >= summaries.length) groups = groupByBudget(summaries, inputBudget, 8);
-    if (groups.length >= summaries.length) throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
+    if (groups.length >= summaries.length) {
+      const schema = summarySchema(SPEECH_LIMITS.summary.hard);
+      const target = Math.floor(pairBytes / 6);
+      const limit = {target, soft: Math.floor(pairBytes / 4), hard: SPEECH_LIMITS.summary.hard};
+      const validate = value => validSummary(value, schema, pairBytes, limit);
+      const compacted = [];
+      for (const summary of summaries) {
+        if (bytes(summary) <= pairBytes) {
+          compacted.push(summary);
+          continue;
+        }
+        request.signal.throwIfAborted();
+        const hash = createHash('sha256').update(JSON.stringify(['speech-summary-pair', locale, pairBytes, summary])).digest('hex');
+        const key = 10_000_000 + Number.parseInt(hash.slice(0, 12), 16);
+        let text;
+        try {
+          const cached = JSON.parse(read(key) ?? 'null');
+          if (cached?.hash === hash) {
+            text = validate({summary: cached.summary});
+            progress.reused = (progress.reused ?? 0) + 1;
+          }
+        } catch {
+          // A stale or oversized cache entry cannot establish a paired slot.
+        }
+        if (!text) {
+          const result = await repairSummaryResponse({value: {summary}, validate, provider, request,
+            recordAttempt, progress, limit, maxBytes: pairBytes});
+          text = result.summary;
+          write(key, JSON.stringify({hash, summary: text}));
+        }
+        compacted.push(text);
+      }
+      groups = groupByBudget(compacted, inputBudget, 8);
+      if (groups.length >= summaries.length) throw transcriptError('ANALYSIS_AGGREGATE_TOO_LARGE');
+    }
     const next = [];
     location.level = progress.level = ++level;
     progress.mergeTotal = groups.filter(group => group.length > 1).length;
