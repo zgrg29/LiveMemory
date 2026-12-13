@@ -6,7 +6,7 @@ import {providerSessionId} from '../ai/providers/session.mjs';
 import {estimateCost} from '../ai/providers/pricing.mjs';
 import {outputLanguageName} from '../ai/prompts/language.mjs';
 import {codePointLength} from '../shared/text.mjs';
-import {requireYouTubeSession, transcriptError} from './store.mjs';
+import {requireTranscriptSession, transcriptError} from './store.mjs';
 import {chatKnowledge, fusionCandidates, retainSupportedAssociations, savedSpeechSource, sections, sourcePlan, speechExtractionSchema, speechSchema,
   validateFusion, validateSpeech} from './knowledge.mjs';
 import {SPEECH_LIMITS, lengthInstruction, summaryLimit} from './limits.mjs';
@@ -92,12 +92,13 @@ export function planTranscript(db, sessionId, transcriptId, mode, provider) {
 }
 
 export class TranscriptAnalysis {
-  constructor({db, store, fetchImpl, logger, now = Date.now}) {
+  constructor({db, store, fetchImpl, logger, now = Date.now, requireSession = id => requireTranscriptSession(db, id)}) {
     this.db = db;
     this.store = store;
     this.fetchImpl = fetchImpl;
     this.logger = logger;
     this.now = now;
+    this.requireSession = requireSession;
     this.running = new Map();
     // A process that exits during analysis leaves rows in `running`. Remember
     // them so `resumeInterrupted()` can finish the remaining nodes once, reusing
@@ -123,9 +124,11 @@ export class TranscriptAnalysis {
       try {
         const state = this.readRecoveryState(job.id);
         if ((state.autoResumes ?? 0) >= 1) continue;
-        this.writeRecoveryState(job.id, {...state, autoResumes: (state.autoResumes ?? 0) + 1,
-          lastAutoResumeAt: this.now()});
         const id = this.start(job.sessionId, {jobId: job.id}, job.locale);
+        if (this.running.has(id)) {
+          this.writeRecoveryState(job.id, {...state, autoResumes: (state.autoResumes ?? 0) + 1,
+            lastAutoResumeAt: this.now()});
+        }
         this.logger?.info({event: 'transcript.autoResumed', jobId: id, reason: 'process-restart'});
       } catch (error) {
         this.logger?.warn({event: 'transcript.autoResumeFailed', jobId: job.id,
@@ -179,7 +182,7 @@ export class TranscriptAnalysis {
   }
 
   rebuild(sessionId) {
-    requireYouTubeSession(this.db, sessionId);
+    this.requireSession(sessionId);
     if (this.running.size) throw transcriptError('TRANSCRIPT_BUSY', 409);
     const source = this.rebuildSource(sessionId);
     if (!source) throw transcriptError('TRANSCRIPT_CHANGED', 409);
@@ -215,7 +218,7 @@ export class TranscriptAnalysis {
   }
 
   start(sessionId, input, locale) {
-    requireYouTubeSession(this.db, sessionId);
+    this.requireSession(sessionId);
     const requested = input.jobId && this.db.prepare(`
       SELECT * FROM transcript_jobs WHERE session_id = ? AND id = ?
     `).get(sessionId, input.jobId);

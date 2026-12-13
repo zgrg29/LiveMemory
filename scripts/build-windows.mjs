@@ -187,6 +187,8 @@ const REQUIRED_MODULES = [
   'src/web/js/pages/help.js',
   'src/server/index.mjs',
   'src/transcripts/archive.mjs',
+  'src/transcripts/media.mjs',
+  'src/transcripts/youtube-media.mjs',
   'src/transcripts/archive-component.mjs',
   'src/transcripts/parse.mjs',
   'src/transcripts/whisper.mjs',

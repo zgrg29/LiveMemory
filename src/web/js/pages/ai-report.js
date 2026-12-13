@@ -58,9 +58,9 @@ function itemTime(ctx, item, className) {
   const media = knownMedia ? [mediaStart, mediaEnd].filter(Number.isFinite).map(mediaTime).join(mediaStart === mediaEnd ? '' : ' – ') : '—';
   const approximate = value => `≈ ${value} (±${item.uncertaintyMs / 1000} s)`;
   const mediaLabel = `${ctx.t('transcripts.mediaTime')} · ${item.estimatedMediaStartMs != null ? approximate(media) : media}`;
-  const link = item.videoId && item.mediaStartMs != null
+  const link = item.playbackUrl && item.mediaStartMs != null
     ? el('a', {text: mediaLabel, attrs: {
-      href: `https://www.youtube.com/watch?v=${encodeURIComponent(item.videoId)}&t=${Math.floor(mediaStart / 1000)}s`,
+      href: item.playbackUrl,
       target: '_blank', rel: 'noopener noreferrer'
     }}) : el('span', {text: mediaLabel});
   return el('span', {className, dataset: {timeline: ''}}, link,
@@ -95,7 +95,7 @@ function renderEvidence(ctx, refs) {
     const timestamp = itemTime(ctx, {
       timeline: ref.timeline, mediaStartMs: ref.mediaMs, estimatedMediaStartMs: ref.estimatedMediaMs,
       startedAt: ref.occurredAt, estimatedUtcStartMs: ref.estimatedUtcMs, uncertaintyMs: ref.uncertaintyMs,
-      videoId: ref.videoId
+      playbackUrl: ref.playbackUrl
     }, 'report-evidence-time');
     let body;
     if (!ref.available) {
@@ -649,7 +649,7 @@ export function renderAnalysisReport(ctx, payload, {
     el('div', {},
       el('div', {className: 'report-title-row'},
         el('h2', {className: 'report-title', text: t('ai.report.title')}),
-        !payload.readingSources && payload.report && payload.session.platform === 'youtube' ? chip(t('transcripts.chat'), 'accent') : null,
+        !payload.readingSources && payload.report && payload.session.media?.speech ? chip(t('transcripts.chat'), 'accent') : null,
         chip(t('ai.report.aiBadge'), 'accent'),
         payload.complete ? chip(t('ai.job.status.complete'), 'accent') : chip(t('ai.job.status.partial'), 'warn')),
       el('p', {className: 'report-subtitle', text: payload.report

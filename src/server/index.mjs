@@ -1,7 +1,7 @@
 import {writeFileSync, rmSync} from 'node:fs';
 import {TranscriptAnalysis} from '../transcripts/analysis.mjs';
-import {ArchiveChecks} from '../transcripts/archive.mjs';
-import {ArchiveTransfers} from '../transcripts/youtube-transfer.mjs';
+import {SessionMedia} from '../transcripts/media.mjs';
+import {youtubeMediaAdapter} from '../transcripts/youtube-media.mjs';
 import {SpeechJobs} from '../transcripts/speech.mjs';
 import {WhisperSpeechProvider} from '../transcripts/whisper.mjs';
 import {preservePreMigrationDatabase} from './pre-migration.mjs';
@@ -119,6 +119,8 @@ export async function startServer({
   beginLockMove = null,
   auto = null,
   buildInfo = null,
+  extraMediaAdapters = [],
+  speechProviders = [new WhisperSpeechProvider()],
   auth: authOptions = null,
   env = process.env,
   // Production passes this from the launcher. It stays opt-in so in-process
@@ -330,13 +332,14 @@ export async function startServer({
       credentialStore: providerCredentialStore
     });
     providerConfigStore.load();
-    const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl, logger, now});
-    // Production: finish a speech job that a crash/exit interrupted. Embedded
-    // tests pass `auto` (a mock provider) and decide explicitly when to resume.
+    const options = {db, cache: paths.cache, buildInfo, now};
+    const sessionMedia = new SessionMedia(db, [youtubeMediaAdapter(options),
+      ...extraMediaAdapters.map(createAdapter => createAdapter(options))]);
+    const transcriptAnalysis = new TranscriptAnalysis({db, store: providerConfigStore, fetchImpl: auto?.fetchImpl,
+      logger, now, requireSession: id => sessionMedia.require(id)});
+    // Embedded tests pass a mock provider and decide explicitly when to resume.
     if (!auto) setImmediate(() => transcriptAnalysis.resumeInterrupted());
-    const archiveChecks = new ArchiveChecks({now});
-    const archiveTransfers = new ArchiveTransfers({db, cache: paths.cache, buildInfo});
-    const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: [new WhisperSpeechProvider()]});
+    const speechJobs = new SpeechJobs({db, cache: paths.cache, providers: speechProviders});
     const analysisRunner = new AnalysisRunner({
       db,
       paths,
@@ -368,8 +371,7 @@ export async function startServer({
       kuaishou,
       monitoring,
       transcriptAnalysis,
-      archiveChecks,
-      archiveTransfers,
+      sessionMedia,
       speechJobs,
       providerConfigStore,
       analysisRunner,
@@ -391,7 +393,7 @@ export async function startServer({
     // Automatic analysis is an in-process task that also writes analysis rows;
     // abort it before the database is closed.
     try {
-      await instance.archiveTransfers?.shutdown();
+      await instance.sessionMedia?.shutdown();
       await instance.speechJobs?.shutdown();
       await instance.analysisRunner?.shutdown();
       await instance.transcriptAnalysis?.shutdown();
@@ -463,8 +465,7 @@ export async function startServer({
     get monitoring() { return runtime.monitoring; },
     get providerConfigStore() { return runtime.providerConfigStore; },
     get transcriptAnalysis() { return runtime.transcriptAnalysis; },
-    get archiveChecks() { return runtime.archiveChecks; },
-    get archiveTransfers() { return runtime.archiveTransfers; },
+    get sessionMedia() { return runtime.sessionMedia; },
     get speechJobs() { return runtime.speechJobs; },
     get analysisRunner() { return runtime.analysisRunner; },
     get translationService() { return runtime.translationService; },
@@ -645,8 +646,7 @@ export async function startServer({
     get monitoring() { return runtime.monitoring; },
     get providerConfigStore() { return runtime.providerConfigStore; },
     get transcriptAnalysis() { return runtime.transcriptAnalysis; },
-    get archiveChecks() { return runtime.archiveChecks; },
-    get archiveTransfers() { return runtime.archiveTransfers; },
+    get sessionMedia() { return runtime.sessionMedia; },
     get speechJobs() { return runtime.speechJobs; },
     get analysisRunner() { return runtime.analysisRunner; },
     get translationService() { return runtime.translationService; },

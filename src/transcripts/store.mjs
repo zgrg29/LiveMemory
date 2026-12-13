@@ -1,5 +1,4 @@
 import {createHash} from 'node:crypto';
-import {VIDEO_ID_PATTERN} from '../platforms/youtube/link.mjs';
 import {AppError} from '../shared/errors.mjs';
 import {parseSubtitles} from './parse.mjs';
 
@@ -7,17 +6,17 @@ export function transcriptError(code, status = 400) {
   return new AppError(code, {httpStatus: status, messageKey: 'transcripts.error'});
 }
 
-export function requireYouTubeSession(db, id) {
+export function requireTranscriptSession(db, id) {
   const row = db.prepare(`
-    SELECT id, platform_room_id AS videoId, status, platform_started_at AS platformStartedAt
-    FROM sessions WHERE id = ? AND simulated = 0 AND platform = 'youtube'
+    SELECT id, platform, platform_room_id, status, platform_started_at, simulated
+    FROM sessions WHERE id = ? AND simulated = 0
   `).get(id);
-  if (!row || !VIDEO_ID_PATTERN.test(row.videoId ?? '')) throw transcriptError('TRANSCRIPT_SESSION', 404);
+  if (!row) throw transcriptError('TRANSCRIPT_SESSION', 404);
   return row;
 }
 
 export function saveLocalSubtitles(db, id, {text, language}, now = Date.now()) {
-  requireYouTubeSession(db, id);
+  requireTranscriptSession(db, id);
   let cues;
   let locale;
   try {
@@ -31,7 +30,7 @@ export function saveLocalSubtitles(db, id, {text, language}, now = Date.now()) {
 }
 
 export function saveSubtitleCues(db, id, {cues, language, source}, now = Date.now()) {
-  requireYouTubeSession(db, id);
+  requireTranscriptSession(db, id);
   const json = JSON.stringify(cues);
   const hash = createHash('sha256').update(json).digest('hex');
   db.prepare(`
@@ -42,7 +41,7 @@ export function saveSubtitleCues(db, id, {cues, language, source}, now = Date.no
 }
 
 export function listTranscripts(db, id) {
-  requireYouTubeSession(db, id);
+  requireTranscriptSession(db, id);
   return db.prepare(`
     SELECT t.id, t.source, t.language, t.cue_count AS cueCount, t.created_at AS createdAt,
       a.media_zero_utc_ms AS mediaZeroUtcMs, a.uncertainty_ms AS uncertaintyMs
@@ -52,7 +51,7 @@ export function listTranscripts(db, id) {
 }
 
 export function updateAlignment(db, id, {trackId, zero, uncertainty, continuous}, now = Date.now()) {
-  requireYouTubeSession(db, id);
+  requireTranscriptSession(db, id);
   if (!Number.isSafeInteger(trackId)) throw transcriptError('TRANSCRIPT_INVALID');
   const track = db.prepare('SELECT id FROM session_transcripts WHERE session_id = ? AND id = ?').get(id, trackId);
   if (!track) throw transcriptError('TRANSCRIPT_MISSING', 404);

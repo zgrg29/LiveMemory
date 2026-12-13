@@ -198,7 +198,7 @@ export function sourcePlan(db, sessionId, {chat, speech, rerunChat = false, reru
     `).get(sessionId)?.id ?? null};
 }
 
-export function speechReport(db, sessionId, {sourceId = null, voiceOnly = false, combinedOnly = false, resolveRefs = true} = {}) {
+export function speechReport(db, sessionId, {sourceId = null, voiceOnly = false, combinedOnly = false, resolveRefs = true, playbackUrl} = {}) {
   const row = sourceId ? db.prepare(`
     SELECT j.id, j.locale, p.digest AS report, j.created_at AS createdAt,
       t.id AS transcriptId, t.language
@@ -261,7 +261,7 @@ export function speechReport(db, sessionId, {sourceId = null, voiceOnly = false,
   if (resolveRefs) {
     timeline = reportTimeline(db, sessionId, row.transcriptId);
     const mediaEnd = cues.reduce((end, cue) => Math.max(end, cue.endMs), 0);
-    projectReportTimeline(report, timeline, mediaEnd);
+    projectReportTimeline(report, timeline, mediaEnd, playbackUrl);
   }
   return {id: row.id, speechSourceId: speechSourceId ?? row.id, transcriptId: row.transcriptId,
     locale: row.locale, createdAt: updatedAt ?? row.createdAt, language: row.language,

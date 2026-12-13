@@ -165,7 +165,8 @@ export async function deleteSessionRecord({deps, sessionId, confirm = false, now
     });
   }
 
-  if (deps.archiveTransfers?.active?.id === id ||
+  const media = deps.sessionMedia?.resolve(session);
+  if (media?.adapter.isBusy?.(id) ||
       deps.speechJobs?.active?.sessionId === id ||
       [...(deps.transcriptAnalysis?.running.values() ?? [])].some(job => job.sessionId === id)) {
     throw new AppError('TRANSCRIPT_BUSY', {messageKey: 'transcripts.error', httpStatus: 409});
@@ -252,7 +253,7 @@ export async function deleteSessionRecord({deps, sessionId, confirm = false, now
   const removedFiles = [];
   const fileErrors = [];
   try {
-    await deps.archiveTransfers?.removeAudio(id);
+    await media?.adapter.removeAudio?.(id);
   } catch (error) {
     fileErrors.push({name: 'transcript-audio', error: error?.code ?? 'remove_failed'});
   }

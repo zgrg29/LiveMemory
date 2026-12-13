@@ -150,19 +150,19 @@ test('timeline preserves captured clocks and never links estimated chat times', 
   const receivedOnly = {refs: [{occurredAt: zero + 5000, receivedAt: zero + 5000}]};
   const beforeMedia = {refs: [{occurredAt: zero - 5000, receivedAt: zero + 5000}]};
   const report = {topics: [speech, chat, receivedOnly, beforeMedia]};
-  projectReportTimeline(report, {zero: zero - 10_000, source: 'archiveCandidate', trackSource: 'youtubeAutomatic',
-    videoId: 'abcdefghijk'}, 9000);
+  const playbackUrl = (source, ms) => `https://fixture.example/${source}/${ms}`;
+  projectReportTimeline(report, {zero: zero - 10_000, source: 'archiveCandidate', trackSource: 'native'}, 9000, playbackUrl);
   assert.equal(chat.estimatedMediaStartMs, undefined);
   assert.equal(speech.estimatedUtcStartMs, undefined);
-  assert.equal(speech.videoId, 'abcdefghijk');
-  projectReportTimeline(report, {zero, source: 'userVerified', uncertainty: 1000, trackSource: 'youtubeAutomatic',
-    videoId: 'abcdefghijk'}, 9000);
+  assert.equal(speech.playbackUrl, 'https://fixture.example/native/1500');
+  assert.equal(speech.refs[0].playbackUrl, speech.playbackUrl);
+  projectReportTimeline(report, {zero, source: 'userVerified', uncertainty: 1000, trackSource: 'native'}, 9000, playbackUrl);
   assert.equal(speech.estimatedUtcStartMs, zero + 1500);
   assert.equal(speech.refs[0].estimatedUtcMs, zero + 1500);
   assert.equal(chat.estimatedMediaStartMs, 4200);
   assert.equal(chat.refs[0].occurredAt, zero + 4200);
   assert.equal(chat.refs[0].uncertaintyMs, 1000);
-  assert.equal(chat.videoId, undefined);
+  assert.equal(chat.playbackUrl, undefined);
   assert.equal(receivedOnly.refs[0].estimatedMediaMs, undefined);
   assert.equal(beforeMedia.refs[0].estimatedMediaMs, undefined);
 });

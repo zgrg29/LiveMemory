@@ -444,7 +444,7 @@ export const aiPage = {
       speech.checked = false;
       rerunSources.checked = false;
       const session = selectedSession();
-      contentOptions.hidden = session?.platform !== 'youtube' || session.simulated || session.status === 'live';
+      contentOptions.hidden = !session?.media?.speech;
       speechStatus.replaceChildren();
       speechHistory.replaceChildren();
       chatHistory.replaceChildren();

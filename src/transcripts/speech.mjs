@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {pcmFromWave, SAMPLES_PER_SECOND} from './whisper.mjs';
-import {requireYouTubeSession, saveSubtitleCues, transcriptError} from './store.mjs';
+import {requireTranscriptSession, saveSubtitleCues, transcriptError} from './store.mjs';
 
 export const MAX_WAVE_BYTES = 256 * 1024 * 1024;
 const SEGMENT_BYTES = 120 * SAMPLES_PER_SECOND * 2;
@@ -27,7 +27,7 @@ export class SpeechJobs {
   }
 
   async submit(req, sessionId, {engine, language = 'auto'}) {
-    requireYouTubeSession(this.db, sessionId);
+    requireTranscriptSession(this.db, sessionId);
     if (this.active || this.shuttingDown) throw transcriptError('TRANSCRIPT_BUSY', 409);
     const provider = this.providers.get(engine);
     if (!provider?.available() || !/^(auto|[a-z]{2,3})$/.test(language)) {

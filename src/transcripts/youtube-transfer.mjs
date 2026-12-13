@@ -8,7 +8,7 @@ import {promisify} from 'node:util';
 import {join} from 'node:path';
 import {ARCHIVE_COMPONENT, componentError, prepareArchiveComponent} from './archive-component.mjs';
 import {parseSubtitles} from './parse.mjs';
-import {requireYouTubeSession, saveSubtitleCues, transcriptError} from './store.mjs';
+import {saveSubtitleCues, transcriptError} from './store.mjs';
 
 const execute = promisify(execFile);
 const LANGUAGE = /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/;
@@ -94,8 +94,7 @@ export class ArchiveTransfers {
     }
   }
 
-  start(id, {kind, language, authorized}) {
-    const {videoId, status} = requireYouTubeSession(this.db, id);
+  start(id, videoId, status, {kind, language, authorized}) {
     const automatic = kind === 'auto' || kind === 'autoCaptions';
     if (this.closed || this.active || status === 'live') throw transcriptError('TRANSCRIPT_BUSY', 409);
     if (Date.now() < this.cooldown) throw transcriptError('TRANSCRIPT_RATE_LIMITED', 429);
@@ -269,7 +268,6 @@ export class ArchiveTransfers {
 
   async openAudio(id, language) {
     if (typeof language !== 'string' || !/^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/.test(language)) throw transcriptError('TRANSCRIPT_INVALID');
-    requireYouTubeSession(this.db, id);
     const file = this.audioFile(id, language);
     if (!existsSync(file)) throw transcriptError('TRANSCRIPT_MISSING', 404);
     return {stream: createReadStream(file), length: (await stat(file)).size};

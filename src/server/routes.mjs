@@ -2,7 +2,7 @@ import {createReadStream, existsSync, mkdirSync, statSync, statfsSync} from 'nod
 import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
 import {pipeline} from 'node:stream/promises';
-import {requireYouTubeSession, listTranscripts, saveLocalSubtitles, updateAlignment} from '../transcripts/store.mjs';
+import {listTranscripts, saveLocalSubtitles, transcriptError, updateAlignment} from '../transcripts/store.mjs';
 import {currentSpeechRevision, savedSpeechSource, sourcePlan, speechReport} from '../transcripts/knowledge.mjs';
 import {applyReportTranslation} from '../ai/translation/apply.mjs';
 import {speechTranslationPayload} from '../ai/translation/source.mjs';
@@ -694,7 +694,9 @@ export function buildRoutes() {
       path: '/api/sessions/:id/transcripts/transfer',
       handler: async ({req, res, params, deps}) => {
         const body = await readJsonBody(req);
-        deps.archiveTransfers.start(params.id, body);
+        const {adapter, source, session} = deps.sessionMedia.require(params.id);
+        if (!adapter.start) throw transcriptError('TRANSCRIPT_INVALID');
+        adapter.start(source, body, session);
         sendJson(res, 202, {accepted: true});
       }
     },
@@ -702,7 +704,9 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/transfer/cancel',
       handler: ({res, params, deps}) => {
-        deps.archiveTransfers.cancel(params.id);
+        const {adapter, source} = deps.sessionMedia.require(params.id);
+        if (!adapter.cancel) throw transcriptError('TRANSCRIPT_JOB', 404);
+        adapter.cancel(source);
         sendJson(res, 202, {accepted: true});
       }
     },
@@ -710,10 +714,12 @@ export function buildRoutes() {
       method: 'GET',
       path: '/api/sessions/:id/transcripts/audio',
       handler: async ({res, params, deps, url}) => {
-        const audio = await deps.archiveTransfers.openAudio(params.id, url.searchParams.get('language'));
+        const {adapter, source} = deps.sessionMedia.require(params.id);
+        if (!adapter.openAudio) throw transcriptError('TRANSCRIPT_MISSING', 404);
+        const audio = await adapter.openAudio(source, url.searchParams.get('language'));
         res.writeHead(200, {
-          'Content-Type': 'audio/mp4', 'Content-Length': audio.length,
-          'Content-Disposition': 'attachment; filename="youtube-audio.m4a"',
+          'Content-Type': audio.contentType, 'Content-Length': audio.length,
+          'Content-Disposition': 'attachment',
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff'
         });
@@ -724,6 +730,7 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/speech',
       handler: async ({req, res, params, deps, url}) => {
+        deps.sessionMedia.require(params.id);
         await deps.speechJobs.submit(req, params.id, {
           engine: url.searchParams.get('engine'),
           language: url.searchParams.get('language') || 'auto'
@@ -735,6 +742,7 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/speech/cancel',
       handler: ({res, params, deps}) => {
+        deps.sessionMedia.require(params.id);
         deps.speechJobs.cancel(params.id);
         sendJson(res, 202, {accepted: true});
       }
@@ -748,14 +756,15 @@ export function buildRoutes() {
       method: 'GET',
       path: '/api/sessions/:id/transcripts',
       handler: ({res, params, deps}) => {
-        const session = requireYouTubeSession(deps.db, params.id);
+        const {adapter, source, session} = deps.sessionMedia.require(params.id);
         sendJson(res, 200, {
           captureStatus: session.status,
-          platformStartedAt: session.platformStartedAt,
+          platformStartedAt: session.platform_started_at,
+          capabilities: deps.sessionMedia.capabilities(session),
           alignment: 'unmapped',
           tracks: listTranscripts(deps.db, params.id),
           speech: deps.speechJobs.state(params.id),
-          transfer: deps.archiveTransfers.state(params.id),
+          transfer: adapter.state?.(source) ?? {enabled: false, job: null, audioReady: false},
           jobs: deps.transcriptAnalysis.list(params.id),
           currentReportId: currentSpeechRevision(deps.db, params.id)?.id ?? null,
           speechSourceId: savedSpeechSource(deps.db, params.id)?.id ?? null,
@@ -768,23 +777,14 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/check',
       handler: async ({res, params, deps}) => {
-        const {videoId} = requireYouTubeSession(deps.db, params.id);
-        const result = await deps.archiveChecks.check(videoId);
-        requireYouTubeSession(deps.db, params.id);
-        deps.db.prepare(`
-          INSERT INTO session_archive_observations (session_id, state, candidate_start, candidate_end, checked_at)
-          VALUES (?, ?, ?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET state = excluded.state,
-            candidate_start = coalesce(excluded.candidate_start, candidate_start),
-            candidate_end = coalesce(excluded.candidate_end, candidate_end), checked_at = excluded.checked_at
-        `).run(params.id, result.state, result.archiveStartCandidate ?? null, result.archiveEndCandidate ?? null, Date.now());
-        sendJson(res, 200, result);
+        sendJson(res, 200, await deps.sessionMedia.check(params.id));
       }
     },
     {
       method: 'POST',
       path: '/api/sessions/:id/transcripts',
       handler: async ({req, res, params, deps}) => {
-        requireYouTubeSession(deps.db, params.id);
+        deps.sessionMedia.require(params.id);
         const body = await readJsonBody(req, {limit: 8 * 1024 * 1024});
         sendJson(res, 200, {tracks: saveLocalSubtitles(deps.db, params.id, body)});
       }
@@ -793,6 +793,7 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/alignment',
       handler: async ({req, res, params, deps}) => {
+        deps.sessionMedia.require(params.id);
         updateAlignment(deps.db, params.id, await readJsonBody(req));
         sendJson(res, 200, {tracks: listTranscripts(deps.db, params.id)});
       }
@@ -801,7 +802,7 @@ export function buildRoutes() {
       method: 'GET',
       path: '/api/sessions/:id/transcripts/plan',
       handler: ({res, params, url, deps}) => {
-        requireYouTubeSession(deps.db, params.id);
+        deps.sessionMedia.require(params.id);
         const selected = key => url.searchParams.get(key) === '1';
         sendJson(res, 200, sourcePlan(deps.db, params.id, {
           chat: selected('chat'), speech: selected('speech'),
@@ -814,6 +815,7 @@ export function buildRoutes() {
       path: '/api/sessions/:id/transcripts/analyze',
       handler: async ({req, res, params, deps}) => {
         const body = await readJsonBody(req);
+        deps.sessionMedia.require(params.id);
         const jobId = deps.transcriptAnalysis.start(params.id, body, newTaskAiLocale(deps, body.locale));
         if (body.structured === true && deps.analysisRunner?.state.get(params.id)?.unifiedSpeech) {
           deps.analysisRunner.state.set(params.id, {unifiedSpeech: null});
@@ -825,6 +827,7 @@ export function buildRoutes() {
       method: 'POST',
       path: '/api/sessions/:id/transcripts/rebuild-report',
       handler: ({res, params, deps}) => {
+        deps.sessionMedia.require(params.id);
         const jobId = deps.transcriptAnalysis.rebuild(params.id);
         sendJson(res, 200, {jobId});
       }
@@ -834,6 +837,7 @@ export function buildRoutes() {
       path: '/api/sessions/:id/transcripts/cancel',
       handler: async ({req, res, params, deps}) => {
         const {jobId} = await readJsonBody(req);
+        deps.sessionMedia.require(params.id);
         deps.transcriptAnalysis.cancel(params.id, jobId);
         sendJson(res, 202, {jobId});
       }
@@ -1025,7 +1029,8 @@ export function buildRoutes() {
         });
         const support = sessionSupportBySessionIds(deps.db, rows.map((row) => row.id));
         sendJson(res, 200, {
-          sessions: rows.map((row) => ({...serializeSessionRow(row), support: support.get(row.id) ?? []}))
+          sessions: rows.map((row) => ({...serializeSessionRow(row), support: support.get(row.id) ?? [],
+            media: deps.sessionMedia.capabilities(row)}))
         });
       }
     },
@@ -1107,6 +1112,7 @@ export function buildRoutes() {
       handler: ({res, url, params, deps}) => {
         const summary = buildSessionSummary(deps.db, params.id, {topLimit: readTopLimit(url)});
         if (!summary) throw notFound(ERROR_CODES.SESSION_NOT_FOUND, 'errors.sessionNotFound');
+        summary.session.media = deps.sessionMedia.capabilities(getSession(deps.db, params.id));
         sendJson(res, 200, summary);
       }
     },
@@ -1957,7 +1963,7 @@ export function buildRoutes() {
         try {
           let unifiedSpeech = null;
           if (body.unifiedSpeech && body.consent === true) {
-            requireYouTubeSession(deps.db, sessionId);
+            deps.sessionMedia.require(sessionId);
             const plan = sourcePlan(deps.db, sessionId, {chat: false, speech: false});
             unifiedSpeech = {
               transcriptId: plan.transcriptId, mode: 'subtitle', structured: true,
@@ -2097,12 +2103,15 @@ export function buildRoutes() {
         });
         if (!report) throw notFound(ERROR_CODES.SESSION_NOT_FOUND, 'errors.sessionNotFound');
         report.sessionUsage = sessionAnalysisUsage(deps.db, params.id);
-        if (report.session.platform === 'youtube') {
-          const current = speechReport(deps.db, params.id);
-          const speechSource = savedSpeechSource(deps.db, params.id);
-          const voice = speechSource ? speechReport(deps.db, params.id, {sourceId: speechSource.id})
-            : current?.chatResultId ? speechReport(deps.db, params.id, {voiceOnly: true}) : current;
-          const combined = current?.chatResultId ? current : speechReport(deps.db, params.id, {combinedOnly: true});
+        const media = deps.sessionMedia.resolve(getSession(deps.db, params.id));
+        const speechSource = savedSpeechSource(deps.db, params.id);
+        if (media || speechSource) {
+          const playbackUrl = (trackSource, mediaMs) => Number.isFinite(mediaMs) && mediaMs >= 0
+            ? media?.adapter.playbackUrl?.(media.source, trackSource, mediaMs) : null;
+          const current = speechReport(deps.db, params.id, {playbackUrl});
+          const voice = speechSource ? speechReport(deps.db, params.id, {sourceId: speechSource.id, playbackUrl})
+            : current?.chatResultId ? speechReport(deps.db, params.id, {voiceOnly: true, playbackUrl}) : current;
+          const combined = current?.chatResultId ? current : speechReport(deps.db, params.id, {combinedOnly: true, playbackUrl});
           if (report.report) {
             const trackId = voice?.transcriptId ?? deps.db.prepare(`
               SELECT id FROM session_transcripts WHERE session_id = ? ORDER BY id DESC LIMIT 1

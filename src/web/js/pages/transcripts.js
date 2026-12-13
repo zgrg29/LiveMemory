@@ -357,7 +357,7 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
           await api.post(`${path}/analyze`, {...input, transcriptId: track.id, rerun});
           return;
         }
-        if (!data.transfer.enabled) {
+        if (!data.transfer.enabled || !(data.capabilities?.archiveCaptions || data.capabilities?.archiveAudio)) {
           failure = 'transcripts.componentMissing';
           return;
         }
@@ -371,7 +371,8 @@ export function buildSpeechAnalysis(ctx, session, onChange) {
             return;
           }
           await api.post(`${path}/transfer`, {
-            kind: data.speech.engines.some(id => id.startsWith('whisper.cpp-')) ? 'auto' : 'autoCaptions', authorized: true
+            kind: data.capabilities.archiveAudio && data.speech.engines.some(id => id.startsWith('whisper.cpp-'))
+              ? 'auto' : 'autoCaptions', authorized: true
           });
         }
         afterTransfer = input;

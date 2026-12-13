@@ -1,19 +1,15 @@
-import {VIDEO_ID_PATTERN} from '../platforms/youtube/link.mjs';
-
 export function reportTimeline(db, sessionId, transcriptId) {
   return db.prepare(`
-    SELECT s.platform_room_id AS videoId, t.source AS trackSource,
+    SELECT t.source AS trackSource,
       a.media_zero_utc_ms AS zero, a.uncertainty_ms AS uncertainty, a.source
-    FROM session_transcripts t JOIN sessions s ON s.id = t.session_id
+    FROM session_transcripts t
     LEFT JOIN transcript_alignment a ON a.transcript_id = t.id
     WHERE t.id = ? AND t.session_id = ?
   `).get(transcriptId, sessionId);
 }
 
-export function projectReportTimeline(report, timeline, mediaEnd) {
+export function projectReportTimeline(report, timeline, mediaEnd, playbackUrl) {
   const anchored = timeline?.source === 'userVerified' && Number.isSafeInteger(timeline.zero);
-  const videoId = ['youtubeManual', 'youtubeAutomatic'].includes(timeline?.trackSource) &&
-    VIDEO_ID_PATTERN.test(timeline.videoId) ? timeline.videoId : null;
   for (const section of ['topics', 'sentiment', 'disputes', 'highlights']) {
     for (const item of report[section] ?? []) {
       item.timeline = true;
@@ -22,7 +18,8 @@ export function projectReportTimeline(report, timeline, mediaEnd) {
       for (const ref of item.refs ?? []) {
         ref.timeline = true;
         if (Number.isFinite(ref.mediaMs)) {
-          ref.videoId = videoId;
+          const url = playbackUrl?.(timeline?.trackSource, ref.mediaMs);
+          if (url) ref.playbackUrl = url;
           if (anchored) ref.estimatedUtcMs = timeline.zero + ref.mediaMs;
           captions.push(ref.mediaMs);
         } else if (anchored && Number.isFinite(ref.occurredAt) && Number.isFinite(ref.receivedAt) &&
@@ -36,7 +33,8 @@ export function projectReportTimeline(report, timeline, mediaEnd) {
         if (ref.estimatedUtcMs != null || ref.estimatedMediaMs != null) ref.uncertaintyMs = timeline.uncertainty;
       }
       if (captions.length) {
-        item.videoId = videoId;
+        const url = playbackUrl?.(timeline?.trackSource, item.mediaStartMs);
+        if (url) item.playbackUrl = url;
         if (anchored) {
           item.estimatedUtcStartMs = timeline.zero + item.mediaStartMs;
           item.estimatedUtcEndMs = timeline.zero + item.mediaEndMs;
