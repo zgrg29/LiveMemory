@@ -1,7 +1,7 @@
 # 最近开发交接（HANDOFF）
 
-## 2026-12-13 · 文档对齐
+## 2026-12-13 · 文档对齐与归档媒体
 
-审计基线为 82b0143。原工作树的未跟踪审计原稿保留。当前版本和本机验收边界见 [工程状态](STATUS.md)。历史快照、验收和开发日志已归档，入口见 [文档导航](README.md)。
+语音准备由独立媒体适配器绑定本地场次。生产入口继续只注册 YouTube，测试通过合成来源验证其他平台接入边界。无数据库迁移。实现与下一步见 [架构](ARCHITECTURE.md) 和 [路线图](ROADMAP.md)。
 
-接续语音解耦时先读 [架构](ARCHITECTURE.md) 和 [语音指南](guide/YOUTUBE_TRANSCRIPTS.md)。用授权媒体、合成样本及隔离目录验证。此前交接见 [存档](archive/HANDOFF-through-0.21.4.md)。
+候选的本机回归和未验发布门禁见 [测试计划](TEST_PLAN.md)，正式版本看 [STATUS](STATUS.md)。历史交接见 [存档](archive/HANDOFF-through-0.21.4.md)。

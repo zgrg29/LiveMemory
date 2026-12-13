@@ -4,7 +4,7 @@
 
 ## 0. 当前平台状态
 
-语音是独立能力。当前生产入口只支持 [YouTube 已记录场次归档回补](guide/YOUTUBE_TRANSCRIPTS.md)。下表描述直播聊天与互动。历史媒体调研见 [归档](archive/LIVE_AUDIO_RESEARCH.md)。
+语音是独立能力。当前生产入口只支持 [YouTube 已记录场次归档回补](guide/YOUTUBE_TRANSCRIPTS.md)。下表描述直播聊天与互动。媒体适配器与聊天适配器分别注册，当前仅 YouTube 有生产媒体注册。历史媒体调研见 [归档](archive/LIVE_AUDIO_RESEARCH.md)。
 
 | 平台 | 发布状态 | 匿名采集 | 稳定身份 | 实时聊天 | 礼物/付费互动 | 自动监听 | 协议性质 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
