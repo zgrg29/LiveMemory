@@ -9,8 +9,6 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)](#download-and-install)
 [![UI languages](https://img.shields.io/badge/UI%20languages-10-6f42c1)](#faq)
 
-> **LiveMemory v0.21.2** hardens speech analysis: overlong or malformed model output is repaired field by field, the final summary has a realistic length budget, and retry budgets survive manual resumes and restarts. Six live platforms are released. Kuaishou remains a preview with live capture disabled. See [Platform support](#platform-support).
-
 ---
 
 ## English
@@ -38,7 +36,7 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 - **Multi-platform live chat and interaction recording.** Capture public live chat, viewer names, stable platform IDs, timestamps, emotes and supported paid interactions.
 - **Several recordings at the same time.** Record multiple rooms or channels in parallel. Each recording is isolated; stopping or failing one does not affect the others.
 - **Automatic live monitoring.** Add a room or channel once. While LiveMemory is running it checks for the next broadcast, starts recording when it goes live, detects the end, saves the session, and waits for the next one.
-- **Single-session analysis.** Generate a broadcast summary, topic timeline, sentiment changes, discussion hotspots, moments worth revisiting and viewer observations. The analysis uses chat and events only — not video or audio.
+- **Single-session analysis.** Generate a broadcast summary, topic timeline, sentiment changes, discussion hotspots, moments worth revisiting and viewer observations.
 - **Long-term viewer memory.** Keep one profile per broadcaster × viewer, with objective interaction history and evidence-backed semantic facts. Objective counts are updated deterministically from real records; AI never rewrites them.
 - **Progress and recovery.** Long analyses are split into batches. Completed work is saved, failed batches explain why, and an interrupted job continues without re-sending completed work. A schema or length failure is repaired locally or with one targeted request instead of regenerating the whole report; retry and token budgets persist across resumes and restarts.
 - **Report translation.** Read a saved report in another language without re-running the analysis. The original text and structured fields stay unchanged.
@@ -48,9 +46,7 @@ Everything runs on your computer. There is no LiveMemory account, no developer-r
 
 ### YouTube livestream speech analysis
 
-In the AI analysis center, analyze chat, speech, or both. Add a source later and reuse completed work. Switch among saved chat, speech, and combined views without an AI request. Translations are cached per report revision. The app shows token usage and estimated fees when rates are available.
-
-For eligible YouTube archives you have permission to process, use the original subtitle track or transcribe audio locally with built-in Whisper. Starting in v0.21.4, the first online retrieval automatically downloads and verifies a pinned yt-dlp build from GitHub. Long recordings are processed in segments and summarized in stages. The final summary prompt targets a readable range well below the schema ceiling, so Chinese, Japanese and English reports have room for complete facts. If a field is still too long, only that field is compressed; verified segments, intermediate summaries and other fields are reused. Open a native subtitle citation at its video timestamp. Local clock times use your time zone. Precise chat-to-video alignment requires a verified anchor. Older reports may lack detailed points or contain mixed-language text. See the [YouTube guide](docs/YOUTUBE_TRANSCRIPTS.md).
+In the **AI analysis center**, select a recorded, ended YouTube session and choose speech or chat plus speech. Use a permitted archive’s original-language captions, or fetch its audio track and transcribe locally with built-in Whisper. Live recording captures chat and interactions. You can switch among saved report views and translate them on demand. [YouTube voice guide](docs/guide/YOUTUBE_TRANSCRIPTS.md).
 
 ### Platform support
 
@@ -75,6 +71,8 @@ The Kuaishou tab is a **preview component**. URL parsing, local storage, AI anal
 Kuaishou has not granted written permission for automated collection. The public build therefore does not collect Kuaishou chat, gifts or likes, does not merge viewers across sessions, and does not claim Kuaishou support. Details: [docs/KUAISHOU_H5_INTEGRATION.md](docs/KUAISHOU_H5_INTEGRATION.md).
 
 ### Download and install
+
+**Stable and testing downloads.** Stable v0.21.0 requires a separate yt-dlp component next to the EXE for online archive retrieval. The [v0.21.4-rc.1 testing prerelease](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) installs and repairs the pinned component on demand.
 
 **Windows 10 or Windows 11, 64-bit.**
 
@@ -146,7 +144,7 @@ No. The EXE is self-contained. Node.js 22.5+ is only needed if you run the sourc
 `%LOCALAPPDATA%\LiveMemory\` by default. Use **Settings → Data location** to move it, or create a backup and restore it on another PC.
 
 **Does LiveMemory download or record video/audio?**
-No. It records chat, viewer and interaction data. AI analysis works on chat and events only.
+LiveMemory records chat and interactions during a broadcast. YouTube speech analysis can fetch an eligible audio track after the broadcast ends.
 
 **Can I use it without an AI provider?**
 Yes. Recording, history, viewer profiles, search and backups work without any AI configuration. AI analysis requires your own provider and key.
@@ -192,26 +190,7 @@ Architecture, data rules, platform admission, i18n rules and test strategy are d
 
 ### Documentation
 
-| Document | What it covers |
-| --- | --- |
-| [docs/STATUS.md](docs/STATUS.md) | Current engineering state and open items (single source of progress truth) |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Latest development handoff |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Current milestone and future work |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Release-by-release changes |
-| [docs/PLATFORM_INTEGRATIONS.md](docs/PLATFORM_INTEGRATIONS.md) | Platform protocols, verified fields and limitations |
-| [docs/PLATFORM_ADMISSION.md](docs/PLATFORM_ADMISSION.md) | Rules for adding a new platform |
-| [docs/I18N.md](docs/I18N.md) | Language model, UI languages and AI output languages |
-| [docs/AI_CONTRACT.md](docs/AI_CONTRACT.md) | Analysis package and result protocol |
-| [docs/AI_PROVIDER_COMPATIBILITY.md](docs/AI_PROVIDER_COMPATIBILITY.md) | Provider capabilities and compatibility notes |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module boundaries and data flow |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision records |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup, restore and migration |
-| [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md) | Local API, credentials and data handling |
-| [docs/WINDOWS_RUNTIME.md](docs/WINDOWS_RUNTIME.md) | EXE, launcher, UAC and data directory |
-| [docs/RELEASE.md](docs/RELEASE.md) | Repeatable release process |
-| [docs/RELEASE_HISTORY.md](docs/RELEASE_HISTORY.md) | Archived release evidence (tags, assets, hashes) |
-| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Test strategy and historical results |
-| [AGENTS.md](AGENTS.md) | Engineering rules for contributors and AI agents |
+[Documentation index](docs/README.md)
 
 ### License
 
@@ -256,9 +235,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 ### YouTube 直播语音分析
 
-在 AI 分析中心可以分别处理弹幕、语音，或生成综合报告。稍后追加来源会复用已完成的知识。切换三种已保存的报告视角无需调用 AI。译文按报告修订缓存，有可用费率时显示 Token 用量和费用估算。
-
-对于有权处理的 YouTube 直播归档，可以复用原语字幕，或用内置 Whisper 在本机转录。从 v0.21.4 起，首次在线获取时会从 GitHub 自动下载并验证固定版本的 yt-dlp。长直播分段处理、多级汇总。最终摘要的目标长度明显低于 Schema 上限，为中文、日文和英文报告保留完整事实的空间；个别字段仍然超长时只压缩该字段，已验证的分段、中间汇总和其他字段继续复用。YouTube 原生字幕证据可跳转至录像位置，当地时间按所选时区显示。跨来源精确对齐需要已核实的时间锚。旧报告可能缺少详细要点或混用语言。见 [YouTube 使用说明](docs/YOUTUBE_TRANSCRIPTS.md)。
+在 **AI 分析中心** 选择已记录并结束的 YouTube 场次，再选语音或弹幕与语音。软件可获取获准归档的原语字幕，或获取独立音轨并使用内置 Whisper 在本机转录。直播期间记录的是聊天和互动。已保存的报告可切换视角并按需翻译。见 [YouTube 语音指南](docs/guide/YOUTUBE_TRANSCRIPTS.md)。
 
 ### 平台支持
 
@@ -283,6 +260,8 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 由于尚未取得快手书面许可，公开版本不会采集快手聊天、礼物或点赞，不会跨场合并观众，也不会把快手描述为已支持平台。详细说明见 [docs/KUAISHOU_H5_INTEGRATION.md](docs/KUAISHOU_H5_INTEGRATION.md)。
 
 ### 下载与安装
+
+**正式版与测试预发布。** 正式 v0.21.0 在线获取归档时需在 EXE 同目录放置配套 yt-dlp。[v0.21.4-rc.1 测试预发布](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) 可按需初始化和修复固定版本的组件。
 
 **Windows 10 / Windows 11，64 位。**
 
@@ -351,7 +330,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 默认在 `%LOCALAPPDATA%\LiveMemory\`。可以在**设置 → 数据位置**中移动，或创建备份后在另一台电脑恢复。
 
 **会录制视频或音频吗？**
-不会。LiveMemory 只记录聊天、观众与互动数据，AI 分析也只使用这些内容。
+直播期间记录弹幕与互动。YouTube 语音分析可在下播后获取符合条件的归档音轨。
 
 **不配置 AI 可以用吗？**
 可以。记录、历史、观众档案、搜索与备份都不依赖 AI。AI 分析需要你自己配置 Provider 与 Key。
@@ -397,26 +376,7 @@ node scripts/build-windows.mjs
 
 ### 文档
 
-| 文档 | 内容 |
-| --- | --- |
-| [docs/STATUS.md](docs/STATUS.md) | 当前真实工程状态与待办（唯一进度来源） |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | 最近一次开发交接 |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | 当前里程碑与后续计划 |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | 逐版本变化 |
-| [docs/PLATFORM_INTEGRATIONS.md](docs/PLATFORM_INTEGRATIONS.md) | 平台协议、已验证字段与限制 |
-| [docs/PLATFORM_ADMISSION.md](docs/PLATFORM_ADMISSION.md) | 新增平台的准入规则 |
-| [docs/I18N.md](docs/I18N.md) | 语言模型、界面语言与 AI 输出语言 |
-| [docs/AI_CONTRACT.md](docs/AI_CONTRACT.md) | 分析包与结果协议 |
-| [docs/AI_PROVIDER_COMPATIBILITY.md](docs/AI_PROVIDER_COMPATIBILITY.md) | Provider 能力与兼容性 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块边界与数据流 |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | 架构决策记录（ADR） |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | 备份、恢复与迁移 |
-| [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md) | 本地 API、凭据与数据处理 |
-| [docs/WINDOWS_RUNTIME.md](docs/WINDOWS_RUNTIME.md) | EXE、启动器、UAC 与数据目录 |
-| [docs/RELEASE.md](docs/RELEASE.md) | 可重复执行的发布流程 |
-| [docs/RELEASE_HISTORY.md](docs/RELEASE_HISTORY.md) | 归档的发布证据（Tag、资产、哈希） |
-| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 测试策略与历史结果 |
-| [AGENTS.md](AGENTS.md) | 面向贡献者与 AI 的开发规则 |
+[文档导航](docs/README.md)
 
 ### 许可证
 
@@ -461,9 +421,7 @@ LiveMemory は、**配信者のためのローカル優先 Windows アプリ**�
 
 ### YouTube ライブ配信の音声分析
 
-AI 分析センターでチャット、音声、または両方を分析できます。後から情報源を追加すると、完了済みの分析を再利用します。保存したチャット・音声・統合の各レポートは追加の AI リクエストなしで切り替えられます。翻訳はレポートの版ごとに保存され、利用トークン数と、単価がある場合は概算費用を確認できます。
-
-処理する権利がある YouTube ライブ配信のアーカイブでは、原言語の字幕を再利用するか、内蔵 Whisper で音声をローカルで文字起こしできます。v0.21.4 以降、初回のオンライン取得時に GitHub から固定バージョンの yt-dlp を自動でダウンロードして検証します。長時間の配信は分割して段階的に要約します。最終要約の目標長はスキーマ上限より十分低く、日本語・中国語・英語のレポートでも事実を省略しにくくしています。それでも一部のフィールドが長すぎる場合は、そのフィールドだけを圧縮し、検証済みのセグメント、中間要約、他のフィールドは再利用します。YouTube の字幕から動画内の位置に移動でき、現地時刻は選択したタイムゾーンで表示します。チャットと動画の正確な同期には検証済みの時間基準が必要です。旧レポートでは詳細項目が少ない場合や、複数の言語が混在する場合があります。
+**AI 分析センター**で記録済みの終了した YouTube 配信を選び、音声、またはチャットと音声を選択します。処理が許可された配信の原言語字幕を取得するか、音声トラックを内蔵 Whisper でローカル文字起こしできます。配信中に記録するのはチャットとリアクションです。保存済みレポートは表示の切り替えと翻訳ができます。[YouTube 音声ガイド](docs/guide/YOUTUBE_TRANSCRIPTS.md)。
 
 ### 対応プラットフォーム
 
@@ -488,6 +446,8 @@ Kuaishou タブは**プレビュー機能**です。URL 解析、ローカル保
 Kuaishou から自動収集の書面許可を得ていないため、公開ビルドは Kuaishou のチャット、ギフト、いいねを収集せず、セッションをまたいだ視聴者の統合も行いません。Kuaishou を対応済みプラットフォームとして説明することもありません。詳細は [docs/KUAISHOU_H5_INTEGRATION.md](docs/KUAISHOU_H5_INTEGRATION.md) を参照してください。
 
 ### ダウンロードとインストール
+
+**正式版とテスト用プレリリース。** 正式版 v0.21.0 でオンラインアーカイブを取得するには、EXE と同じフォルダーに yt-dlp が必要です。[テスト用 v0.21.4-rc.1](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) は固定バージョンのコンポーネントを必要時に取得し、破損時に修復します。
 
 **Windows 10 / Windows 11（64 ビット）。**
 
@@ -556,7 +516,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 既定では `%LOCALAPPDATA%\LiveMemory\` です。**設定 → データの保存場所**で移動するか、バックアップを作成して別の PC で復元できます。
 
 **動画や音声を録画しますか？**
-いいえ。チャット、視聴者、リアクションのデータのみを記録し、AI 分析もそれらのデータだけを使用します。
+配信中はチャットとリアクションを記録します。YouTube の音声分析では配信終了後に対象アーカイブの音声を取得できます。
 
 **AI を設定しなくても使えますか？**
 使えます。記録、履歴、視聴者プロフィール、検索、バックアップは AI なしで動作します。AI 分析には自分のプロバイダーとキーが必要です。
@@ -599,26 +559,7 @@ node scripts/build-windows.mjs
 
 ### ドキュメント
 
-| ドキュメント | 内容 |
-| --- | --- |
-| [docs/STATUS.md](docs/STATUS.md) | 現在の正確な開発状態と未完了項目（進捗の唯一の情報源） |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | 直近の開発引き継ぎ |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | 現在のマイルストーンと今後の計画 |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | バージョンごとの変更 |
-| [docs/PLATFORM_INTEGRATIONS.md](docs/PLATFORM_INTEGRATIONS.md) | プラットフォームのプロトコル、検証済み項目、制限 |
-| [docs/PLATFORM_ADMISSION.md](docs/PLATFORM_ADMISSION.md) | 新しいプラットフォームの准入ルール |
-| [docs/I18N.md](docs/I18N.md) | 言語モデル、UI 言語、AI 出力言語 |
-| [docs/AI_CONTRACT.md](docs/AI_CONTRACT.md) | 分析パッケージと結果プロトコル |
-| [docs/AI_PROVIDER_COMPATIBILITY.md](docs/AI_PROVIDER_COMPATIBILITY.md) | プロバイダーの能力と互換性 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | モジュール境界とデータフロー |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | アーキテクチャ決定記録（ADR） |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | バックアップ、復元、移行 |
-| [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md) | ローカル API、認証情報、データの扱い |
-| [docs/WINDOWS_RUNTIME.md](docs/WINDOWS_RUNTIME.md) | EXE、ランチャー、UAC、データフォルダー |
-| [docs/RELEASE.md](docs/RELEASE.md) | 再現可能なリリース手順 |
-| [docs/RELEASE_HISTORY.md](docs/RELEASE_HISTORY.md) | アーカイブされたリリース証跡（タグ、資産、ハッシュ） |
-| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | テスト方針と過去の結果 |
-| [AGENTS.md](AGENTS.md) | コントリビューターと AI エージェント向けの開発ルール |
+[ドキュメント一覧](docs/README.md)
 
 ### ライセンス
 

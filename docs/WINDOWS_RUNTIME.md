@@ -1,6 +1,6 @@
 # Windows 运行与打包（WINDOWS_RUNTIME）
 
-直播语音 S1 已验证本机 Windows CPU 独立原型。可选引擎与权重的来源、实际测试构建和生产安全启动待办见 [S1 结果](LIVE_AUDIO_S1.md)。产品打包验收依 [S10 门禁](LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁)。
+直播语音 S1 已验证本机 Windows CPU 独立原型。可选引擎与权重的来源、实际测试构建和生产安全启动待办见 [S1 结果](archive/LIVE_AUDIO_S1.md)。产品打包验收依 [S10 门禁](archive/LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁)。
 
 ## 1. 交付形态
 
@@ -431,6 +431,8 @@ server restart → 实例内所有会话和启动凭证作废；旧 Cookie/旧 U
 
 最终版本化 EXE 为 `dist/LiveMemory-v0.19.4.exe`，Build `3ada1d72c57a`、源码 `818662d`，89/89 通过；默认旧路径未覆盖。完整哈希及边界见 STATUS §0.68。
 
-## 字幕开发版
+## 历史配方：0.21.0-dev.1
+
+此段保留用于历史构建追溯。现行分发与固定 Whisper、按需归档组件来源看 [发布流程](RELEASE.md) 和 [发行历史](RELEASE_HISTORY.md)。
 
 用版本化输出 `LIVEMEMORY_BUILD_OUTPUT=dist/LiveMemory-0.21.0-dev.1.exe` 保留正式版。可将 S1 官方 x64 工具包的五个固定文件和 `ggml-base-q5_1.bin` 放在同一目录，再把该目录设为 `LIVEMEMORY_WHISPER_ASSETS`。脚本校验每件资产 SHA-256，SEA 打包和启动时执行已有资源验证。另以同目录的 `yt-dlp.exe` 提供获准在线获取，程序校验精确版本摘要。不存在时无需安装任何运行时，仍可正常导入字幕。FFmpeg 只用于验收。本开发版不覆盖正式二进制；正式 UAC 确认属于人工验收，自动流程用仓库现有 asInvoker 测试副本。

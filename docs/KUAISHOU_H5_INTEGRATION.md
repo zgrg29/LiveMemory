@@ -36,7 +36,7 @@
 
 ## 2. 为什么保持禁用
 
-G1.5 已核实并记录在 `docs/KUAISHOU_G1_5_DUAL_MODE.md`：
+G1.5 已核实并记录在 `docs/archive/KUAISHOU_G1_5_DUAL_MODE.md`：
 
 - 快手《软件许可及服务协议》七、1.1 / 七、1.4 / 八、1 / 十、1 明确禁止以机器人、
   蜘蛛或未经授权的第三方工具监视、复制、读取平台内容；数据使用需书面许可。
@@ -171,8 +171,8 @@ viewer_id  = kuaishou:h5:<rawUserId>@<localSessionId>
 
 | 阶段 | 状态 | 证据 |
 | --- | --- | --- |
-| G0 调查 | ✅ 完成 | `docs/KUAISHOU_G0_FEASIBILITY.md` |
-| G1 免登录可行性 | ✅ 真实完成（H5） | `docs/KUAISHOU_G1_POC.md`：3 房间 / 555 条 / 229 用户 / 0 重复 |
+| G0 调查 | ✅ 完成 | `docs/archive/KUAISHOU_G0_FEASIBILITY.md` |
+| G1 免登录可行性 | ✅ 真实完成（H5） | `docs/archive/KUAISHOU_G1_POC.md`：3 房间 / 555 条 / 229 用户 / 0 重复 |
 | G2 字段验证 | ⚠️ 部分（研究样本） | 昵称、`userId`、时间 100%；消息 ID 0%；**本轮未新增真实请求** |
 | G3 身份评估 | ❌ 未通过 | 跨场/跨日稳定性未证明；因此会话内隔离 |
 | G4 重连/多房间 | ⚠️ 仅模拟/自动化 | fake feed 去重、断线重连、双房间、停止；**无授权下的真实长测** |

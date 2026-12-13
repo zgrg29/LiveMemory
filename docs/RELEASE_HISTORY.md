@@ -6,7 +6,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 - 当前可重复执行的发布流程见 [`docs/RELEASE.md`](RELEASE.md)。
 - 当前工程状态与待办见 [`docs/STATUS.md`](STATUS.md)。
 - 逐版本功能变化见 [`docs/CHANGELOG.md`](CHANGELOG.md)。
-- 每个版本的完整 Release Notes 在 [`docs/release-notes/`](release-notes/)。
+- 每个版本的完整 Release Notes 在 [`docs/release/notes/`](release-notes/)。
 
 > **证据优先级**：GitHub Release / Tag / 资产哈希是发布事实；本文记录当时的验收结果。
 > 历史版本的测试数量、EXE 大小与限制不得被当作当前版本的验收要求或当前功能承诺。
@@ -127,7 +127,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | 构建 | `818662d4cbe5c7b127eeffad5e6a689657b6cc5b`；Build `3ada1d72c57a`；src/package.json 与 Tag 无差异；Manifest requireAdministrator |
 | EXE | `LiveMemory.exe`（asset 787172944）；99,856,384 B；SHA-256 `db32a085afd02d0854e400b36927d97735a4f4e74fb4e612ba14dab2d45294c4` |
 | 校验文件 | `SHA256SUMS.txt`（asset 787176179）；82 B；SHA-256 `23c7262094b94515d4a959d52ff7bca54314d712f9719f7e250bd36380b2283f` |
-| Release body | 与 Tag 中 docs/release-notes/v0.19.4.md 一致；SHA-256 `a480fa2dad7931951a108a71bf107b69c244eb6979cda94c6718babcc11bfa81` |
+| Release body | 与 Tag 中 docs/release/notes/v0.19.4.md 一致；SHA-256 `a480fa2dad7931951a108a71bf107b69c244eb6979cda94c6718babcc11bfa81` |
 | 重新下载 | EXE 与校验文件均从公开下载地址重新读取，大小和 SHA-256 与本地相同；latest API 指向 456754532 |
 | 全量 / EXE | 1,348 pass / 0 fail / 2 skip（344,365.0507 ms）；EXE 89/89；发布前版本/Manifest/i18n 19/19 |
 | 真实 Provider | 本轮生产服务小合成日语报告多批次完成/重开补齐/再次打开零请求；目标报告只读全缓存验证；不同于 EXE 模拟 Provider |
@@ -158,7 +158,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | 真实 CredMan | **2/2**：保存/读取/更新/大 Key 分块/删除/旧 AES 迁移 |
 | 十语言字典 | 10 × 2,379；键集/占位符/空值差异 0 |
 | EXE 验收 | `verify-provider-save-exe` 24/24；`verify-exe` 11/11；`verify-help-exe` 14/14；`verify-ai-token-exe` 16/16 |
-| Release body | 与 `docs/release-notes/v0.19.1.md` 逐字节一致（SHA-256 `9598aa50962dbb6997ed63d76d1dc791904f632a7cd4622269826e001308b391`） |
+| Release body | 与 `docs/release/notes/v0.19.1.md` 逐字节一致（SHA-256 `9598aa50962dbb6997ed63d76d1dc791904f632a7cd4622269826e001308b391`） |
 | 下载复核 | GitHub 重新下载：EXE 99,609,088 B / SHA-256 `4d230f5f…369542` 与本地一致；`SHA256SUMS.txt` 81 B / SHA-256 `7ca49114…092284`、内容一致；Release 页与 `/releases/latest` 200 |
 | 旧版本 | `v0.19.0`（Release `450031601`）及更早资产未修改 |
 
@@ -166,8 +166,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 组策略禁用 PowerShell/CredMan、干净 Windows 环境；快手仍为预览、采集禁用；部分平台事件
 `NOT-OBSERVED`。
 
-**相关记录**：`docs/release-notes/v0.19.1.md`、`docs/RELEASE_CHECKLIST_v0.19.1.md`、
-`docs/STATUS.md` §0.65、`log/2026-11-19-v0.19.1-release.md`。
+**相关记录**：`docs/release/notes/v0.19.1.md`、`docs/verification/RELEASE_CHECKLIST_v0.19.1.md`、
+`docs/STATUS.md` §0.65、`log/2026/11/2026-11-19-v0.19.1-release.md`。
 
 ---
 
@@ -192,7 +192,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | 十语言字典 | 10 × 2,373；键集/占位符/空值差异 0 |
 | EXE 验收 | `verify-provider-save-exe` 14/14；`verify-exe` 11/11；`verify-help-exe` 14/14；`verify-ai-token-exe` 16/16 |
 | 真实 OpenCode API | **未执行（无 Key）** |
-| Release body | 与 `docs/release-notes/v0.19.0.md` 逐字节一致（SHA-256 `de9fe7ba9c4f18f4e725b0030802f44507641d3c6e3c5f8041e5123ece56d30f`） |
+| Release body | 与 `docs/release/notes/v0.19.0.md` 逐字节一致（SHA-256 `de9fe7ba9c4f18f4e725b0030802f44507641d3c6e3c5f8041e5123ece56d30f`） |
 | 下载复核 | EXE 99,551,744 B / SHA-256 `901f92fd…64fc9` 与本地一致；`SHA256SUMS.txt` 82 B / SHA-256 `9ee83678…ece952` 内容一致；Release 页与 `/releases/latest` 200 |
 | 旧版本 | `v0.18.0`（Release `449956670`）及更早资产不得修改 |
 
@@ -200,8 +200,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 真实 OpenCode 付费推理、其他 Provider 真实付费验收；快手仍为预览、采集禁用；部分平台事件
 `NOT-OBSERVED`。
 
-**相关记录**：`docs/release-notes/v0.19.0.md`、`docs/RELEASE_CHECKLIST_v0.19.0.md`、
-`docs/STATUS.md` §0.63、`log/2026-11-18-v0.19.0-release.md`。
+**相关记录**：`docs/release/notes/v0.19.0.md`、`docs/verification/RELEASE_CHECKLIST_v0.19.0.md`、
+`docs/STATUS.md` §0.63、`log/2026/11/2026-11-18-v0.19.0-release.md`。
 
 ---
 
@@ -227,7 +227,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | 十语言字典 | 10 × 2,351；键集/占位符/空值差异 0 |
 | EXE 验收 | `verify-exe` **11/11**；`verify-help-exe` **14/14**；`verify-ai-token-exe` **16/16** |
 | 真实 OpenCode API | **未执行（无 Key）** |
-| Release body | 与 `docs/release-notes/v0.18.0.md` 逐字节一致（SHA-256 `50040e27dc64ae450d3fb31644d216e8e746bc7763160b1fe77212ea84fe6e96`） |
+| Release body | 与 `docs/release/notes/v0.18.0.md` 逐字节一致（SHA-256 `50040e27dc64ae450d3fb31644d216e8e746bc7763160b1fe77212ea84fe6e96`） |
 | 下载复核 | EXE 99,503,104 B / SHA-256 `285cfd82…2957f` 与本地一致；`SHA256SUMS.txt` 内容一致；Release 页与 `/releases/latest` 200 |
 | 旧版本 | `v0.17.0`（Release `448828056`）与资产未修改 |
 
@@ -236,8 +236,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 部分模型 `temperature` 兼容性未验证；真实双击 UAC 与干净 Windows 账户未人工验证；EXE 未签名；
 快手仍为预览、在线采集未开放。
 
-**相关记录**：`docs/release-notes/v0.18.0.md`、`docs/RELEASE_CHECKLIST_v0.18.0.md`、
-`docs/STATUS.md` §0.61、`log/2026-11-18-v0.18.0-release.md`。
+**相关记录**：`docs/release/notes/v0.18.0.md`、`docs/verification/RELEASE_CHECKLIST_v0.18.0.md`、
+`docs/STATUS.md` §0.61、`log/2026/11/2026-11-18-v0.18.0-release.md`。
 
 ---
 
@@ -264,14 +264,14 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | 真实浏览器 UI | **80/80**（10 语 × 1440/1024/820/390 × 明暗） |
 | EXE 验收 | Kuaishou **10/10**；`verify-exe` **11/11**；`verify-help-exe` **14/14** |
 | 真实 H5 / 真实 EXE 采集 | **未执行**（无书面许可） |
-| Release body | 与 `docs/release-notes/v0.17.0.md` 逐字节一致（SHA-256 `3454b3d05d9b3d4ed6f37ac381741a743ae4bbc2c99e9bb529cd8f1180ae0e7b`） |
+| Release body | 与 `docs/release/notes/v0.17.0.md` 逐字节一致（SHA-256 `3454b3d05d9b3d4ed6f37ac381741a743ae4bbc2c99e9bb529cd8f1180ae0e7b`） |
 | 下载复核 | EXE 大小与 SHA-256 与本地一致；`SHA256SUMS.txt` 内容一致 |
 
 **未验证 / 已知限制**：未取得快手书面许可，未进行真实 H5 采集、真实许可下长测、真实
 下播→再开播；跨场/跨日 `userId` 稳定性未证明；礼物/点赞 `NOT-OBSERVED`；H5 无消息 ID、
 无续传游标；真实双击 UAC 与干净 Windows 账户未人工验证；EXE 未签名。
 
-**相关记录**：`docs/release-notes/v0.17.0.md`、`docs/RELEASE_CHECKLIST_v0.17.0.md`、
+**相关记录**：`docs/release/notes/v0.17.0.md`、`docs/verification/RELEASE_CHECKLIST_v0.17.0.md`、
 `docs/KUAISHOU_H5_INTEGRATION.md`、`docs/STATUS.md` §0.60。
 
 ---
@@ -299,8 +299,8 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 订阅/续订、开播/下播事件、Host、投票 `NOT-OBSERVED`；频道改名后轮询 slug 会 404；无续传游标；
 KICKs 不换算法币；真实双击 UAC 与干净 Windows 账户未人工验证。
 
-**相关记录**：`docs/release-notes/v0.16.0.md`、`docs/KICK_G2_G5_ACCEPTANCE.md`、
-`docs/KICK_G5_1_MONITORING.md`、`docs/STATUS.md` §0.55。
+**相关记录**：`docs/release/notes/v0.16.0.md`、`docs/verification/KICK_G2_G5_ACCEPTANCE.md`、
+`docs/verification/KICK_G5_1_MONITORING.md`、`docs/STATUS.md` §0.55。
 
 ---
 
@@ -329,7 +329,7 @@ KICKs 不换算法币；真实双击 UAC 与干净 Windows 账户未人工验证
 长报告多块翻译与真实 429 未覆盖；EXE 未签名；TikTok 礼物/抖音真实礼物/Twitch Bits 仍
 `NOT-OBSERVED`。
 
-**相关记录**：`docs/release-notes/v0.15.0.md`、`docs/STATUS.md` §0.51。
+**相关记录**：`docs/release/notes/v0.15.0.md`、`docs/STATUS.md` §0.51。
 
 ---
 
@@ -355,7 +355,7 @@ KICKs 不换算法币；真实双击 UAC 与干净 Windows 账户未人工验证
 **未验证 / 已知限制**：真实双击 UAC 与干净 Windows 账户未人工验证；真实手机扫码、真实礼物
 未执行；TikTok 礼物/连送/订阅、抖音真实礼物、Twitch Bits/赠订仍 `NOT-OBSERVED`；界面仍三语。
 
-**相关记录**：`docs/release-notes/v0.14.0.md`、`docs/STATUS.md` §0.46。
+**相关记录**：`docs/release/notes/v0.14.0.md`、`docs/STATUS.md` §0.46。
 
 ---
 
@@ -386,4 +386,4 @@ KICKs 不换算法币；真实双击 UAC 与干净 Windows 账户未人工验证
 **未验证 / 已知限制**：真实 Windows 双击与 UAC 点击待人工确认；干净 Windows 环境未验收；
 真实礼物/扫码等事件未覆盖；界面三语。
 
-**相关记录**：`docs/release-notes/v0.13.2-rc.0.md`、`docs/STATUS.md` §0.32。
+**相关记录**：`docs/release/notes/v0.13.2-rc.0.md`、`docs/STATUS.md` §0.32。

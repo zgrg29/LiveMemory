@@ -1,6 +1,6 @@
 # 版本变化（CHANGELOG）
 
-## 0.21.4 (2026-12-12)
+## 0.21.4 (2026-12-12) · 测试预发布
 
 - Windows 在线归档获取自动安装并验证固定的 yt-dlp，缓存缺失或损坏时自动恢复。
 - 内置静态 Whisper 1.8.3 CLI 与原有多语种模型，移除 Whisper 对预装 VC++ DLL 的依赖。Schema 18 兼容。
@@ -85,7 +85,7 @@
 
 - 已记录 YouTube 直播可追加获准字幕获取、独立音轨、本地 Whisper 识别及本地字幕导入。
 - 仅字幕和联合报告分别管理版本。保留现有仅弹幕、画像、长期记忆和分析输出语言行为。
-- Schema 17 启动前校验本地旧库副本。另存开发版 EXE，保留 v0.20.0 正式文件。范围与验收见 [开发版说明](YOUTUBE_TRANSCRIPTS.md)。
+- Schema 17 启动前校验本地旧库副本。另存开发版 EXE，保留 v0.20.0 正式文件。范围与验收见 [开发版说明](guide/YOUTUBE_TRANSCRIPTS.md)。
 
 ## 0.20.0 （2026-12-08，AI Provider 扩展与模型发现）
 
@@ -254,7 +254,7 @@ https://github.com/zgrg29/LiveMemory/releases/tag/v0.19.0
   Go Region 缺少 session id 时在**发起请求前**失败（`x-opencode-session-required`）。
 - 十语 Provider 列表与使用说明加入 OpenCode；**键数仍 2,351，无新增 i18n 键**。
 
-### 验证（详见 `docs/STATUS.md` §0.61 与 `log/2026-11-18-opencode-provider.md`）
+### 验证（详见 `docs/STATUS.md` §0.61 与 `log/2026/11/2026-11-18-opencode-provider.md`）
 
 - 新增 `tests/unit/opencode-provider.test.mjs` 12 项与
   `tests/integration/opencode-provider.test.mjs` 3 项：Endpoint、鉴权、两个 Region、
@@ -357,7 +357,7 @@ URL 解析、H5 comment 适配器、SQLite、单场 AI 分析、长期画像（�
 
 - 全量 `node --test --test-isolation=none`：**1,177 passed / 0 failed / 0 skipped**。
 - 十语言 Kick UI：**20/20**（1440/1024/820/390，明暗，10 语言，含监控开关/表单与真实 waiting/recording Tab）。
-- 真实长测（≥60 分钟）：见 `docs/KICK_G2_G5_ACCEPTANCE.md`。
+- 真实长测（≥60 分钟）：见 `docs/verification/KICK_G2_G5_ACCEPTANCE.md`。
 - 真实监控验收：**16/16**（离线 xqc、开播自动记录、重启、双频道、手动停止）。
 - 正式 EXE：Build ID `ac0daca067b3` / `99,342,336` B / `verify-kick-exe` **27/27**。
 
@@ -442,7 +442,7 @@ URL 解析、H5 comment 适配器、SQLite、单场 AI 分析、长期画像（�
 
 - 十份字典 `help.sections.start.step1` 与 `help.sections.backup.step6` 的错误说明
   「不需要管理员权限」改为准确的 UAC/`requireAdministrator` 说明；
-  `docs/WINDOWS_RUNTIME.md`、`docs/BACKUP_RESTORE.md` 同步修正。
+  `docs/WINDOWS_RUNTIME.md`、`docs/guide/BACKUP_RESTORE.md` 同步修正。
 - 测试工具：中文报告引用 `ゆき` 导致的假阴性、短事实语言断言过严、
   `verify-i18n-ui.mjs` 无法指向 EXE（新增 `--exe` / `--prefix`）。
 
@@ -616,7 +616,7 @@ URL 解析、H5 comment 适配器、SQLite、单场 AI 分析、长期画像（�
   `www.douyin.com/login_page`，通过 CDP 捕获官网 `get_qrcode` 二维码并在应用内显示；等待 `sessionid` 后用页面内
   profile 验证；不启用 headless/no-sandbox/stealth，不伪造指纹或签名。
 - **纯 HTTP 扫码结论**：SSO 返回 HTML 指纹页、passport 返回 `4031`；这不是「抖音禁止扫码」，
-  而是拒绝非浏览器客户端。调查 5 个开源项目的实际登录源码并记录许可证/可整合性（`docs/DOUYIN_LOGIN_RESEARCH.md`）。
+  而是拒绝非浏览器客户端。调查 5 个开源项目的实际登录源码并记录许可证/可整合性（`docs/archive/DOUYIN_LOGIN_RESEARCH.md`）。
 - **Cookie 验证分级**：格式错误 / 不完整 / 已过期 / 平台拒绝 / 网络异常 / 登录无效；只有平台确认才「已登录（已验证）」，
   不确定时「已保存但未验证」；保存 `verified/verifiedAt/reason`。
 - **12 步三语 Cookie 教程**：F12 → Network → 刷新 → `live.douyin.com` 请求 → Headers → Request Headers → Cookie →
@@ -1088,7 +1088,7 @@ equireAdministrator；生产库/包只读副本 + Mock 的 EXE Resume 实测 47/
 
 - **628 passed / 0 failed**（约 120 秒）；新增 `tests/unit/ai-compact-memory.test.mjs`、`tests/integration/ai-memory-reliability.test.mjs`，更新 `ai-ui`。
 - 隔离 Mock Provider 验证 A–M：正常导入、完整 ref 但非法、自动修复成功/失败、伪造身份、跨观众证据、4 批并发仅 b02 失败、重启只补 b02、重复提交幂等、日语事实、combined partial、usage 归属、礼物-only 观众。
-- **`AI_IMPORT_INVALID` 专项验收**：旧代码 `3fccba1` 用 392/37/4 结构复现（三个变体均失败、27/37、无详情、无 repair）；新代码同条件全部 37/37（一次 repair）；修复仍失败时详情/批次/Resume 正确；隔离 EXE（buildId `c51819b2f3f3`）同样通过，EXE 内 Resume 只发 b02 一次。证据见 `log/2026-11-13-ai-import-invalid-acceptance.md`。
+- **`AI_IMPORT_INVALID` 专项验收**：旧代码 `3fccba1` 用 392/37/4 结构复现（三个变体均失败、27/37、无详情、无 repair）；新代码同条件全部 37/37（一次 repair）；修复仍失败时详情/批次/Resume 正确；隔离 EXE（buildId `c51819b2f3f3`）同样通过，EXE 内 Resume 只发 b02 一次。证据见 `log/2026/11/2026-11-13-ai-import-invalid-acceptance.md`。
 - **正式 EXE（用户授权覆盖）**：`dist/LiveMemory.exe` 重建为 buildId `caece0818f11`、commit `2b0ade6`、SHA-256 `c827a609…`、91.7 MB、169 assets、Manifest `requireAdministrator`；asInvoker 测试副本实际启动并通过 `/api/health`、`/api/bootstrap` 验证 buildId/commit/schema 13。旧 EXE 备份在 `tests/.tmp`。
 - 未做：真实付费 API、真实浏览器截图（沙箱拒绝浏览器命名管道）、生产任务 Resume、真实 UAC 双击。
 
@@ -1107,7 +1107,7 @@ equireAdministrator；生产库/包只读副本 + Mock 的 EXE Resume 实测 47/
 - 真实场次 `ses_01M75S69P4H0NSX87PD4`：727 条消息，726 条弹幕无 UID，只有 1 SC + 2 大航海带 UID，去重 2 人；另一场 Bilibili 206 条全部无 UID；四场 YouTube 0 条未识别。
 - 结论：Bilibili 未登录弹幕风控（平台侧）＋ UI 口径误导；不是数据库 JOIN、迁移、缓存或全局解析器故障。
 - 历史消息/计数/时间线可重算；726 条弹幕的真实身份不可恢复；实际观看人数未知。
-- 完整报告：`docs/AUDIT_VIEWER_IDENTITY_2026-11-12.md`。
+- 完整报告：`docs/archive/AUDIT_VIEWER_IDENTITY_2026-11-12.md`。
 
 ### 验证
 
@@ -1189,7 +1189,7 @@ equireAdministrator；生产库/包只读副本 + Mock 的 EXE Resume 实测 47/
 - AI 中心：单场批次 n/N、等待汇总、已收到模型输出、请求运行时间、重试状态、已保存批次、真实失败原因。
 - 统计分开成功/失败/取消/超时/重试；失败无 usage 显示“用量未知”；ETA 仅 ≥3 个成功批次样本。
 - Provider 配置新增“无响应超时（秒，10–600）”与“单批输入上限 tokens（留空自动）”。
-- `docs/AI_RELIABILITY.md`；真实浏览器截图 `docs/screenshots/ai-reliability-*`。
+- `docs/archive/AI_RELIABILITY.md`；真实浏览器截图 `docs/screenshots/ai-reliability-*`。
 
 ### 测试
 
@@ -1214,7 +1214,7 @@ equireAdministrator；生产库/包只读副本 + Mock 的 EXE Resume 实测 47/
 - 同一主播跨场次记忆顺序 gate（`ANALYSIS_MEMORY_OUT_OF_ORDER`）。
 - 请求统计：总数/完成/失败/并发/排队/模型耗时/排队等待/限流等待/429/p50/p95/token/费用/ETA。
 - 设置页初始并发数；三语 `ai.center.*` 文案。
-- `docs/AI_SCHEDULER_AUDIT.md`、`scripts/benchmark-mock-scale.mjs`。
+- `docs/archive/AI_SCHEDULER_AUDIT.md`、`scripts/benchmark-mock-scale.mjs`。
 - API 配置原地编辑：卡片「编辑配置」、表单复用、只改模型保留 Key、模型变化能力/价格失效、运行中配置保护、resume 配置变化拒绝。
 - 七项实际使用修复：历史场次选择、配置状态、实时进度、无观众画像跳过、报告去重、Bilibili 未开播主播名、手动停止后同周期抑制。
 
@@ -1303,7 +1303,7 @@ equireAdministrator；生产库/包只读副本 + Mock 的 EXE Resume 实测 47/
 
 - **真实接口调查**：先实测再集成。OVHcloud AI Endpoints `gpt-oss-20b` 匿名通道通过真实
   LiveMemory 包；Murakumo / llmfaucet / LLM7 / Pollinations 均未通过，详见
-  `docs/ANONYMOUS_AI_RESEARCH.md`。
+  `docs/archive/ANONYMOUS_AI_RESEARCH.md`。
 - **`src/ai/auto/`**：provider 配置、匿名限流客户端、包内提示词、持久状态、Runner、错误类型。
 - **一键自动分析**：创建/恢复任务 → 逐批发送 → 现有 Schema/业务校验 → 事务导入 →
   第二阶段汇总 → complete；全部可识别观众仍进入批次。

@@ -4,7 +4,7 @@
  *
  * This is a maintenance script, not part of the application runtime. It checks:
  * 1. README language order and required section headings.
- * 2. Relative Markdown links in README, AGENTS.md and docs/*.md resolve to
+ * 2. Relative Markdown links in README, AGENTS, notices, docs, logs and research resolve to
  *    real files (anchors and external URLs are ignored).
  * 3. Version consistency: package.json = APP_VERSION = CHANGELOG = STATUS.
  * 4. The ten i18n dictionaries have identical leaf key sets and placeholders.
@@ -75,6 +75,8 @@ for (const [name, start, end] of sections) {
 const markdownFiles = [
   'README.md',
   'AGENTS.md',
+  'THIRD_PARTY_NOTICES.md',
+  'src/platforms/douyin/vendor/README.md',
   ...walk('docs', (rel) => rel.endsWith('.md')),
   ...walk('log', (rel) => rel.endsWith('.md')),
   ...walk('research', (rel) => rel.endsWith('.md'))

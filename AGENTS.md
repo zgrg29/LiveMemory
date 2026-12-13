@@ -23,10 +23,10 @@ LiveMemory 是面向普通主播的 **Windows 本地软件**：本地优先、�
 5. 本轮相关文档：
    - UI → `docs/UI_DESIGN.md`
    - Windows 启动 / EXE → `docs/WINDOWS_RUNTIME.md`
-   - 数据库 / 备份 → `docs/DATA_MODEL.md`、`docs/BACKUP_RESTORE.md`、`docs/BACKUP_FORMAT.md`、`docs/PRIVACY_SECURITY.md`
+   - 数据库 / 备份 → `docs/DATA_MODEL.md`、`docs/guide/BACKUP_RESTORE.md`、`docs/BACKUP_FORMAT.md`、`docs/PRIVACY_SECURITY.md`
    - AI 文件协议 → `docs/AI_CONTRACT.md`
    - 平台接入（六个已发布 + 快手预览）→ `docs/PLATFORM_INTEGRATIONS.md`
-   - **新增直播平台 → `docs/PLATFORM_ADMISSION.md`（准入与验收门禁，必读）+ `docs/PLATFORM_EXPANSION_RESEARCH.md`（候选调查记录）**
+   - **新增直播平台 → `docs/PLATFORM_ADMISSION.md`（准入与验收门禁，必读）+ `docs/archive/PLATFORM_EXPANSION_RESEARCH.md`（候选调查记录）**
    - **语言 / 翻译 / AI 输出语言 → `docs/I18N.md`（三层语言模型与十语言规划，必读）**
    - **发布 / 版本 → `docs/RELEASE.md`（流程）+ `docs/RELEASE_HISTORY.md`（历史证据）+ `docs/CHANGELOG.md`**
 6. 检查实际代码与 `git status`，核对文档与代码是否一致。
@@ -49,7 +49,7 @@ LiveMemory 是面向普通主播的 **Windows 本地软件**：本地优先、�
 | `docs/I18N.md` | 三层语言模型、语言门禁 | 重复维护语言清单（清单在 `src/shared/locales.mjs`） |
 | `docs/*` 专题文档 | 架构、数据、AI、备份、Windows、隐私等详细规则 | 与 README 竞争产品首页 |
 
-**新增文档前先检查能否复用现有文档；不要为拆分制造重复文件。**
+**新增文档前先检查能否复用现有文档。** 从 [文档导航](docs/README.md) 找专题的唯一主入口。STATUS 只写现行事实，HANDOFF 只保留最近有效交接，ROADMAP 移出已完成事项。历史方案不得用作当前设计。版本化验收明确版本、Commit、环境、日期及真实/模拟口径。区分开发版、测试预发布和正式版，README 的英语、简体中文和日语同步维护。历史过程记在 `log/YYYY/MM/`，历史技术与验收分别放在 `docs/archive/` 与 `docs/verification/`。移动文档须检查 Markdown、脚本和构建引用。
 
 ---
 
@@ -129,8 +129,8 @@ node scripts/build-windows.mjs
 7. **读模型与分析分离**：`analytics/` 只读数据库生成展示数据，不写库。
 8. **AI 不记账**：AI 输出永远不能修改本地金额与计数。
 9. **文本优先**：聊天原文 `content` 永不替换；Unicode Emoji 原样保存。平台表情只在有可靠元数据时写入 `emotes`，保留平台提供的名称/代码；没有名称就保留 id 并标记未知。不要为还原表情图片引入下载/缓存，也不要猜测未知表情的情绪。
-10. **AI 平台无关、自备密钥**：界面与提示词使用「AI 分析中心 / AI 分析 / 观众长期画像」，不得绑定某个 AI 品牌。只支持用户自备 API Key 的 Provider（OpenAI、Anthropic、DeepSeek、MiniMax、阿里云百炼、OpenRouter、自定义 OpenAI-compatible）；不得重新引入匿名免费 AI、手动复制提示词或粘贴/上传 JSON 的用户入口。API Key 只存 **Windows Credential Manager**（DPAPI，按当前 Windows 用户 SID 隔离），不进入配置 JSON、日志、ZIP、数据库导出或 HTML；旧 `secrets/ai-keys.json` 只作为迁移来源/加密只读回退，不得再写入新 Key。不得改用命令行参数、环境变量、临时明文文件或明文回退传递 Key。
-11. **只接直播**：平台 URL/ID 只用于定位正在进行的直播。不得抓取普通视频、视频评论、字幕或历史回放；非直播输入必须明确拒绝。
+10. **AI 平台无关、自备密钥**：界面与提示词使用「AI 分析中心 / AI 分析 / 观众长期画像」，不得绑定某个 AI 品牌。只支持用户自备 API Key 的 [Provider](docs/AI_PROVIDER_COMPATIBILITY.md)；不得重新引入匿名免费 AI、手动复制提示词或粘贴/上传 JSON 的用户入口。API Key 只存 **Windows Credential Manager**（DPAPI，按当前 Windows 用户 SID 隔离），不进入配置 JSON、日志、ZIP、数据库导出或 HTML；旧 `secrets/ai-keys.json` 只作为迁移来源/加密只读回退，不得再写入新 Key。不得改用命令行参数、环境变量、临时明文文件或明文回退传递 Key。
+11. **只接直播**：直播聊天入口只定位正在进行的直播。历史媒体仅允许已记录场次的授权归档回补，当前限 YouTube。普通视频、视频评论及不相关的媒体必须明确拒绝。
 12. **平台接入边界（v0.5.0 产品决定）**：Bilibili 继续使用其公开直播接口。YouTube **只保留** `src/platforms/youtube/anonymous/` 的公开网页聊天路径，不再提供官方 Data API/OAuth/API Key 实现。该路径必须同时满足：不发送 Cookie/OAuth/用户 API Key；不绕过登录、验证码、年龄墙、地区限制；失败不静默切换、不伪造成功；界面不反复展示技术模式选择，但在设置/隐私说明中如实告知它不是 YouTube 官方稳定 API、可能失效；不得描述为“官方授权”或“合规”。`liveChatMessages.streamList` 是 gRPC，REST 路径不存在，不得臆造。
 
     **TikTok（TIKTOK-M5 产品决定，2026-11-16 用户明确授权）**：唯一采集路径是匿名本地 webcast WebSocket（`src/platforms/tiktok/webcast.mjs`）。使用 TikTok 非公开 web 协议的前提与边界必须同时成立：
@@ -212,7 +212,7 @@ node scripts/build-windows.mjs
 每轮结束必须：
 
 1. 运行适用测试，并在 `docs/TEST_PLAN.md` 或 `docs/STATUS.md` 记录真实结果。
-2. 更新 `docs/STATUS.md`、`docs/HANDOFF.md`、`docs/ROADMAP.md`、本轮相关技术文档、`log/<日期>-<主题>.md`。
+2. 更新 `docs/STATUS.md`、`docs/HANDOFF.md`、`docs/ROADMAP.md`、本轮相关技术文档、`log/YYYY/MM/<日期>-<主题>.md`。
 3. 检查 `git diff`，确认没有提交用户数据、凭据、`tests/.tmp`、`dist/`、`build/`。
 4. 创建本地 Commit（见下）。**未经用户明确授权，不得 Push、打标签、发布 Release 或创建远程仓库。**
 

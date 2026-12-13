@@ -1148,7 +1148,7 @@ export class AnalysisRunner {
       viewersTotal,
       factsSaved,
       // Distinguish evidence-backed facts from cautious review rows. Raw row
-      // count alone is not a quality metric (see docs/MEMORY_QUALITY.md).
+      // count alone is not a quality metric (see docs/archive/MEMORY_QUALITY.md).
       factQuality,
       tokensPer100Viewers: totalTokens === null ? null : per100(totalTokens, viewersCovered),
       tokensPer100Facts: totalTokens === null ? null : per100(totalTokens, factsSaved),

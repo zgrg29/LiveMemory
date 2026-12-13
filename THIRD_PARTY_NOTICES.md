@@ -75,12 +75,12 @@ or Rust crate from those projects is shipped or required at runtime.
 
 The Kick realtime feed and `kick.com` website endpoints are **not** an official
 API. They are what kick.com's own front end uses, can change without notice,
-and are used only as described in `docs/KICK_G1_ACCEPTANCE.md` (anonymous guest
+and are used only as described in `docs/verification/KICK_G1_ACCEPTANCE.md` (anonymous guest
 token, no login, no access-control bypass).
 
 ## Kuaishou protocol reference — no code bundled
 
-The Kuaishou G0 investigation (`docs/KUAISHOU_G0_FEASIBILITY.md`,
+The Kuaishou G0 investigation (`docs/archive/KUAISHOU_G0_FEASIBILITY.md`,
 `research/kuaishou-g0/`) read third-party projects only to confirm public
 protocol behaviour. **No source file, snippet, protobuf descriptor, model or
 binary from any of them is copied, rewritten into `src/`, or bundled.**
@@ -101,12 +101,12 @@ binary from any of them is copied, rewritten into `src/`, or bundled.**
 The Kuaishou live H5 feed and desktop WebSocket are **not** an official API.
 They are what Kuaishou's own web clients use, can change without notice, and
 are subject to Kuaishou's terms and `robots.txt`. See
-`docs/KUAISHOU_G0_FEASIBILITY.md` §12 and `docs/KUAISHOU_G1_POC.md` §11 for the
+`docs/archive/KUAISHOU_G0_FEASIBILITY.md` §12 and `docs/archive/KUAISHOU_G1_POC.md` §11 for the
 platform-rule risk.
 
 ### G1 addendum (2026-11-17)
 
-`docs/KUAISHOU_G1_POC.md` and `research/kuaishou-g1/` add no third-party code
+`docs/archive/KUAISHOU_G1_POC.md` and `research/kuaishou-g1/` add no third-party code
 and no runtime dependency. The G1 review read catbus's `sign.ts` (pure-JS
 `__NS_hxfalcon` / `__NS_sig3` reimplementation), `captcha.ts` (automatic slider
 captcha solving) and `package.json` (18 runtime dependencies, including
@@ -115,11 +115,11 @@ Those mechanisms are **not** copied, bundled, or used; they are recorded only
 as evidence of why the catbus login/WebSocket path is not acceptable for
 LiveMemory. catbus's MIT `LICENSE` permits commercial reuse, while its
 `README.zh-CN.md` asks for study/research use only; that inconsistency is
-documented in `docs/KUAISHOU_G1_POC.md` §11.2.
+documented in `docs/archive/KUAISHOU_G1_POC.md` §11.2.
 
 ### G1.5 addendum (2026-11-17)
 
-`docs/KUAISHOU_G1_5_DUAL_MODE.md` and `research/kuaishou-g1_5/` add no
+`docs/archive/KUAISHOU_G1_5_DUAL_MODE.md` and `research/kuaishou-g1_5/` add no
 third-party code and no runtime dependency. Two kinds of protocol facts were
 used:
 

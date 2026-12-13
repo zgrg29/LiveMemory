@@ -3,7 +3,7 @@
  * Create the GitHub release and upload release assets.
  *
  * Usage: GITHUB_TOKEN=... node scripts/publish-github-release.mjs \
- *   --tag v0.16.0 --title "..." --notes docs/release-notes/v0.16.0.md \
+ *   --tag v0.16.0 --title "..." --notes docs/release/notes/v0.16.0.md \
  *   --asset dist/release-v0.16.0/LiveMemory.exe --asset dist/release-v0.16.0/SHA256SUMS.txt
  *
  * The token is read from the environment and is never printed. Existing releases

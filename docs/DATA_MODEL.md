@@ -1,5 +1,7 @@
 # 数据模型（DATA_MODEL）
 
+现行 Schema 18。字幕轨道、对齐、识别分段、语音任务、来源知识、融合修订及报告译文由本地场次或修订键关联。语音任务的负分段号为内部检查点，-6 保存恢复预算，-7 保存早期可读预览。以 [迁移源码](../src/storage/database/migrations/index.mjs) 与 [AI 契约](AI_CONTRACT.md) 为准。下文分版本说明早期结构。
+
 ## 2026-12-10 · dev.9 使用原有 Schema 18
 
 历史重组追加 `transcript_jobs` 修订。来源元数据记录所用原任务，知识保存在 `part=-2`。融合检查点从 `part=2000000` 起按节点存输入指纹及验证后的关联，保留旧 `part=-3` 读法。翻译运行使用现有的 `translator_version` 列保存协议、阅读视角和修订，缓存仍逐字段保护原文指纹。用量分类保存在原有 JSON 字段，无 DDL 迁移。
@@ -19,7 +21,7 @@ Schema 18 无 DDL 变更。分段计划哈希与既有语音报告格式兼容�
 0.21.0-dev.5 沿用 Schema 18。语音子任务的 `part=-4` 保存新版请求数、自动重试数和已返回的用量。分段进度只计 `0 <= part < total`，分层汇总另计。失败 JSON 可保存受控的字段路径、校验类型、HTTP 状态、结束原因和数值用量。旧任务没有的用量不会回填。
 
 
-开发版 0.21.0-dev.3 使用 Schema 18。相对 Schema 17，新增可空的 `transcript_jobs.failure_json`，记录受控错误码、已知执行阶段和分段号，以及适用的 HTTP 状态。旧失败任务的诊断字段为空。原任务 ID、语言快照、计划哈希和 `transcript_job_parts` 缓存均保留。语音文件生命周期与时间锚见 [S0 专题设计](LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。
+开发版 0.21.0-dev.3 使用 Schema 18。相对 Schema 17，新增可空的 `transcript_jobs.failure_json`，记录受控错误码、已知执行阶段和分段号，以及适用的 HTTP 状态。旧失败任务的诊断字段为空。原任务 ID、语言快照、计划哈希和 `transcript_job_parts` 缓存均保留。语音文件生命周期与时间锚见 [S0 专题设计](archive/LIVE_AUDIO_RESEARCH.md#4-数据库磁盘和时间轴)。
 
 ## 2026-11-24：v0.19.4 缓存身份一致性
 
@@ -467,7 +469,7 @@ M6 的 AI 往返是“外部不可信输入 + 可审计版本”的模型。原�
 ## 8. 备份、清空与数据位置
 
 - 删除/恢复出厂前可创建数据库应急快照：`VACUUM INTO %LOCALAPPDATA%\LiveMemory-Backups\livememory-database-<timestamp>.db`（`LIVE_MEMORY_BACKUP_DIR` 可覆盖）。它只含数据库，不含分析包/凭据/设置，**不是** `.livememory` 可移植备份。
-- **可移植备份（RC0 P0-2）**：`.livememory` 包含 `database/livememory.db`（`VACUUM INTO` 一致快照）与净化后的 `config/settings.json`，外加 v1 manifest。它包含全部业务表（场次/事件/观众/支付/画像/事实/证据/版本/AI 任务与结果/翻译缓存/监控目标）与 schema 版本；**不包含** `secrets/`、`config/ai-providers.json`、日志、缓存、runtime、exports、backups、数据目录指针。格式与安全检查见 `docs/BACKUP_FORMAT.md`；恢复协议见 `docs/BACKUP_RESTORE.md`。
+- **可移植备份（RC0 P0-2）**：`.livememory` 包含 `database/livememory.db`（`VACUUM INTO` 一致快照）与净化后的 `config/settings.json`，外加 v1 manifest。它包含全部业务表（场次/事件/观众/支付/画像/事实/证据/版本/AI 任务与结果/翻译缓存/监控目标）与 schema 版本；**不包含** `secrets/`、`config/ai-providers.json`、日志、缓存、runtime、exports、backups、数据目录指针。格式与安全检查见 `docs/BACKUP_FORMAT.md`；恢复协议见 `docs/guide/BACKUP_RESTORE.md`。
 - 备份与恢复不改变 schema：仍是 **16**。旧 schema 备份在暂存区通过现有迁移链升级后才切换。
 - 清空 `data`：删除业务表与全部 AI 表（`ai_result_evidence`、`ai_results`、`ai_job_messages`、
   `ai_job_viewers`、`ai_job_batches`、`ai_jobs`、`ai_packages`）、`exports/`、`cache/`；保留设置、凭据、

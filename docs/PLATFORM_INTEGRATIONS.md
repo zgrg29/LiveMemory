@@ -1,18 +1,10 @@
 # 平台接入（PLATFORM_INTEGRATIONS）
 
-状态：**2026-11-18 · v0.19.0**。当前有**六个已发布真实直播平台**（Bilibili / YouTube /
-Twitch / 抖音 / TikTok / Kick），以及**快手预览组件**（URL 解析、存储、AI、监控框架已集成，
-但实时 H5 采集默认禁用，未取得书面许可，不是已支持采集平台）。v0.19.0 只修复 AI Provider
-配置保存与凭据可靠性，未改平台协议或平台状态。本文是平台协议、已验证字段与
-限制的权威记录；平台数量与发布状态以 `docs/STATUS.md` §0 为准。
+本文维护平台聊天协议、已验证字段与限制。平台发布版本见 [STATUS](STATUS.md)。实施阶段的验证只代表当时的样本，缺失事件标记 `NOT-OBSERVED`。
 
-> **阅读方式**：§0 是当前状态总表；§2–§3E 是各平台的详细协议与验收记录，按接入时间排列。
-> 详细章节中的“本轮验证”只代表当时那次验收，不得直接外推为今天所有字段都已验证。
-> 未观测到的事件始终标 `NOT-OBSERVED`，模拟测试通过不等于真实平台验收。
+## 0. 当前平台状态
 
-## 0. 当前平台状态（2026-11-17）
-
-直播音频作为独立能力调研。YouTube、Bilibili、Twitch、抖音与 TikTok 的候选媒体源、授权与实测门禁见 [语音专题](LIVE_AUDIO_RESEARCH.md#2-平台音频可行性与证据)。本页平台状态仍描述聊天及互动接入。
+语音是独立能力。当前生产入口只支持 [YouTube 已记录场次归档回补](guide/YOUTUBE_TRANSCRIPTS.md)。下表描述直播聊天与互动。历史媒体调研见 [归档](archive/LIVE_AUDIO_RESEARCH.md)。
 
 | 平台 | 发布状态 | 匿名采集 | 稳定身份 | 实时聊天 | 礼物/付费互动 | 自动监听 | 协议性质 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -514,7 +506,7 @@ Bilibili WebSocket 连接成功**不代表主播仍在直播**：下播后服务
 ### 3B.5 登录（礼物所需）
 
 目标体验：普通用户点击「扫码登录」，在浏览器官方页面/应用内二维码完成扫码，不需要自己找 Cookie。
-技术调查与证据见 `docs/DOUYIN_LOGIN_RESEARCH.md`。
+技术调查与证据见 `docs/archive/DOUYIN_LOGIN_RESEARCH.md`。
 
 - **纯 HTTP 直连不可用（2026-11-15 复测）**：`sso.douyin.com/get_qrcode` 返回 `text/html` 设备指纹挑战页；
   `www.douyin.com/passport/web/get_qrcode` 返回 `error_code 4031`「安全风险，已阻止此次访问」。
@@ -747,13 +739,13 @@ WSS  realtime.<region>.platform.kick.com/connection/websocket
 
 - 每房间独立 adapter/socket/session；同 `platform+room` 拒绝重复启动；跨房间事件按 chatroom topic 校验。
 - 状态 `connecting/connected/reconnecting/failed/stopped`；连接成功但无事件显示「已连接，等待第一条事件」。
-- 真实 G4 长测（≥60 分钟）中出现过平台侧断线并自动恢复，记录在 `docs/KICK_G2_G5_ACCEPTANCE.md`。
+- 真实 G4 长测（≥60 分钟）中出现过平台侧断线并自动恢复，记录在 `docs/verification/KICK_G2_G5_ACCEPTANCE.md`。
 - **开播监控（G5.1）**：Kick 已接入共用 `MonitoringManager`（与其余五平台同一调度器/表/生命周期）。
   `detectors/kick.mjs` 每 90 秒（抖动 60–150 秒）只读查询公开频道；离线是正常等待，
   频道不存在/网络/WAF 分别映射；目标身份用 `channelId`，直播周期键 `kick:<channelId>:<livestreamId>`。
   开播后 `connectDetected` 创建 session；适配器每 60 秒确认频道状态，**连续两次 offline** 才结束
   （聊天 socket 下播后可能仍连接，不能只靠断线）；手动停止写入 `manualStop`，同一场不会被自动重启，
-  确认 offline 后清除并等待下一场。详见 `docs/KICK_G5_1_MONITORING.md`。
+  确认 offline 后清除并等待下一场。详见 `docs/verification/KICK_G5_1_MONITORING.md`。
 
 ### 3D.5 保留、UI 与验证状态
 
@@ -761,7 +753,7 @@ WSS  realtime.<region>.platform.kick.com/connection/websocket
 - UI：直播页第六个平台页签；十语言 2,304 键；添加房间 / 检查 / 开始 / 停止 / 开播监控 / 状态 / 历史 / 画像 / AI 全部复用现有页面。
 - 验证：G1 真实连接（3,040 条聊天）→ G2 产品接入 → G3 十语言 UI → G4 ≥60 分钟长测 →
   G5 真实 EXE（`verify-kick-exe.mjs`）。G6 已合并 `main`、Tag `v0.16.0` 并发布 GitHub Release。
-  详见 `docs/KICK_G1_ACCEPTANCE.md`、`docs/KICK_G2_G5_ACCEPTANCE.md`。
+  详见 `docs/verification/KICK_G1_ACCEPTANCE.md`、`docs/verification/KICK_G2_G5_ACCEPTANCE.md`。
 
 ## 3E. 快手 Kuaishou（v0.17.0 正式发布为预览，实时采集默认禁用）
 
@@ -983,7 +975,7 @@ session。网络重连不创建新 session（连接状态由适配器维护）�
 
 ## 10. 2026-11-15 多平台调研结论（TikTok / Twitch / 抖音）
 
-完整报告：`docs/PLATFORM_RESEARCH_TIKTOK_TWITCH_DOUYIN.md`。**本节保留调研结论索引；Twitch 的 M1 实现与证据见 §3A，抖音/TikTok 尚未开发。**
+完整报告：`docs/archive/PLATFORM_RESEARCH_TIKTOK_TWITCH_DOUYIN.md`。**本节保留调研结论索引；Twitch 的 M1 实现与证据见 §3A，抖音/TikTok 尚未开发。**
 
 | 平台 | 推荐 | 已验证 | 主要阻碍 |
 | --- | --- | --- | --- |
@@ -1004,8 +996,8 @@ session。网络重连不创建新 session（连接状态由适配器维护）�
 > **2026-11-16 起，新平台的准入与验收统一由 `docs/PLATFORM_ADMISSION.md` 规定**
 > （三个核心准入条件、字段最低要求、登录优先序、G0–G6 门禁、暂停条件、许可证策略）。
 > 本节的 7 条原则仍然有效，但只是其中一部分；两者冲突时以 `docs/PLATFORM_ADMISSION.md`
-> 与 `AGENTS.md` §6.12/§6.17 为准。候选平台调查记录见 `docs/PLATFORM_EXPANSION_RESEARCH.md`。
+> 与 `AGENTS.md` §6.12/§6.17 为准。候选平台调查记录见 `docs/archive/PLATFORM_EXPANSION_RESEARCH.md`。
 > **目前 Kick 已通过 G1 真实连接验证（2026-11-17），但尚未通过 G2–G6，未接入产品；
 > 其余候选平台均未通过 G1。界面、README 与发布说明不得出现「已支持 Kick」或任何新平台。**
-> Kick 的 G1 证据与 G2 设计见 `docs/KICK_G1_ACCEPTANCE.md`；代码位于
+> Kick 的 G1 证据与 G2 设计见 `docs/verification/KICK_G1_ACCEPTANCE.md`；代码位于
 > `src/platforms/kick/`（骨架，未接入 routes/UI/监控）。

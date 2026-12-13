@@ -3,8 +3,8 @@
 Zero-dependency Node.js prototype for the Kuaishou G1.5 dual-mode and G1.6 WebSocket-token
 investigations. It is **not** a LiveMemory platform adapter and is **not** imported by `src/`.
 
-Read first: [`docs/KUAISHOU_G1_6_WEBSOCKET_BLOCKED.md`](../../docs/KUAISHOU_G1_6_WEBSOCKET_BLOCKED.md)
-and the earlier [`docs/KUAISHOU_G1_5_DUAL_MODE.md`](../../docs/KUAISHOU_G1_5_DUAL_MODE.md).
+Read first: [`docs/KUAISHOU_G1_6_WEBSOCKET_BLOCKED.md`](../../docs/archive/KUAISHOU_G1_6_WEBSOCKET_BLOCKED.md)
+and the earlier [`docs/KUAISHOU_G1_5_DUAL_MODE.md`](../../docs/archive/KUAISHOU_G1_5_DUAL_MODE.md).
 
 ## Current status (2026-11-17)
 

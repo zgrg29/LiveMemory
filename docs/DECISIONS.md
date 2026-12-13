@@ -1,5 +1,7 @@
 # 技术决策记录（DECISIONS / ADR）
 
+ADR 是有时间背景的决策记录。ADR-012 和 ADR-035 的上层 AI 入口已由自备 Key 的分析中心取代。ADR-016 被 ADR-022 取代。ADR-036 的会话认证继续适用，Manifest 决定已由 ADR-037 取代。当前实现见 [架构](ARCHITECTURE.md)。
+
 ## ADR-001 独立新仓库，参考旧项目只读
 
 **状态**：已采纳
@@ -492,7 +494,7 @@
 
 - 先做真实网络测试，再决定集成：OVHcloud AI Endpoints `gpt-oss-20b` 匿名通道
   （官方 2 请求/分钟/IP/模型）通过真实 LiveMemory 包；Murakumo、llmfaucet、LLM7、Pollinations
-  未通过，**不进入自动列表**。证据见 `docs/ANONYMOUS_AI_RESEARCH.md`。
+  未通过，**不进入自动列表**。证据见 `docs/archive/ANONYMOUS_AI_RESEARCH.md`。
 - 不引入付费 Key、账号、开发者代理或新的运行时依赖；只用 Node 内置 `fetch`、`AbortSignal`。
 - 自动任务仍由 `createAnalysisJob()` 生成批次；使用更小的自动上限（250 消息/25 观众/600 摘录、
   最多 12 批），以保证免费服务的上下文与输出预算；超出时明确失败，不裁剪观众。

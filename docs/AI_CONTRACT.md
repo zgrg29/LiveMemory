@@ -1,5 +1,7 @@
 # AI 分析协议（AI_CONTRACT）
 
+现行链路使用用户自备 Key 的分析中心。Whisper 识别在本机，文本分析输入为已保存原语字幕与按任务选择的弹幕证据。旧文件往返章节保留用于协议与已存结果兼容。测试证据见 [测试计划](TEST_PLAN.md)。
+
 ## 2026-12-12 · v0.21.2 语音摘要长度、字段级修复与自动恢复
 
 ### 真实根因（已由本地数据确认）
@@ -96,7 +98,7 @@
 
 五家使用现有 Chat Completions 适配器与同一分析、记忆及翻译协议。Provider 输出适配局限于鉴权、生成参数、结构化输出、结束原因与用量。如遇输出截断，沿用现有任务恢复策略。见 [Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)。
 
-语音 S0 的输入模式、统一时间窗、引用、预算及记忆边界见 [候选设计](LIVE_AUDIO_RESEARCH.md#5-ai-输入缓存和证据)。既有分析与翻译协议按下文执行。
+语音 S0 的输入模式、统一时间窗、引用、预算及记忆边界见 [候选设计](archive/LIVE_AUDIO_RESEARCH.md#5-ai-输入缓存和证据)。既有分析与翻译协议按下文执行。
 
 ## 2026-11-24：v0.19.4 报告翻译完整生命周期
 
@@ -692,7 +694,7 @@ coverage.deleted          记忆已删除
 
 ### 11.1 服务与授权
 
-- 只使用 `docs/ANONYMOUS_AI_RESEARCH.md` 中通过真实 LiveMemory 包测试的匿名 provider。
+- 只使用 `docs/archive/ANONYMOUS_AI_RESEARCH.md` 中通过真实 LiveMemory 包测试的匿名 provider。
 - 当前唯一 provider：OVHcloud AI Endpoints `gpt-oss-20b`，Base URL
   `https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`，无 `Authorization`/Cookie。
 - 官方匿名限制 **2 请求/分钟/IP/模型**；客户端串行请求，2/60s 滑动窗口，尊重 `Retry-After`。
@@ -807,7 +809,7 @@ UI 首屏只显示固定红色文案；上述错误码与脱敏 detail 只在「
 
 - 旧分析包仍可导入；旧自动任务因提示词版本不匹配不会被复用（会创建新任务，旧任务保留）。
 - 旧 1.0.0 / 1.1.0 结果仍接受；手动粘贴的完整 Schema 1.2.0 结果仍走原有校验。
-- 自动模式仍只使用 `docs/ANONYMOUS_AI_RESEARCH.md` 中通过真实包验证的 provider。
+- 自动模式仍只使用 `docs/archive/ANONYMOUS_AI_RESEARCH.md` 中通过真实包验证的 provider。
 
 ## 13. v0.13.0 单场 / 长期画像拆分与多 Provider（历史；v0.13.1 已删除手动/匿名入口）
 

@@ -17,7 +17,7 @@
 | 当前工程状态、平台支持状态、未完成项 | [`docs/STATUS.md`](STATUS.md) | 发布说明与 README 只能写这里确认的状态 |
 | 逐版本变化 | [`docs/CHANGELOG.md`](CHANGELOG.md) | 新增一个版本小节 |
 | 历史发布证据 | [`docs/RELEASE_HISTORY.md`](RELEASE_HISTORY.md) | 发布成功后追加本次记录 |
-| 发布说明正文 | `docs/release-notes/vX.Y.Z.md` | Release body 与该文件保持一致 |
+| 发布说明正文 | `docs/release/notes/vX.Y.Z.md` | Release body 与该文件保持一致 |
 | 发布检查单 | 本次发布专用的 `docs/RELEASE_CHECKLIST_vX.Y.Z.md`（可选） | 只记录本次检查，不复制通用流程 |
 | 界面语言 / AI 输出语言 | [`docs/I18N.md`](I18N.md) 与 `src/shared/locales.mjs` | 逐语言门禁按注册表实际语言数量执行 |
 | 平台支持状态 | [`docs/PLATFORM_INTEGRATIONS.md`](PLATFORM_INTEGRATIONS.md)、`/api/bootstrap` capabilities | 不以 README 或旧发布说明为准 |
@@ -33,7 +33,7 @@
   - `package.json` → `version`
   - `src/shared/app-info.mjs` → `APP_VERSION`
   - `docs/CHANGELOG.md` 的版本小节
-  - `docs/release-notes/vX.Y.Z.md`（文件名与正文）
+  - `docs/release/notes/vX.Y.Z.md`（文件名与正文）
   - `docs/STATUS.md` 的当前状态快照
 - 构建产物的 `build-info.json`、`--version`、启动器横幅、设置页「关于」、`/api/health` 与
   `/api/bootstrap` 必须与上述版本一致。
@@ -80,13 +80,13 @@
 - [ ] `docs/STATUS.md` 当前状态快照更新为本次版本。
 - [ ] `docs/HANDOFF.md` 记录本轮交接。
 - [ ] `docs/ROADMAP.md` 的当前阶段与后续计划更新。
-- [ ] `docs/CHANGELOG.md` 与 `docs/release-notes/vX.Y.Z.md` 完成。
+- [ ] `docs/CHANGELOG.md` 与 `docs/release/notes/vX.Y.Z.md` 完成。
 - [ ] README 的功能、平台表、下载链接、UAC 说明与许可证说明与实际一致。
 - [ ] 没有把计划写成已完成；未观测事件仍标 `NOT-OBSERVED`。
 
 ### 3.5 Windows 人工项
 
-保持 Defender 实时及云端保护、SmartScreen 和浏览器保护开启，使用干净 Windows 标准账户。在往 Latest 推广前，[核对](SECURITY_AUDIT_V021.md) 候选的公开 GitHub 下载和原始文件运行记录。任何拦截或关键验收缺失均保留候选状态。
+保持 Defender 实时及云端保护、SmartScreen 和浏览器保护开启，使用干净 Windows 标准账户。在往 Latest 推广前，[核对](verification/SECURITY_AUDIT_V021.md) 候选的公开 GitHub 下载和原始文件运行记录。任何拦截或关键验收缺失均保留候选状态。
 
 - [ ] Chrome 和 Edge 实际完成 GitHub 下载，记录浏览器版本、告警、Windows 文件来源标记及下载哈希。
 - [ ] 以标准账户真实双击原始 EXE，验证标准 UAC 提示与拒绝时取消启动，记录 SmartScreen、Defender 及云端判定，保留检测名称、引擎与定义版本。
@@ -138,7 +138,7 @@ RELEASE_NOTES、SHA256SUMS）。是否重新启用压缩包由用户决定；不
 
 ## 6. 发布说明
 
-- 正文来源：`docs/release-notes/vX.Y.Z.md`。
+- 正文来源：`docs/release/notes/vX.Y.Z.md`。
 - 至少包含：
   - 版本、发布日期、支持平台与状态；
   - 新增、改变、修复；
@@ -156,7 +156,7 @@ RELEASE_NOTES、SHA256SUMS）。是否重新启用压缩包由用户决定；不
 3. 获得用户明确授权后 Push 目标分支。
 4. 创建 annotated Tag `vX.Y.Z`，指向包含最终 `src/` 的发布提交。
 5. 用 `node scripts/verify-release-assets.mjs dist/release-<TAG> <TAG> <验收记录中的EXE-SHA256>` 核对构建来源、Tag 指向、Manifest 和验收文件摘要。创建 GitHub Release 并从此目录上传 EXE、`SHA256SUMS.txt` 和 `build-provenance.json`。
-6. 将 Release body 设置为 `docs/release-notes/vX.Y.Z.md` 的内容。
+6. 将 Release body 设置为 `docs/release/notes/vX.Y.Z.md` 的内容。
 7. 发布后核对：Tag 指向、Release 状态、资产大小与 SHA-256、`/releases/latest`、
    旧版本页面仍可访问。
 8. 把本次发布证据写入 `docs/RELEASE_HISTORY.md` 与 `docs/STATUS.md`，并提交。

@@ -4,7 +4,7 @@ import {encodeBytesField, encodeVarintField, readFields} from '../../src/platfor
  * Synthetic TikTok Webcast payload builders.
  *
  * Field numbers match the public Webcast schema and were re-checked against
- * real captured payloads (see docs/PLATFORM_RESEARCH_TIKTOK_2026-11.md). The
+ * real captured payloads (see docs/archive/PLATFORM_RESEARCH_TIKTOK_TWITCH_DOUYIN.md). The
  * text here is fabricated on purpose: no real viewer nickname or chat body is
  * stored in the repository.
  */

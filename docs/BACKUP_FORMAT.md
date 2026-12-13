@@ -1,6 +1,8 @@
 # LiveMemory 备份格式 v1（BACKUP_FORMAT）
 
-状态：**已实现（RC0 P0-2）**。实现：`src/server/backup/`。本文是 `.livememory` 文件的格式规范；用户操作与恢复协议见 `docs/BACKUP_RESTORE.md`。
+容器协议版本与 SQLite Schema 独立。下文 Schema 16 为历史示例，当前数据库版本见 [STATUS](STATUS.md)。
+
+状态：**已实现（RC0 P0-2）**。实现：`src/server/backup/`。本文是 `.livememory` 文件的格式规范；用户操作与恢复协议见 `docs/guide/BACKUP_RESTORE.md`。
 
 > 本格式**不加密**。普通备份不包含 API Key、OAuth Token、Cookie 或任何平台登录凭据。需要加密时必须在新的 `format_version` 中引入成熟 AEAD（AES-256-GCM + scrypt/Argon2id），不得自创算法。
 
