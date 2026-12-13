@@ -19,6 +19,6 @@
 
 ### 验证与待办
 
-0.22.0 候选全量 1,617 通过、0 失败、2 跳过。隔离 EXE 候选已验真实获准字幕、独立音轨下载、缓存修复、短 WAV 本机转录和备份恢复。产物位于本机 `dist/release-v0.22.0/`。详见 [测试计划](TEST_PLAN.md)。干净 Windows 标准账户、公开候选 Chrome/Edge 下载、原件 UAC 和 SmartScreen 仍是 [发布门禁](RELEASE.md)。
+0.22.0 候选源码全量 1,617 通过、0 失败、2 跳过。同一运行时的上一份候选已验真实归档字幕、独立音轨、组件修复、本机转录和备份恢复。当前 `dist/release-v0.22.0/` 来自 `fdc59fc`，Build `db5d56cc587c`。最终字节的测试副本被本机 Windows 应用程序控制策略拦截。全量、产物及检测结果见 [测试计划](TEST_PLAN.md)。当前保留候选，等待干净 Windows 标准账户、公开候选 Chrome/Edge 下载、原件 UAC 和 SmartScreen 门禁，见 [发布流程](RELEASE.md)。
 
 后续见 [路线图](ROADMAP.md) 和 [最近交接](HANDOFF.md)。此前快照见 [历史记录](archive/STATUS-through-0.21.4.md)。
