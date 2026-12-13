@@ -96,7 +96,7 @@ Tag 对应构建源码 `c765b67`，Build `a0b6ec79c6a3`，两件资产下载后�
 
 ## 2026-12-08：商业 AI Provider 扩展
 
-新增 Gemini、PLaMo、Sakana AI、xAI Grok、Mistral AI。使用现有凭据、检测、分析和翻译流程。PLaMo 用 JPY；配置支持填写缓存输入单价。真实验收待用户提供相应权限和测试授权。语音采集、语音识别和直播字幕工作暂停。验证记录见 [STATUS](STATUS-through-0.21.4.md#0-当前状态快照2026-11-24)，官方协议与预设见 [Provider 兼容性](../AI_PROVIDER_COMPATIBILITY.md)。
+新增 Gemini、PLaMo、Sakana AI、xAI Grok、Mistral AI。使用现有凭据、检测、分析和翻译流程。PLaMo 用 JPY；配置支持填写缓存输入单价。真实验收待用户提供相应权限和测试授权。语音采集、语音识别和直播字幕工作暂停。验证记录见 [STATUS](STATUS-through-0.21.4.md)，官方协议与预设见 [Provider 兼容性](../AI_PROVIDER_COMPATIBILITY.md)。
 
 ## 2026-12-08：Chrome 语音识别 S1.1
 

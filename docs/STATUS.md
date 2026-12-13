@@ -19,6 +19,6 @@
 
 ### 验证与待办
 
-v0.21.4-rc.1 已验获准归档字幕、独立音轨下载、缓存修复和短 WAV 本机转录。归档全量记录 1,611 通过、2 项 Bilibili 凭据夹具 ACL 失败、2 跳过。详见 [测试计划](TEST_PLAN.md)。干净 Windows 标准账户、公开候选 Chrome/Edge 下载、原件 UAC 和 SmartScreen 仍是 [发布门禁](RELEASE.md)。
+0.22.0 候选全量 1,617 通过、0 失败、2 跳过。隔离 EXE 候选已验真实获准字幕、独立音轨下载、缓存修复、短 WAV 本机转录和备份恢复。产物位于本机 `dist/release-v0.22.0/`。详见 [测试计划](TEST_PLAN.md)。干净 Windows 标准账户、公开候选 Chrome/Edge 下载、原件 UAC 和 SmartScreen 仍是 [发布门禁](RELEASE.md)。
 
 后续见 [路线图](ROADMAP.md) 和 [最近交接](HANDOFF.md)。此前快照见 [历史记录](archive/STATUS-through-0.21.4.md)。

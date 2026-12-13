@@ -128,6 +128,14 @@ test('a crash-interrupted speech job auto-resumes once and reuses saved segments
   const before = calls;
   const restarted = new TranscriptAnalysis({db, store, fetchImpl});
   assert.equal(restarted.interrupted.length, 1);
+  const interrupted = restarted.interrupted[0];
+  restarted.running.set('busy-fixture', {sessionId: 'another-session'});
+  assert.equal(restarted.resumeInterrupted(), 1);
+  assert.equal(restarted.list(id)[0].status, 'failed');
+  assert.equal(calls, before);
+  assert.equal(restarted.readRecoveryState(job).autoResumes, undefined);
+  restarted.running.delete('busy-fixture');
+  restarted.interrupted.push(interrupted); // Try again with the worker available.
   assert.equal(restarted.resumeInterrupted(), 1);
   await restarted.running.get(job).task;
   const after = restarted.list(id)[0];

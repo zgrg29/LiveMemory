@@ -180,8 +180,9 @@ async function connect(debugPort) {
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(String(event.data));
     if (message.id && pending.has(message.id)) {
-      const {resolve: resolveCall, reject: rejectCall} = pending.get(message.id);
+      const {resolve: resolveCall, reject: rejectCall, timer} = pending.get(message.id);
       pending.delete(message.id);
+      clearTimeout(timer);
       if (message.error) rejectCall(new Error(`${message.error.message} (${message.error.code})`));
       else resolveCall(message.result);
       return;
@@ -195,7 +196,11 @@ async function connect(debugPort) {
   const send = (method, params = {}) => new Promise((resolveCall, rejectCall) => {
     nextId += 1;
     const id = nextId;
-    pending.set(id, {resolve: resolveCall, reject: rejectCall});
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      rejectCall(new Error(`timeout calling DevTools ${method}`));
+    }, 25000);
+    pending.set(id, {resolve: resolveCall, reject: rejectCall, timer});
     socket.send(JSON.stringify({id, method, params}));
   });
   const waitFor = (method, timeoutMs = 25000) => new Promise((resolveEvent, rejectEvent) => {
@@ -417,9 +422,11 @@ async function main() {
       const loaded = cdp.waitFor('Page.loadEventFired').catch(() => null);
       await cdp.send('Page.navigate', {url: app.browserUrl});
       await loaded;
-      await sleep(1500);
-      const status = await evaluate("fetch('/api/auth/status').then((r) => r.status)");
-      if (status !== 200) throw new Error(`bootstrap session exchange failed (status ${status})`);
+      const deadline = Date.now() + 15000;
+      while (!await evaluate("fetch('/api/auth/status').then((r) => r.json()).then((body) => body.authenticated)")) {
+        if (Date.now() >= deadline) throw new Error('bootstrap session exchange failed');
+        await sleep(100);
+      }
     }
 
     let visitCounter = 0;
@@ -434,12 +441,23 @@ async function main() {
         screenHeight: height
       });
       visitCounter += 1;
-      const loaded = cdp.waitFor('Page.loadEventFired').catch(() => null);
       // A hash-only change would not reload the document, so every visit carries
       // a unique query string; the app router still reads `location.hash`.
-      await cdp.send('Page.navigate', {url: `${app.url}?shot=${visitCounter}-${encodeURIComponent(name)}${path}`});
-      await loaded;
-      await sleep(1500);
+      const search = `?shot=${visitCounter}-${encodeURIComponent(name)}`;
+      await cdp.send('Page.navigate', {url: `${app.url}${search}${path}`});
+      const deadline = Date.now() + 15000;
+      const routeReady = `location.search === ${JSON.stringify(search)} &&
+        document.getElementById('language-select')?.options.length >= 2 &&
+        document.getElementById('view')?.childElementCount > 0`;
+      let ready = false;
+      while (!ready && Date.now() < deadline) {
+        ready = await evaluate(routeReady).catch(error => {
+          if (!/context.*(?:destroyed|not found)|cannot find.*context/i.test(error.message)) throw error;
+          return false;
+        });
+        if (ready) break;
+        await sleep(100);
+      }
       if (dark) {
         await evaluate("document.documentElement.dataset.theme='dark';");
         await sleep(250);
@@ -456,6 +474,7 @@ async function main() {
         noOverflowingNode: metrics.overflowing.length === 0,
         noRawTranslationKeys: metrics.rawKeys.length === 0,
         languageControlPresent: metrics.languageOptionCount >= 2,
+        pageRendered: ready && !await evaluate("Boolean(window.__lmLastError)"),
         languageControlDoesNotOverlapTheme: metrics.controlRight === null
           || metrics.themeLeft === null
           || metrics.controlRight <= metrics.themeLeft + 1

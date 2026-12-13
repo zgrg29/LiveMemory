@@ -11,3 +11,10 @@
 
 - 2026-12-13，Windows x64 / Node 24.24.0。语音架构提交 `a63c98b` 的字幕、归档组件、时间轴和环回 API 专项 42/42。新增四项合成媒体合同集成测试全部通过，涵盖解析、权限、跨场隔离、PCM 缓存、双来源证据及 YouTube 原生回看。文本 Provider 用 Mock。
 - 修改前未提交运行时代码时，`82b0143` 的 1,615 项单进程基线出现一项 YouTube 陈旧 continuation 定时断言失败。旧版本化验收中另有 Bilibili ACL 夹具环境失败。这些均保留原测试。
+- `ef53c1b` 使用独立 Windows 临时目录和四路标准进程隔离，全量 1,617 通过、0 失败、2 跳过（共 1,619，176.08 秒）。两项跳过为真实 Windows Credential Manager 的显式启用用例。忙碌恢复追加断言后，该文件单独 11/11。
+- Build `db5d56cc587c` 原件静态核验为 `requireAdministrator`。隔离功能副本启动 11/11、内置帮助与字典 14/14、备份恢复 13/13。初次启动验收因工具未显式隔离 Windows profile 未完成；显式设置临时 `LOCALAPPDATA` 和 TEMP 后通过。备份脚本使用候选的构建信息复验通过。
+- 同一构建完成认证、本地字幕、Schema 17→18 升级备份、真实获准 YouTube 自动字幕（3,101 条）、删除缓存后的归档组件自动重建及独立音轨（34,514,915 字节）。移除已释放的 Whisper 程序后，内嵌程序处理获准短 WAV，识别出 2 条字幕。
+- 构建使用固定哈希的 Node 24.24.0、postject、静态 Whisper 和模型。yt-dlp 2026.10.26 由原有机制校验并按需下载，未随主 EXE 分发。Whisper 模型由内置资产获取且校验固定摘要，产品未提供自定义模型输入。上游 1.9.5 修复了本地模型加载器问题，内置版本保留原基线。见 [Node 公告](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)、[yt-dlp 发布说明](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26)、[Whisper 公告](https://github.com/advisories/GHSA-v488-xqq5-cf9f) 和 [随附许可](../THIRD_PARTY_NOTICES.md)。
+- 早期候选原件的同哈希隔离复制件完成 Defender 按需扫描，未查到该路径的检测记录。引擎 1.1.26110.6，签名 1.465.72.0，实时保护开启。此结果只代表本机扫描。
+- 十语字典每份 2,511 键，键集和占位符一致。真实布局矩阵首轮在页面就绪前采样，改为等待实际页面后，Chrome 和 Edge 均出现 DevTools 导航超时。布局矩阵保留为未完成。
+- 此处实际归档与 ASR 用例不覆盖无字幕长场的完整自动回退。干净 Windows、公开候选的 Chrome/Edge 下载信誉、SmartScreen 和原件交互 UAC 仍是发布门禁。
