@@ -1,6 +1,6 @@
 # 路线图（ROADMAP）
 
-当前能力与阻塞见 [工程状态](STATUS.md)。此前里程碑保留在 [历史路线](archive/ROADMAP-through-0.21.4.md)。
+当前正式版本与验证范围见 [工程状态](STATUS.md)。此前里程碑保留在 [历史路线](archive/ROADMAP-through-0.21.4.md)。
 
 ## 媒体
 
@@ -11,6 +11,6 @@
 
 ## 发布与实机验证
 
-- 按 [发布流程](RELEASE.md) 核验 GitHub 实际下载、干净 Windows 原件启动、UAC 同意与拒绝、SmartScreen 及升级恢复。
+- 补验干净 Windows 原件启动、UAC 同意与拒绝、Chrome/Edge 的下载信誉与完整布局矩阵、SmartScreen 及升级恢复。后续版本继续按 [发布流程](RELEASE.md) 验收。
 - 用获准样本覆盖人工字幕、归档延迟、真实无字幕长音轨全程识别和可靠录像时间锚。
 - 按授权补真实 Provider、未观测经济事件及长时多房间验证。快手须先取得书面许可。

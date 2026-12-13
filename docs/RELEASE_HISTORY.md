@@ -6,7 +6,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 - 当前可重复执行的发布流程见 [`docs/RELEASE.md`](RELEASE.md)。
 - 当前工程状态与待办见 [`docs/STATUS.md`](STATUS.md)。
 - 逐版本功能变化见 [`docs/CHANGELOG.md`](CHANGELOG.md)。
-- 每个版本的完整 Release Notes 在 [`docs/release/notes/`](release-notes/)。
+- 每个版本的完整 Release Notes 在 [`docs/release/notes/`](release/notes/)。
 
 > **证据优先级**：GitHub Release / Tag / 资产哈希是发布事实；本文记录当时的验收结果。
 > 历史版本的测试数量、EXE 大小与限制不得被当作当前版本的验收要求或当前功能承诺。
@@ -15,10 +15,11 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| `v0.21.4-rc.1` | Windows 独立发行测试预发布 | `v0.21.4-rc.1` → `3d24444` | `479544555` · 2026-12-12T14:36:07Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Pre-release · Latest 为 v0.21.0 |
-| `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · Latest 仍为 v0.21.0 |
-| `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release；Latest 仍为 v0.21.0 |
-| `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published / latest |
+| `v0.22.0` | 正式版（语音架构与文档整理） | `v0.22.0` → `fdc59fc` | `480220332` · 2026-12-13T08:27:31Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Published / Latest |
+| `v0.21.4-rc.1` | Windows 独立发行测试预发布 | `v0.21.4-rc.1` → `3d24444` | `479544555` · 2026-12-12T14:36:07Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Pre-release · 当时 Latest 为 v0.21.0 |
+| `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · 当时 Latest 为 v0.21.0 |
+| `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · 当时 Latest 为 v0.21.0 |
+| `v0.21.0` | 正式功能版（YouTube 语音分析与综合报告） | `v0.21.0` → `a692b1c` | `476641267` · 2026-12-10T12:32:35Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published · 发布时为 Latest |
 | `v0.20.0` | 正式功能版（AI Provider 扩展与模型目录） | `v0.20.0` → `bb32cd9` | `473871490` · 2026-12-08T14:39:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.5` | 正式补丁（长期运行与控制台授权） | `v0.19.5` → `c765b67` | `473410186` · 2026-12-08T08:10:05Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
 | `v0.19.4` | 正式补丁（Flexible Memory Updates & Report Translation Fixes） | `v0.19.4` → `90fe50e` | `456754532` · 2026-11-24T12:48:10Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Published |
@@ -32,6 +33,22 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.22.0 · 语音架构与文档整理（2026-12-13）
+
+- [GitHub 正式 Release](https://github.com/zgrg29/LiveMemory/releases/tag/v0.22.0)，ID `480220332`，发布时间 `2026-12-13T08:27:31Z`。发布核对时为 Latest，`draft=false`、`prerelease=false`。
+- Annotated Tag 对象 `d4ea38eaa46c4d667afdf7731f30838f79f27b74`，目标与 EXE 内嵌来源均为 `fdc59fcf680da79f42ec1bf89ba04e652ec58357`。此后 main 的发行提交仅变更 Markdown。复用人工验收文件，未重新构建。
+- 本机发行目录 `dist/release-v0.22.0/`。Build `db5d56cc587c`，Node.js 24.24.0，Manifest `requireAdministrator`，Schema 18。Release 正文与 main 发布说明 SHA-256 一致，为 `188b97b0efbf8b96444cbc44f607ee070fbc139c952066ad8a9b6ab0095602c4`。
+- 以下三个公开资产通过重新下载核对，大小与 SHA-256 均与本地一致。
+
+| 资产 | 资产 ID | 字节 | SHA-256 |
+| --- | ---: | ---: | --- |
+| `LiveMemory.exe` | `873741669` | 161,265,152 | `487d24cb0e9924382dcefd72dd90559bbcbf82fbeb09556f5102ba8211a162fc` |
+| `SHA256SUMS.txt` | `873746020` | 81 | `9dacfd88c4a57d3bbce9bd6b8b777db0be9fdd76940054aa1554e78fc94bbee1` |
+| `build-provenance.json` | `873746082` | 35,457 | `9f6269b776b06dc62b6820ecf9016562f57556a1e871a543fb04f06bc5f6b027` |
+
+- 最终源码自动化 1,617 通过、0 失败、2 跳过，197.36 秒。合成媒体适配合同 4/4。同运行时的上一份候选已验隔离启动、真实归档和 Whisper。用户亲自使用并通过最终发行原件的功能验收。
+- 本机应用程序控制策略拦截最终原件的自动化测试副本。干净 Windows UAC、下载信誉、SmartScreen、Chrome/Edge 完整布局矩阵仍待验证。仅 v0.22.0 的例外授权和原始证据见 [测试计划](TEST_PLAN.md)。
 
 ## v0.21.4-rc.1 · Windows 独立发行（2026-12-12）
 

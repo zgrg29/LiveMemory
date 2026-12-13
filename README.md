@@ -72,7 +72,7 @@ Kuaishou has not granted written permission for automated collection. The public
 
 ### Download and install
 
-**Stable and testing downloads.** Stable v0.21.0 requires a separate yt-dlp component next to the EXE for online archive retrieval. The [v0.21.4-rc.1 testing prerelease](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) installs and repairs the pinned component on demand.
+**Stable v0.22.0.** The standalone EXE installs, verifies and repairs the pinned YouTube archive component on demand. Voice analysis remains available for permitted archives of recorded YouTube sessions after the stream ends. [Release notes](https://github.com/zgrg29/LiveMemory/releases/tag/v0.22.0).
 
 **Windows 10 or Windows 11, 64-bit.**
 
@@ -261,7 +261,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 
 ### 下载与安装
 
-**正式版与测试预发布。** 正式 v0.21.0 在线获取归档时需在 EXE 同目录放置配套 yt-dlp。[v0.21.4-rc.1 测试预发布](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) 可按需初始化和修复固定版本的组件。
+**正式版 v0.22.0。** 单个 EXE 可按需安装、校验和修复固定版本的 YouTube 归档组件。语音分析继续适用于已记录并结束的获准 YouTube 直播归档。见 [发布说明](https://github.com/zgrg29/LiveMemory/releases/tag/v0.22.0)。
 
 **Windows 10 / Windows 11，64 位。**
 
@@ -447,7 +447,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 
 ### ダウンロードとインストール
 
-**正式版とテスト用プレリリース。** 正式版 v0.21.0 でオンラインアーカイブを取得するには、EXE と同じフォルダーに yt-dlp が必要です。[テスト用 v0.21.4-rc.1](https://github.com/zgrg29/LiveMemory/releases/tag/v0.21.4-rc.1) は固定バージョンのコンポーネントを必要時に取得し、破損時に修復します。
+**正式版 v0.22.0。** 単体の EXE が固定バージョンの YouTube アーカイブ用コンポーネントを必要に応じて取得・検証・修復します。音声分析は、記録済みで終了した YouTube 配信のうち、処理が許可されたアーカイブに対応します。[リリースノート](https://github.com/zgrg29/LiveMemory/releases/tag/v0.22.0)。
 
 **Windows 10 / Windows 11（64 ビット）。**
 

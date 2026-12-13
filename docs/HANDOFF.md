@@ -1,7 +1,7 @@
 # 最近开发交接（HANDOFF）
 
-## 2026-12-13 · 文档对齐与归档媒体
+## 2026-12-13 · v0.22.0 正式发布
 
-语音准备由独立媒体适配器绑定本地场次。生产入口继续只注册 YouTube，测试通过合成来源验证其他平台接入边界。无数据库迁移。实现与下一步见 [架构](ARCHITECTURE.md) 和 [路线图](ROADMAP.md)。
+用户亲自测试发行 EXE，报告现有功能正常且体验一致。GitHub Release 480220332 已设为 Latest，三件公开发行文件已重新下载逐一核对。正式标签直接指向 `fdc59fc` 构建来源，Build `db5d56cc587c`。后续提交仅更新发布文档。见 [发行历史](RELEASE_HISTORY.md)。
 
-候选的最后一轮全量通过。最终 EXE 的隔离启动副本受本机 Windows 应用程序控制策略阻止，正式版仍待干净 Windows 及公开下载验收。两轮 EXE 的证据见 [测试计划](TEST_PLAN.md)，版本看 [STATUS](STATUS.md)。历史交接见 [存档](archive/HANDOFF-through-0.21.4.md)。
+语音媒体适配达到 L3，生产环境只注册 YouTube。Schema 18 保持一致。本机自动化副本拦截、干净 Windows UAC、下载信誉、SmartScreen 和浏览器完整布局矩阵结论保留在 [测试计划](TEST_PLAN.md)。本次用户授权限 v0.22.0。后续验证与平台调查见 [路线图](ROADMAP.md)。历史交接见 [存档](archive/HANDOFF-through-0.21.4.md)。
