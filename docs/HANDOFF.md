@@ -2,7 +2,7 @@
 
 ## 2026-12-17 · v0.23.0-dev.1 已预发布
 
-从 eb61e95 构建，Build 4b3b2c6c08bb。以[发行历史](RELEASE_HISTORY.md)为准，[开发验收](verification/CONTENT_SEARCH_DEV_2026-12-16.md)中的 8fa976a29dbc 仅为早期本地构建。等待用户跨机体验历史库、长场翻页、多轨字幕与清理状态。正式版仍为 v0.22.0。
+从 eb61e95 构建，Build 4b3b2c6c08bb。以[发行历史](RELEASE_HISTORY.md)为准，[开发验收](verification/CONTENT_SEARCH_DEV_2026-12-16.md)中的 8fa976a29dbc 仅为早期本地构建。用户已完成预发布版实际使用验收，授权发布 v0.23.0。正式版仍为 v0.22.0。
 
 ## 2026-12-13 · v0.22.0 正式发布
 
