@@ -15,6 +15,7 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
+| v0.23.0-dev.1 | 开发预发布 | v0.23.0-dev.1 / eb61e95 | 485828153 | EXE、校验与来源 | 公开下载已核对 |
 | `v0.22.0` | 正式版（语音架构与文档整理） | `v0.22.0` → `fdc59fc` | `480220332` · 2026-12-13T08:27:31Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Published / Latest |
 | `v0.21.4-rc.1` | Windows 独立发行测试预发布 | `v0.21.4-rc.1` → `3d24444` | `479544555` · 2026-12-12T14:36:07Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Pre-release · 当时 Latest 为 v0.21.0 |
 | `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · 当时 Latest 为 v0.21.0 |
@@ -33,6 +34,18 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.23.0-dev.1 · 2026-12-17 · Pre-release
+
+[GitHub 485828153](https://github.com/zgrg29/LiveMemory/releases/tag/v0.23.0-dev.1) 已公开。Tag 指向 eb61e95dfe03f7b3bda4d6766334ab12d795c7f2，Build 4b3b2c6c08bb，Schema 18，requireAdministrator。三语正文与 Tag 内文件 SHA-256 均为 ae42d50bc77629481264740cb6cd372c82a8a9b45fbd87024d95dfb86508d82c。匿名下载逐字节核对通过。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| LiveMemory-0.23.0-dev.1.exe | 161321472 | 63cc5a1428d9d007df4482680ee61fb24724438dc0bb7273645f49f477c04fab |
+| SHA256SUMS.txt | 94 | 1546e6280e603734b2c30f4f5ad055cd4112763448650d8dcbe6a6fbbd8205ca |
+| build-provenance.json | 36475 | aa1500f7fe3fa4f6125078a458437a63429e0ebacb310f2bed849474ff939e67 |
+
+复测 36 项通过。最终 EXE 的隔离 asInvoker 副本通过中文检索、上下文等 10 项布局检查。真实历史库、原件 UAC、干净系统、SmartScreen 和 Edge 全矩阵待验。Latest 仍为 v0.22.0，原资产 ID 不变。
 
 ## v0.22.0 · 语音架构与文档整理（2026-12-13）
 

@@ -1,8 +1,8 @@
 # 最近开发交接（HANDOFF）
 
-## 2026-12-16 · v0.23.0-dev.1 待体验
+## 2026-12-17 · v0.23.0-dev.1 已预发布
 
-按[评估](verification/CONTENT_SEARCH_AUDIT_2026-12-16.md)的方案 C 实施。开发版位于 `dist/LiveMemory-0.23.0-dev.1.exe`。以 [实施与验收记录](verification/CONTENT_SEARCH_DEV_2026-12-16.md) 的构建标识区分未提交源码和正式版本。优先手测已有字幕、多轨、长场翻页及已清理的聊天。12 月 17 日获授权，仅发布开发预览版，正式版仍为 v0.22.0。
+从 eb61e95 构建，Build 4b3b2c6c08bb。以[发行历史](RELEASE_HISTORY.md)为准，[开发验收](verification/CONTENT_SEARCH_DEV_2026-12-16.md)中的 8fa976a29dbc 仅为早期本地构建。等待用户跨机体验历史库、长场翻页、多轨字幕与清理状态。正式版仍为 v0.22.0。
 
 ## 2026-12-13 · v0.22.0 正式发布
 
