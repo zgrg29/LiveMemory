@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const liveSource = read('src/web/js/pages/live.js');
+const platformsSource = read('src/shared/platforms.mjs');
 const routesSource = read('src/server/routes.mjs');
 const buildSource = read('scripts/build-windows.mjs');
 const policySource = read('src/platforms/kuaishou/policy.mjs');
@@ -108,13 +109,14 @@ test('the server registers Kuaishou routes and a preview capability, never a sup
   assert.match(routesSource, /path: '\/api\/kuaishou\/room'/);
   assert.match(routesSource, /path: '\/api\/kuaishou\/connect'/);
   assert.match(routesSource, /path: '\/api\/kuaishou\/disconnect'/);
-  assert.match(routesSource, /id: 'kuaishou'/);
-  assert.match(routesSource, /state: 'preview'/);
-  assert.match(routesSource, /mode: 'anonymous-h5'/);
-  assert.match(routesSource, /captureEnabled: false/);
-  assert.match(routesSource, /authorizationRequired: true/);
-  assert.match(routesSource, /gifts: 'not-observed'/);
-  assert.match(routesSource, /likes: 'not-observed'/);
+  assert.match(routesSource, /platforms: PLATFORMS/);
+  assert.match(platformsSource, /id: 'kuaishou'/);
+  assert.match(platformsSource, /state: 'preview'/);
+  assert.match(platformsSource, /mode: 'anonymous-h5'/);
+  assert.match(platformsSource, /captureEnabled: false/);
+  assert.match(platformsSource, /authorizationRequired: true/);
+  assert.match(platformsSource, /gifts: 'not-observed'/);
+  assert.match(platformsSource, /likes: 'not-observed'/);
 });
 
 test('collection is gated in code and defaults to disabled', () => {

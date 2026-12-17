@@ -74,8 +74,10 @@ test('all three locales carry the same Twitch UI and error keys', () => {
 });
 
 test('history search accepts the Twitch platform filter', () => {
-  assert.match(historySource, /value: 'twitch'/);
-  assert.match(read('src/analytics/sessions/history-search.mjs'), /'twitch'/);
+  assert.match(historySource, /platformFilter\(ctx, 'all'\)/);
+  assert.match(read('src/web/js/pages/content-search.js'), /capabilities\.platforms\.filter/);
+  assert.match(read('src/analytics/sessions/history-search.mjs'), /HISTORY_PLATFORMS\.includes/);
+  assert.match(read('src/shared/platforms.mjs'), /id: 'twitch',\s+label: 'Twitch',\s+state: 'available'/);
 });
 
 test('Twitch HTTP routes and Windows build modules are present', () => {

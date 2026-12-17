@@ -15,9 +15,11 @@
  * from a nickname, and events without a stable id (viewer_id = NULL) are never
  * presented as a known participant.
  *
- * The query only touches sessions, viewers, viewer_nicknames, viewer_sessions
- * and (for broadcaster display names) broadcasters; it never scans `events`.
+ * Only session counts use events. Text matching here is metadata-only.
  */
+import {HISTORY_PLATFORMS} from '../../shared/platforms.mjs';
+import {fold} from '../../shared/search-text.mjs';
+import {AppError} from '../../shared/errors.mjs';
 
 export const HISTORY_SEARCH_SCOPES = Object.freeze(['all', 'broadcaster', 'title', 'viewer']);
 export const HISTORY_PAGE_SIZE = 20;
@@ -26,7 +28,8 @@ export const HISTORY_MAX_QUERY = 120;
 const MAX_VIEWER_CANDIDATES = 300;
 const MAX_VIEWERS_PER_RESULT = 20;
 
-const TITLE_PREDICATE = `(COALESCE(s.room_title, '') LIKE ? ESCAPE '\\')`;
+const TITLE_PREDICATE = 'instr(lm_fold(s.room_title), ?) > 0';
+const registered = new WeakSet();
 
 const BROADCASTER_PREDICATE = `(
   COALESCE(s.broadcaster_name, '') LIKE ? ESCAPE '\\'
@@ -70,9 +73,6 @@ export function likePattern(value) {
   return `%${escaped}%`;
 }
 
-function titleParams(pattern) {
-  return [pattern];
-}
 
 function broadcasterParams(pattern) {
   return [pattern, pattern, pattern, pattern, pattern];
@@ -127,7 +127,10 @@ function normalizeScope(scope) {
 function normalizeFilters({platform = null, status = null, from = null, to = null} = {}) {
   const clauses = [];
   const params = [];
-  const normalizedPlatform = ['bilibili', 'youtube', 'twitch', 'mock'].includes(platform) ? platform : null;
+  const normalizedPlatform = platform && platform !== 'all' ? platform : null;
+  if (normalizedPlatform && normalizedPlatform !== 'mock' && !HISTORY_PLATFORMS.includes(normalizedPlatform)) {
+    throw new AppError('BAD_REQUEST', {messageKey: 'errors.badRequest', httpStatus: 400});
+  }
   if (normalizedPlatform) {
     clauses.push('s.platform = ?');
     params.push(normalizedPlatform);
@@ -227,7 +230,7 @@ export function searchHistory(db, {
   const safeOffset = Math.max(Math.trunc(Number(offset)) || 0, 0);
   const filters = normalizeFilters({platform, status, from, to});
 
-  const viewerCandidates = q ? resolveViewerCandidates(db, q) : [];
+  const viewerCandidates = q && ['viewer', 'all'].includes(normalizedScope) ? resolveViewerCandidates(db, q) : [];
   const viewerIds = viewerCandidates.map((candidate) => candidate.id);
   const candidateById = new Map(viewerCandidates.map((candidate) => [candidate.id, candidate]));
 
@@ -238,15 +241,28 @@ export function searchHistory(db, {
   let viewerPart = false;
   if (q) {
     const pattern = likePattern(q);
+    let titlePredicate = TITLE_PREDICATE;
+    let titleParam = fold(q);
+    if (typeof db.function === 'function') {
+      if (!registered.has(db)) {
+        db.function('lm_fold', {deterministic: true}, fold);
+        registered.add(db);
+      }
+    } else {
+      // Older node:sqlite builds lack user-defined functions.
+      titlePredicate = 's.id IN (SELECT value FROM json_each(?))';
+      titleParam = JSON.stringify(db.prepare('SELECT id, room_title FROM sessions').all()
+        .filter(row => fold(row.room_title).includes(titleParam)).map(row => row.id));
+    }
     flagSelect = `,
-      CASE WHEN ${TITLE_PREDICATE} THEN 1 ELSE 0 END AS title_match,
+      CASE WHEN ${titlePredicate} THEN 1 ELSE 0 END AS title_match,
       CASE WHEN ${BROADCASTER_PREDICATE} THEN 1 ELSE 0 END AS broadcaster_match`;
-    flagParams = [...titleParams(pattern), ...broadcasterParams(pattern)];
+    flagParams = [titleParam, ...broadcasterParams(pattern)];
 
     const viewerSql = viewerIds.length > 0 ? viewerPredicate(viewerIds.length) : null;
     if (normalizedScope === 'title') {
-      matchSql = `AND ${TITLE_PREDICATE}`;
-      matchParams = titleParams(pattern);
+      matchSql = `AND ${titlePredicate}`;
+      matchParams = [titleParam];
     } else if (normalizedScope === 'broadcaster') {
       matchSql = `AND ${BROADCASTER_PREDICATE}`;
       matchParams = broadcasterParams(pattern);
@@ -259,8 +275,8 @@ export function searchHistory(db, {
         matchSql = 'AND 1 = 0';
       }
     } else {
-      const parts = [TITLE_PREDICATE, BROADCASTER_PREDICATE];
-      matchParams = [...titleParams(pattern), ...broadcasterParams(pattern)];
+      const parts = [titlePredicate, BROADCASTER_PREDICATE];
+      matchParams = [titleParam, ...broadcasterParams(pattern)];
       if (viewerSql) {
         parts.push(viewerSql);
         matchParams.push(...viewerIds);

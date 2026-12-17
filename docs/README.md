@@ -4,7 +4,7 @@
 | --- | --- |
 | 使用软件 | [三语首页](../README.md)、应用内帮助、[YouTube 语音](guide/YOUTUBE_TRANSCRIPTS.md)、[备份恢复](guide/BACKUP_RESTORE.md) |
 | 当前事实、最近交接、下一步 | [STATUS](STATUS.md)、[HANDOFF](HANDOFF.md)、[ROADMAP](ROADMAP.md) |
-| 工程规则与产品范围 | [AGENTS](../AGENTS.md)、[产品](PRODUCT.md)、[架构](ARCHITECTURE.md)、[决策](DECISIONS.md) |
+| 工程规则与产品范围 | [AGENTS](../AGENTS.md)、[产品](PRODUCT.md)、[架构](ARCHITECTURE.md)、[原文检索 API](ARCHITECTURE.md#历史原文检索与本机-api)、[决策](DECISIONS.md) |
 | 平台 | [协议与字段](PLATFORM_INTEGRATIONS.md)、[准入](PLATFORM_ADMISSION.md) |
 | AI 与语言 | [AI 契约](AI_CONTRACT.md)、[Provider 兼容性](AI_PROVIDER_COMPATIBILITY.md)、[国际化](I18N.md) |
 | 存储与客户端 | [数据](DATA_MODEL.md)、[备份协议](BACKUP_FORMAT.md)、[隐私](PRIVACY_SECURITY.md)、[Windows](WINDOWS_RUNTIME.md)、[UI](UI_DESIGN.md) |

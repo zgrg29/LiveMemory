@@ -1,5 +1,9 @@
 # Windows 运行与打包（WINDOWS_RUNTIME）
 
+## 0.23.0-dev.1 · 历史检索打包
+
+本地未提交开发构建除跟踪的 src 文件外，仅显式纳入检索所需的新模块。检查只读 Worker、共享模块、路由和前端模块的嵌入标记。开发构建时间采用构建时钟，正式构建仍要求干净提交并采用提交时间。通过版本化 LIVEMEMORY_BUILD_OUTPUT 保留原发行文件。
+
 直播语音 S1 已验证本机 Windows CPU 独立原型。可选引擎与权重的来源、实际测试构建和生产安全启动待办见 [S1 结果](archive/LIVE_AUDIO_S1.md)。产品打包验收依 [S10 门禁](archive/LIVE_AUDIO_RESEARCH.md#7-阶段与验收门禁)。
 
 ## 1. 交付形态

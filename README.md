@@ -100,6 +100,7 @@ Direct links for the latest release:
 3. Click **Check room**, then **Start recording** — or enable **Auto-monitor** to start automatically the next time the stream goes live.
 4. Watch chat, viewer counts and the Top 100 in the **Live** tab. Each additional room gets its own tab.
 5. Open **History** to review a finished session, search viewers, and see the timeline and totals.
+   - **[v0.23.0-dev.1 preview](https://github.com/zgrg29/LiveMemory/releases/tag/v0.23.0-dev.1)** — Use **Search content** to find text in locally retained chat, paid messages and saved transcripts or captions. Choose **View context** or **Read originals** in a session. Cleared text is unavailable even if reports remain. Search runs locally without AI charges.
 6. Open **Settings → AI providers**, choose a provider, enter your own API key and model ID, and run the capability test.
 7. Open **AI analysis**, select the session, choose the scope (session report, long-term profiles, or both), and start. Results are saved locally.
 8. Create a backup in **Settings → Backup & restore** before upgrading or moving to another PC.
@@ -289,6 +290,7 @@ LiveMemory 是一款**本地优先的 Windows 直播记录与观众记忆工具*
 3. 点击**检查房间**，再点击**开始记录**；也可以打开**自动监听**，下次开播时自动开始。
 4. 在**直播记录**页查看聊天、观众数与 Top 100。新增直播间会获得独立标签。
 5. 打开**直播历史**，回看已结束的场次、搜索观众、查看时间线与统计。
+   - **[v0.23.0-dev.1 开发版](https://github.com/zgrg29/LiveMemory/releases/tag/v0.23.0-dev.1)**可切换到**搜内容**，输入聊天、付费留言或已保存的转录及字幕中的关键词。点**查看上下文**定位原文，也可从场次详情点**阅读原文**逐页浏览。统计和报告可能仍在，已清理的聊天无法找回。检索全程在本机完成，无 AI 费用。
 6. 打开**设置 → AI 服务**，选择 Provider，填入你自己的 API Key 与模型 ID，并执行能力检测。
 7. 打开 **AI 分析中心**，选择场次与分析范围（单场报告、长期画像或两者），开始分析。结果保存在本地。
 8. 升级或换电脑前，在**设置 → 备份与恢复**中创建一次完整备份。
@@ -475,6 +477,7 @@ Kuaishou から自動収集の書面許可を得ていないため、公開ビ�
 3. **ルームを確認**を押し、**記録を開始**します。**自動監視**を有効にすると、次回の配信開始時に自動で記録します。
 4. **ライブ**タブでチャット、視聴者数、トップ 100 を確認します。追加したルームはそれぞれ独立したタブになります。
 5. **配信履歴**で終了した配信を振り返り、視聴者を検索し、タイムラインと集計を確認します。
+   - **[v0.23.0-dev.1 開発版](https://github.com/zgrg29/LiveMemory/releases/tag/v0.23.0-dev.1)**では、**内容を検索**から端末に残るチャット、有料メッセージ、保存済みの文字起こしや字幕を検索できます。**前後を読む**で該当箇所に移動し、配信詳細の**原文を読む**からページごとに読めます。レポートが残っていても削除済みの原文は復元できません。検索はローカルで処理され、AI 料金はかかりません。
 6. **設定 → AI プロバイダー**でプロバイダーを選び、自分の API キーとモデル ID を入力して、能力テストを実行します。
 7. **AI 分析**を開き、配信、分析範囲（配信レポート、長期プロフィール、または両方）を選んで開始します。結果はローカルに保存されます。
 8. アップグレードや PC の移行前に、**設定 → バックアップと復元**で完全バックアップを作成します。

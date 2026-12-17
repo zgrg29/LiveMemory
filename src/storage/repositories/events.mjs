@@ -82,13 +82,18 @@ function mapEventRow(row) {
   };
 }
 
-export function listEvents(db, {sessionId, limit = 50, beforeId = null, eventTypes = null} = {}) {
+export function listEvents(db, {sessionId, limit = 50, beforeId = null, maxId = null, eventTypes = null} = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 500);
   const params = [String(sessionId)];
   let sql = 'SELECT * FROM events WHERE session_id = ?';
   if (beforeId !== null && beforeId !== undefined) {
-    sql += ' AND id < ?';
-    params.push(Number(beforeId));
+    // Resolve legacy beforeId against the same session and the actual sort tuple.
+    sql += ' AND (occurred_at, id) < (SELECT occurred_at, id FROM events WHERE session_id = ? AND id = ?)';
+    params.push(String(sessionId), Number(beforeId));
+  }
+  if (maxId !== null) {
+    sql += ' AND id <= ?';
+    params.push(Number(maxId));
   }
   if (Array.isArray(eventTypes) && eventTypes.length > 0) {
     sql += ` AND event_type IN (${eventTypes.map(() => '?').join(', ')})`;

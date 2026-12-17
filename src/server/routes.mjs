@@ -1,3 +1,5 @@
+import {verifyPage} from './content-search.mjs';
+import {PLATFORMS} from '../shared/platforms.mjs';
 import {createReadStream, existsSync, mkdirSync, statSync, statfsSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {sendJson, sendText, readJsonBody} from './http.mjs';
@@ -914,66 +916,7 @@ export function buildRoutes() {
             // Six released real live platforms, plus the Kuaishou preview whose
             // live H5 collection is disabled until written permission exists.
             // Simulation remains an internal test fixture (`/api/simulate/*`).
-            platforms: [
-              {id: 'bilibili', label: 'Bilibili Live', state: 'available'},
-              {
-                id: 'youtube',
-                label: 'YouTube Live',
-                state: 'available',
-                mode: 'web',
-                requiresApiKey: false,
-                requiresLogin: false,
-                requiresCookie: false
-              },
-              {
-                id: 'twitch',
-                label: 'Twitch',
-                state: 'available',
-                mode: 'anonymous-irc',
-                requiresLogin: false
-              },
-              {id: 'douyin', label: 'Douyin Live', state: 'available'},
-              {
-                id: 'tiktok',
-                label: 'TikTok Live',
-                state: 'available',
-                mode: 'local-webcast',
-                unofficial: true,
-                requiresLogin: false,
-                requiresPaidService: false
-              },
-              {
-                id: 'kick',
-                label: 'Kick',
-                state: 'available',
-                mode: 'anonymous-centrifugo',
-                unofficial: true,
-                requiresLogin: false,
-                requiresApiKey: false,
-                requiresPaidService: false,
-                requiresBrowser: false,
-                events: ['chat', 'emote', 'gift', 'membership']
-              },
-              {
-                id: 'kuaishou',
-                label: 'Kuaishou Live',
-                // Preview: parsing/UI/storage/AI/monitoring are integrated, but
-                // live H5 collection is disabled until written permission is
-                // recorded. Never advertise this as a released platform.
-                state: 'preview',
-                mode: 'anonymous-h5',
-                unofficial: true,
-                authorizationRequired: true,
-                captureEnabled: false,
-                requiresLogin: false,
-                requiresApiKey: false,
-                requiresPaidService: false,
-                requiresBrowser: false,
-                events: ['chat'],
-                gifts: 'not-observed',
-                likes: 'not-observed'
-              }
-            ],
+            platforms: PLATFORMS,
             ai: {automated: true, export: false, import: false, schemaVersion: RESULT_SCHEMA_VERSION},
             memory: {
               enabled: true,
@@ -1063,6 +1006,38 @@ export function buildRoutes() {
       }
     },
     {
+      method: 'POST',
+      path: '/api/search/content',
+      handler: async ({req, res, deps}) => {
+        const service = deps.contentSearch;
+        const body = await readJsonBody(req, {limit: 8192});
+        const checkRuntime = () => {
+          if (deps.maintenance || service !== deps.contentSearch) {
+            throw new AppError('MAINTENANCE', {httpStatus: 503, messageKey: 'errors.maintenance'});
+          }
+        };
+        checkRuntime();
+        if (res.destroyed) return;
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.once('close', cancel);
+        try {
+          const page = await service.run(body, deps.settingsStore.get().youtubeRawRetentionDays, controller.signal);
+          checkRuntime();
+          verifyPage(deps.db, page, body, deps.settingsStore.get().youtubeRawRetentionDays);
+          if (page.coverage) {
+            const status = deps.speechJobs.state(body.sessionId).job?.status;
+            if (['uploading', 'running'].includes(status)) page.coverage.processing = true;
+          }
+          sendJson(res, 200, page);
+        } catch (error) {
+          if (!controller.signal.aborted) throw error;
+        } finally {
+          res.off('close', cancel);
+        }
+      }
+    },
+    {
       method: 'GET',
       path: '/api/history/search',
       handler: ({res, url, deps}) => {
@@ -1136,6 +1111,7 @@ export function buildRoutes() {
           archived,
           manager: deps.sessionManager
         });
+        await deps.contentSearch?.reset();
         deps.logger?.info({event: 'session.archived', sessionId: params.id, archived});
         sendJson(res, 200, {session: serializeSessionRow(session)});
       }
@@ -1150,6 +1126,7 @@ export function buildRoutes() {
           sessionId: params.id,
           confirm: body.confirm === true
         });
+        await deps.contentSearch?.reset();
         sendJson(res, 200, result);
       }
     },
@@ -1346,8 +1323,12 @@ export function buildRoutes() {
         }
         const limit = Number(url.searchParams.get('limit') ?? 50);
         const beforeId = url.searchParams.get('beforeId');
-        const rows = listEvents(deps.db, {sessionId, limit, beforeId: beforeId ? Number(beforeId) : null});
-        sendJson(res, 200, {events: rows.map(serializeEvent)});
+        const maxId = Number(url.searchParams.get('maxId') ?? deps.db.prepare('SELECT max(id) AS id FROM events').get().id);
+        if (![maxId, Number(beforeId)].every(n => Number.isSafeInteger(n) && n >= 0)) {
+          throw new AppError(ERROR_CODES.BAD_REQUEST, {messageKey: 'errors.badRequest', httpStatus: 400});
+        }
+        const rows = listEvents(deps.db, {sessionId, limit, maxId, beforeId});
+        sendJson(res, 200, {events: rows.map(serializeEvent), maxId});
       }
     },
     {

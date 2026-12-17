@@ -1,3 +1,4 @@
+import {ContentSearch} from './content-search.mjs';
 import {writeFileSync, rmSync} from 'node:fs';
 import {TranscriptAnalysis} from '../transcripts/analysis.mjs';
 import {SessionMedia} from '../transcripts/media.mjs';
@@ -360,6 +361,7 @@ export async function startServer({
     return {
       paths,
       db,
+      contentSearch: new ContentSearch(paths.databaseFile),
       settingsStore,
       sessionManager,
       bilibili,
@@ -383,6 +385,7 @@ export async function startServer({
   }
 
   async function stopAdapters(instance) {
+    await instance.contentSearch.reset();
     // Stop the scheduler first: it must not start a new session while the
     // manager and database are being torn down.
     try {
@@ -453,6 +456,7 @@ export async function startServer({
     backupJobs,
     get paths() { return runtime.paths; },
     get db() { return runtime.db; },
+    get contentSearch() { return runtime.contentSearch; },
     get settingsStore() { return runtime.settingsStore; },
     get sessionManager() { return runtime.sessionManager; },
     get bilibili() { return runtime.bilibili; },
@@ -470,7 +474,10 @@ export async function startServer({
     get analysisRunner() { return runtime.analysisRunner; },
     get translationService() { return runtime.translationService; },
     get maintenance() { return state.maintenance; },
-    set maintenance(value) { state.maintenance = Boolean(value); },
+    set maintenance(value) {
+      state.maintenance = Boolean(value);
+      if (value) runtime.contentSearch.reset();
+    },
     auth,
     hub,
     logger,

@@ -29,6 +29,39 @@ flowchart LR
 
 报告处理以保存的字幕 cue 和弹幕结果为依据。语音与长期观众画像任务独立，融合校验通过才切换修订。参见 [AI 契约](AI_CONTRACT.md)、[数据模型](DATA_MODEL.md)、[语音指南](guide/YOUTUBE_TRANSCRIPTS.md)。
 
+## 历史原文检索与本机 API
+
+历史页默认调用 `GET /api/history/search` 找场次。标题在两端做 NFKC、统一小写和空白归一化。六个正式平台来自 [平台注册表](../src/shared/platforms.mjs) 的 available 能力，浏览器从 bootstrap 读取。历史页不展示快手预览及内部 mock 选项。旧 `GET /api/events` 的 beforeId 在本场解析成 (occurred_at, id) 排序键，后续页可回传首页的 maxId 排除新写入。
+
+### POST /api/search/content
+
+需本机认证，沿用 Origin、Host 和维护门禁。只读 JSON 请求最多 8 KiB，响应禁止缓存。关键词不进入地址栏。例子中的 ID 仅作说明。
+
+```json
+{"term":"夏祭","source":"all","platform":"youtube","includeArchived":false,"limit":30}
+```
+
+| 请求字段 | 语义 |
+| --- | --- |
+| term | 最多 120 个 UTF-16 单元。跨场必填。单场留空表示通读 |
+| source | all 全部，chat 含付费文本的聊天，paid 仅付费或会员等互动文本，speech 为 Whisper，subtitles 为其它已存字幕 |
+| platform、broadcaster、broadcasterId | 跨场限定平台、主播名称或 ID 子串、精确内部主播 ID。不会合并同名身份 |
+| from、to、includeArchived | 跨场按 started_at 闭区间，毫秒。客户端取本地起止日边界。默认排除归档、模拟和正在录制的场次 |
+| sessionId | 限制在一场，直接按场次键读取，可查看归档场次。上下文须同时指定此键 |
+| anchor、direction | 传 {"eventId":12} 或 {"trackId":3,"seq":5}。around 取前 6 条、目标、后 12 条。before 或 after 取相邻最多 30 条，不含边界。上下文不按关键词过滤 |
+| limit、cursor | 一页 1–50 条，默认 30。保持筛选条件并回传 next，first 可再读当前页。上下文不使用搜索游标 |
+| tabId、sequence | 浏览器当前页面随机标识和递增序号。丢弃迟到的请求，只在内存保留最近 32 个页面序号 |
+
+响应 groups 按场次分组，session 包含平台、标题、主播与记录开始时间，lines 保留原文、来源和原始 UTF-16 半开高亮区间 ranges。聊天含 eventId、time、可用的 viewer，字幕含 trackId、seq、startMs、endMs、origin 和 language。跨段命中还携带 continuation。下一页 next 为空表示已遍历，无全库命中计数。单场 coverage 由实际正文、清理标记、轨道、识别进度推导。上下文用 earlier、later 继续，missing 标识位置不可读。incomplete 表示跳过异常轨道。非法参数返回 400，失效游标或被取代的查询返回 409，维护期间返回 503。
+
+### 执行与一致性
+
+[调度器](../src/server/content-search.mjs) 每个运行实例同时运行一个重查询。浏览器主动取消、页面退出、另一次检索或维护时终止旧 Worker。新请求等待旧线程退出。每页独立打开当前数据库只读连接，按 64 场、768 行消息或单个轨道处理，避免跨页持有事务。长轨道单次 JSON 解析的开销取决于该轨大小。主线程按返回条目复查场次、归档、原文与保留窗口。
+
+[读模型](../src/analytics/search/content.mjs) 按 (started_at, id) 降序，再按聊天 (occurred_at, id) 升序、字幕轨道 ID 降序和原分段序号升序。分页限制初次查询时的场次 rowid、事件 ID、轨道 ID 上界。游标绑定筛选、保留配置和运行实例，归档、删除和维护后失效。结果以当前仍可读的行优先，跨页不锁定整库快照。新结束的场次和新写入内容建议重新搜索。
+
+[子串匹配](../src/shared/search-text.mjs) 对候选与关键词应用相同规则，按字素映射回原文。不翻译、不去重音、不作简繁转换。字幕只拼同轨相邻两段，时间向前，间隔不超过 1,500 ms，允许最多 250 ms 重叠。直接连接段末与段首，不自动补字或空格。跨段命中归属起始段。聊天不拼接。搜索不经过报告、Provider、下载或语音识别链路。
+
 ## 媒体适配边界
 
 - [SessionMedia](../src/transcripts/media.mjs) 从真实内部场次解析可选能力。描述包含不可互换的 `sessionId`、`platform`、`roomId`，适配器可声明独立 `broadcastId`、`archiveId` 和字幕／音轨能力。YouTube 的三种平台标识源于同一个 Video ID；其它平台不得把常驻房号当做独立直播。

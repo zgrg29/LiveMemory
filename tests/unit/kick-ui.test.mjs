@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 const root = new URL('../../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const liveSource = read('src/web/js/pages/live.js');
+const platformsSource = read('src/shared/platforms.mjs');
 const routesSource = read('src/server/routes.mjs');
 const buildSource = read('scripts/build-windows.mjs');
 const locales = ['zh-CN', 'ja', 'en', 'ko', 'es', 'pt-BR', 'zh-TW', 'fr', 'de', 'id'];
@@ -73,9 +74,10 @@ test('the server registers Kick routes, capabilities and the unofficial flag', (
   assert.match(routesSource, /path: '\/api\/kick\/room'/);
   assert.match(routesSource, /path: '\/api\/kick\/connect'/);
   assert.match(routesSource, /path: '\/api\/kick\/disconnect'/);
-  assert.match(routesSource, /id: 'kick'/);
-  assert.match(routesSource, /mode: 'anonymous-centrifugo'/);
-  assert.match(routesSource, /unofficial: true/);
+  assert.match(routesSource, /platforms: PLATFORMS/);
+  assert.match(platformsSource, /id: 'kick'/);
+  assert.match(platformsSource, /mode: 'anonymous-centrifugo'/);
+  assert.match(platformsSource, /unofficial: true/);
 });
 
 test('every shipped dictionary has the Kick UI and error keys', () => {

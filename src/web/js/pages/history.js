@@ -1,3 +1,5 @@
+import {dayStartMs, dayEndMs} from './history-dates.js';
+import {contentPanel, platformFilter} from './content-search.js';
 import {api} from '../api.js';
 import {TimelineChart} from '../chart.js';
 import {openSessionMenu, sessionDisplayName} from '../session-actions.js';
@@ -29,17 +31,7 @@ import {
   statCard
 } from '../ui.js';
 
-/**
- * Two read surfaces over the same local data:
- *
- * - list: server-side search (broadcaster / title / viewer) combined with
- *   platform, status, date and archive filters, paginated by 20 sessions;
- * - detail: the locally computed statistics of one session, with the same
- *   management menu as the list.
- *
- * No chat row is ever loaded for search. Viewer drill-down loads at most 50
- * messages for one identity in one session.
- */
+// Metadata search, session overview and a separately paged original-text reader.
 
 const PAGE_SIZE = 20;
 const MAX_VIEWER_LINES = 3;
@@ -48,7 +40,21 @@ export const historyPage = {
   titleKey: 'history.pageTitle',
 
   async render(container, ctx, params, query) {
-    if (params?.id) return renderDetail(container, ctx, params.id, query);
+    if (params?.id && query.get('read') === '1') return contentPanel(container, ctx, params.id, query);
+    if (params?.id) {
+      const detail = el('div');
+      container.append(detail);
+      return renderDetail(detail, ctx, params.id, query);
+    }
+    const content = query.get('mode') === 'content';
+    container.append(pageHead({title: ctx.t('history.pageTitle'), subtitle: ctx.t(content ? 'content.hint' : 'history.pageSubtitle')}),
+      el('div', {className: 'segmented history-modes'},
+        ...['sessions','search'].map((key, i) => el('button', {
+          type: 'button', attrs: {'aria-pressed': String(Boolean(i) === content)},
+          text: ctx.t('content.' + key),
+          onClick: () => ctx.navigate(i ? '/history?mode=content' : '/history')
+        }))));
+    if (content) return contentPanel(container, ctx);
     return renderList(container, ctx);
   }
 };
@@ -57,7 +63,6 @@ export const historyPage = {
 
 async function renderList(container, ctx) {
   const t = ctx.t;
-  container.append(pageHead({title: t('history.pageTitle'), subtitle: t('history.pageSubtitle')}));
 
   const state = {
     query: '',
@@ -100,14 +105,7 @@ async function renderList(container, ctx) {
     el('option', {value: 'viewer', text: t('history.search.scope.viewer')}));
   scopeSelect.value = 'all';
 
-  const platformSelect = el('select', {
-    className: 'select select--compact',
-    attrs: {'aria-label': t('history.filters.platform')}
-  },
-    el('option', {value: 'all', text: t('common.all')}),
-    el('option', {value: 'bilibili', text: t('common.platform.bilibili')}),
-    el('option', {value: 'youtube', text: t('common.platform.youtube')}),
-    el('option', {value: 'twitch', text: t('common.platform.twitch')}));
+  const platformSelect = platformFilter(ctx, 'all');
   const statusSelect = el('select', {
     className: 'select select--compact',
     attrs: {'aria-label': t('history.filters.status')}
@@ -410,8 +408,8 @@ async function renderList(container, ctx) {
     runSearch({reset: true});
   });
 
-  await runSearch({reset: true});
-  return undefined;
+  runSearch({reset: true});
+  return () => { state.token++; };
 }
 
 function buildRow(ctx, row, {onChanged}) {
@@ -604,7 +602,13 @@ async function renderDetail(container, ctx, sessionId, query) {
           ? `${formatDateTime(session.startedAt, ctx.locale)} → ${formatTime(session.endedAt, ctx.locale)}`
           : formatDateTime(session.startedAt, ctx.locale)}),
         el('span', {text: formatDuration(session.durationMs, t)}))),
-    el('div', {className: 'page-actions'},
+    el('div', {className: 'page-actions original-actions'},
+      el('button', {
+        className: 'button button--secondary',
+        type: 'button',
+        text: t('content.read'),
+        onClick: () => ctx.navigate(`/history/${encodeURIComponent(session.id)}?read=1`)
+      }),
       el('button', {
         className: 'button button--secondary',
         type: 'button',
@@ -940,24 +944,4 @@ function emoteFallback(message, t) {
   const first = Array.isArray(message.emotes) ? message.emotes[0] : null;
   if (!first) return '—';
   return t('live.feed.emoteFallback', {name: first.name || first.code || first.id || t('common.unknown')});
-}
-
-/* ------------------------------------------------------------------- dates */
-
-function dayStartMs(value) {
-  if (!value) return null;
-  const parts = String(value).split('-').map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return null;
-  const [year, month, day] = parts;
-  const date = new Date(year, month - 1, day, 0, 0, 0, 0);
-  return Number.isFinite(date.getTime()) ? date.getTime() : null;
-}
-
-function dayEndMs(value) {
-  if (!value) return null;
-  const parts = String(value).split('-').map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return null;
-  const [year, month, day] = parts;
-  const date = new Date(year, month - 1, day, 23, 59, 59, 999);
-  return Number.isFinite(date.getTime()) ? date.getTime() : null;
 }

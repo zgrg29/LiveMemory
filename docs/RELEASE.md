@@ -37,7 +37,8 @@
   - `docs/STATUS.md` 的当前状态快照
 - 构建产物的 `build-info.json`、`--version`、启动器横幅、设置页「关于」、`/api/health` 与
   `/api/bootstrap` 必须与上述版本一致。
-- 预发布使用 `vX.Y.Z-rc.N`，默认标记为 Pre-release；是否标记、是否作为 latest release 由用户决定。
+- 经授权的开发预发布使用完整版本 vX.Y.Z-dev.N 和 LiveMemory-X.Y.Z-dev.N.exe，校验文件沿用标准名称。GitHub 必须标记 prerelease，make_latest 设为 false。不得直接使用写死正式发布的 publish-github-release.mjs。
+- 候选预发布使用 `vX.Y.Z-rc.N`，默认标记为 Pre-release；是否标记、是否作为 latest release 由用户决定。
 - 不为历史版本改写已有 Tag 或 Release 资产。
 
 ## 3. 发布前检查

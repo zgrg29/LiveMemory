@@ -1,6 +1,6 @@
 {
   "name": "livememory",
-  "version": "0.22.0",
+  "version": "0.23.0-dev.1",
   "private": true,
   "description": "LiveMemory — local-first livestream memory for streamers.",
   "license": "MIT",

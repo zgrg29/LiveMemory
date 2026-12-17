@@ -159,7 +159,9 @@ function setActiveNav(navKey) {
   }
 }
 
+let routeRevision = 0;
 async function renderRoute() {
+  const revision = ++routeRevision;
   if (state.pageCleanup) {
     try {
       state.pageCleanup();
@@ -186,8 +188,11 @@ async function renderRoute() {
   document.title = `LiveMemory · ${t(route.page.titleKey)}`;
   try {
     const result = await route.page.render(view, ctx, params, query);
-    state.pageCleanup = typeof result === 'function' ? result : (result?.destroy ?? null);
+    const cleanup = typeof result === 'function' ? result : (result?.destroy ?? null);
+    if (revision !== routeRevision) cleanup?.();
+    else state.pageCleanup = cleanup;
   } catch (error) {
+    if (revision !== routeRevision) return;
     console.error('[LiveMemory] page render failed', error);
     try {
       window.__lmLastError = String(error?.stack ?? error);

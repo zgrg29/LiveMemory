@@ -84,7 +84,21 @@ const tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
 execFileSync(tar,
   ['-xf', archive, '-C', staging], {stdio: 'inherit'});
 
+const searchModules = [
+  'src/analytics/search/content.mjs',
+  'src/analytics/search/worker.mjs',
+  'src/server/content-search.mjs',
+  'src/shared/platforms.mjs',
+  'src/shared/search-text.mjs',
+  'src/web/js/pages/content-search.js',
+  'src/web/js/pages/history-dates.js'
+];
 const files = git(['ls-files', '-z', '--', 'src']).split('\0').filter(Boolean);
+// Include only these reviewed modules in a pre-commit development build.
+// The formal path still reads exclusively from the clean commit archive.
+if (!formal) {
+  for (const file of searchModules) if (!files.includes(file)) files.push(file);
+}
 const assetSources = new Map();
 let inputs = root;
 if (formal) {
@@ -115,6 +129,7 @@ files.sort();
  * must fail here instead of producing another "version looks right" EXE.
  */
 const REQUIRED_MODULES = [
+  ...searchModules,
   'src/ai/api/runner.mjs',
   'src/ai/aggregate/hierarchy.mjs',
   'src/ai/providers/adapters.mjs',
@@ -222,7 +237,7 @@ sourceHash.update(bootstrapFile).update(bootstrapData);
 const sourceDigest = sourceHash.digest('hex');
 const assetHash = sourceDigest.slice(0, 20);
 const shortCommit = commit.slice(0, 7);
-const builtAt = new Date(git(['show', '-s', '--format=%cI', commit])).toISOString();
+const builtAt = (formal ? new Date(git(['show', '-s', '--format=%cI', commit])) : new Date()).toISOString();
 /**
  * The build identity is the content hash, not the commit prefix: a later docs
  * commit must not make an existing binary look like a different build. The Git
@@ -289,8 +304,9 @@ const env = {...process.env, NODE_OPTIONS: '', NODE_PATH: ''};
 execFileSync(runtime, ['--experimental-sea-config', config], {cwd: inputs, stdio: 'inherit', env});
 const binary = await readFile(runtime);
 if (hash(binary) !== nodeHash) throw new Error('Node runtime changed during the build');
+const assetName = /-dev\.\d+$/.test(releaseTag) ? `LiveMemory-${APP_VERSION}.exe` : 'LiveMemory.exe';
 const output = process.env.LIVEMEMORY_BUILD_OUTPUT ||
-  (formal ? `dist/release-${releaseTag}/LiveMemory.exe` : asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
+  (formal ? `dist/release-${releaseTag}/${assetName}` : asInvoker ? 'dist/LiveMemory-asInvoker.exe' : 'dist/LiveMemory.exe');
 const exe = path.join(staging, 'LiveMemory.exe');
 setManifestLevel(binary, manifestTarget);
 setVersionInfo(binary, APP_VERSION);
@@ -333,6 +349,7 @@ if (!exeBytes.includes(payload)) throw new Error('Final executable is missing th
  */
 for (const needle of [
   buildId,
+  ...searchModules,
   'src/ai/batching/tokens.mjs',
   'src/ai/runtime/stream.mjs',
   'src/server/backup/restore.mjs',
@@ -358,7 +375,7 @@ if (manifestLevel(exeBytes) !== manifestTarget) {
 }
 const outputDir = path.dirname(output);
 if (formal) {
-  if (path.basename(output) !== 'LiveMemory.exe') throw new Error('Release asset must be named LiveMemory.exe');
+  if (path.basename(output) !== assetName) throw new Error(`Release asset must be named ${assetName}`);
   if (path.basename(outputDir) !== `release-${releaseTag}`) throw new Error('Release directory must match the release tag');
   for (const [name, digest] of Object.entries(WHISPER_FILES)) {
     const key = `speech-assets/${name}`;
@@ -375,7 +392,7 @@ if (formal) {
 await copyFile(exe, output, formal ? constants.COPYFILE_EXCL : 0);
 await copyFile(infoFile, 'build/build-info.json');
 if (formal) {
-  await writeFile(path.join(outputDir, 'SHA256SUMS.txt'), `${sha256}  LiveMemory.exe\n`, {flag: 'wx'});
+  await writeFile(path.join(outputDir, 'SHA256SUMS.txt'), `${sha256}  ${assetName}\n`, {flag: 'wx'});
   await writeFile(path.join(outputDir, 'build-provenance.json'), JSON.stringify({
     ...buildInfo,
     product: 'LiveMemory',
