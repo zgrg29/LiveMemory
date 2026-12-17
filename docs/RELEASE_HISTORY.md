@@ -15,8 +15,9 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 
 | 版本 | 类型 | Tag / Commit | GitHub Release | 发布资产 | 状态 |
 | --- | --- | --- | --- | --- | --- |
+| v0.23.0 | 正式版（历史原文检索） | v0.23.0 / 0b5a296 | 485864966 | EXE、校验与来源 | Published / Latest |
 | v0.23.0-dev.1 | 开发预发布 | v0.23.0-dev.1 / eb61e95 | 485828153 | EXE、校验与来源 | 公开下载已核对 |
-| `v0.22.0` | 正式版（语音架构与文档整理） | `v0.22.0` → `fdc59fc` | `480220332` · 2026-12-13T08:27:31Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Published / Latest |
+| `v0.22.0` | 正式版（语音架构与文档整理） | `v0.22.0` → `fdc59fc` | `480220332` · 2026-12-13T08:27:31Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Published |
 | `v0.21.4-rc.1` | Windows 独立发行测试预发布 | `v0.21.4-rc.1` → `3d24444` | `479544555` · 2026-12-12T14:36:07Z | `LiveMemory.exe` + `SHA256SUMS.txt` + `build-provenance.json` | Pre-release · 当时 Latest 为 v0.21.0 |
 | `v0.21.3-rc.3` | 长直播汇总恢复测试预发布 | `v0.21.3-rc.3` → `ae7e2ff` | `479432684` · 2026-12-12 | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · 当时 Latest 为 v0.21.0 |
 | `v0.21.2-download-test.1` | 预发布（语音最终汇总与自动恢复） | `v0.21.2-download-test.1` → `653fc2f` | `479189545` · 2026-12-12T05:27:42Z | `LiveMemory.exe` + `SHA256SUMS.txt` | Pre-release · 当时 Latest 为 v0.21.0 |
@@ -34,6 +35,18 @@ SHA-256、自动化结果和已知限制。它是历史记录，不是当前发�
 | `v0.13.2-rc.0` | RC0 预发布 | `v0.13.2-rc.0`（lightweight）→ `f14a932`（构建提交 `cb28624`） | `445425123` · 2026-11-14T16:22:25Z | `LiveMemory-v0.13.2-rc.0-windows-x64.zip` + `SHA256SUMS.txt` | Published |
 
 ---
+
+## v0.23.0 · 2026-12-17 · 正式发布
+
+[GitHub 485864966](https://github.com/zgrg29/LiveMemory/releases/tag/v0.23.0) 于 2026-12-17T05:07:15Z 发布为 Latest，draft 和 prerelease 均为 false。附注标签 c4b5ca6358225797f6f67d53fb3aac4656c7668b 指向 0b5a296f729c903fcf752c1e2418f8942994f100。Build 2b13bddfa487，Schema 18，requireAdministrator。三语正文与标签内文件 SHA-256 均为 b84440ea1d1cb8019f399008b47f3d14f577123f7a9274f215ecfd832d67ba78。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| LiveMemory.exe | 161321472 | 022274cb814b51bb0f06c25940b8f7c1663ffd351f494467ca15b231fff729ce |
+| SHA256SUMS.txt | 81 | a965bbb4d0e9081046629a46f533417affd6e3c58ef37a4ec7a30d32b560f57e |
+| build-provenance.json | 36463 | 1fee76826b5739af741e4803bd7306245e6a5dea73e07f5953dc3be456f22a2a |
+
+匿名下载三件资产逐字节一致。v0.22.0 与 v0.23.0-dev.1 的发布及资产 ID 未变。用户实际验收的是预发布版。重新构建后 293 个嵌入文件仅版本和构建信息变化，288 个源码文件逐一核对。Windows x64、Node v24.24.0 全量 1,624 通过、0 失败、2 跳过。隔离副本 EXE 11 项、字幕认证与迁移备份和本地导入、启动器十语帮助、十语浏览器检索布局 200 项通过。原件 UAC 与完整 Windows 兼容性矩阵未验。详见[测试环境与复测](../log/2026/12/2026-12-17-stable-023.md)。
 
 ## v0.23.0-dev.1 · 2026-12-17 · Pre-release
 
